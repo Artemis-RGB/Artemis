@@ -198,6 +198,8 @@ public partial class ProfileEditorViewModel : RoutableScreen<ProfileViewModelPar
         }
 
         await _profileEditorService.ChangeCurrentProfileConfiguration(profileConfiguration);
+        // Coming from the settings pages, which run the profile with editing suspended
+        _profileEditorService.ChangeSuspendedEditing(false);
         ProfileConfiguration = profileConfiguration;
     }
 

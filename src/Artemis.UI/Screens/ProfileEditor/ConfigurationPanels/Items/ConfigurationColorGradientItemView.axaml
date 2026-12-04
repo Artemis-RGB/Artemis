@@ -4,10 +4,11 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:gradientPicker="clr-namespace:Artemis.UI.Shared.Controls.GradientPicker;assembly=Artemis.UI.Shared"
              xmlns:items="clr-namespace:Artemis.UI.Screens.ProfileEditor.ConfigurationPanels.Items"
+             xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Artemis.UI.Screens.ProfileEditor.ConfigurationPanels.Items.ConfigurationColorGradientItemView"
              x:DataType="items:ConfigurationColorGradientItemViewModel">
-    <Grid RowDefinitions="*,*" ColumnDefinitions="*,Auto">
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" MinHeight="40">
         <StackPanel Grid.Column="0" VerticalAlignment="Center">
             <TextBlock Text="{CompiledBinding Item.Name}" TextWrapping="Wrap" />
             <TextBlock Classes="subtitle"
@@ -15,10 +16,13 @@
                        Text="{CompiledBinding Item.Description}"
                        IsVisible="{CompiledBinding Item.Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </StackPanel>
-        <StackPanel Grid.Row="0" Grid.Column="1" VerticalAlignment="Center">
-            <gradientPicker:GradientPickerButton Width="150"
-                                                 ColorGradient="{CompiledBinding Item.Value}"
-                                                 VerticalAlignment="Center" />
-        </StackPanel>
+        <Button Grid.Column="1" Classes="icon-button" ToolTip.Tip="Reset to default" VerticalAlignment="Center"
+                IsVisible="{CompiledBinding IsChanged}" Command="{CompiledBinding ResetToDefault}">
+            <avalonia:MaterialIcon Kind="Restore" />
+        </Button>
+        <gradientPicker:GradientPickerButton Grid.Column="2"
+                                             Width="150"
+                                             ColorGradient="{CompiledBinding Item.Value}"
+                                             VerticalAlignment="Center" />
     </Grid>
 </UserControl>

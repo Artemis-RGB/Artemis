@@ -18,7 +18,7 @@ public class NodeServiceTests : ServiceTestBase
 
         List<NodeData> nodes = Nodes.AvailableNodes.Where(n => n.Provider == provider).ToList();
 
-        nodes.Select(n => n.Type).ShouldBe([typeof(TestBooleanNode), typeof(TestNumericNode)], ignoreOrder: true);
+        nodes.Select(n => n.Type).ShouldBe([typeof(TestBooleanNode), typeof(TestNumericNode), typeof(TestProfileSettingNode)], ignoreOrder: true);
         NodeData booleanNode = nodes.Single(n => n.Type == typeof(TestBooleanNode));
         booleanNode.Name.ShouldBe("Test boolean");
         booleanNode.Category.ShouldBe("Tests");

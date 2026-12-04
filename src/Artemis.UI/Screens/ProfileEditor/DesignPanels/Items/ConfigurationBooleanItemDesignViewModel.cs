@@ -2,8 +2,7 @@
 
 namespace Artemis.UI.Screens.ProfileEditor.DesignPanels.Items;
 
-public class ConfigurationBooleanItemDesignViewModel(ConfigurationBooleanItem item, ConfigurationSection configurationSection)
-    : ConfigurationInputItemDesignViewModel<ConfigurationBooleanItem, bool>(item, configurationSection)
+public class ConfigurationBooleanItemDesignViewModel(ConfigurationBooleanItem item) : ConfigurationInputItemDesignViewModel<ConfigurationBooleanItem, bool>(item)
 {
     public ConfigurationBooleanItem BooleanItem { get; } = item;
 }

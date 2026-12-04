@@ -2,8 +2,7 @@
 
 namespace Artemis.UI.Screens.ProfileEditor.DesignPanels.Items;
 
-public class ConfigurationColorGradientItemDesignViewModel(ConfigurationColorGradientItem item, ConfigurationSection configurationSection)
-    : ConfigurationInputItemDesignViewModel<ConfigurationColorGradientItem, ColorGradient>(item, configurationSection)
+public class ConfigurationColorGradientItemDesignViewModel(ConfigurationColorGradientItem item) : ConfigurationInputItemDesignViewModel<ConfigurationColorGradientItem, ColorGradient>(item)
 {
     public ConfigurationColorGradientItem GradientItem { get; } = item;
 }

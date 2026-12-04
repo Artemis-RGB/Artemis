@@ -1,0 +1,65 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:section="clr-namespace:Artemis.UI.Screens.ProfileEditor.DesignPanels.Section"
+             mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="300"
+             x:Class="Artemis.UI.Screens.ProfileEditor.DesignPanels.Section.DesignSectionView"
+             x:DataType="section:DesignSectionViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.design-row">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="12 6" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Border.design-row:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="Border.design-row.selected">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="Border.selection-pip">
+            <Setter Property="Width" Value="3" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="CornerRadius" Value="2" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Border.design-row.selected Border.selection-pip">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="4">
+        <!-- Section title, clicking it selects the section -->
+        <Border Classes="design-row" Classes.selected="{CompiledBinding IsSelected}" PointerPressed="SectionTitleOnPointerPressed" Padding="12 4">
+            <Panel>
+                <Border Classes="selection-pip" Margin="-12 0 0 0" />
+                <TextBlock Classes="subtitle" FontWeight="SemiBold" Text="{CompiledBinding Section.Name}" />
+            </Panel>
+        </Border>
+
+        <TextBlock Classes="subtitle" Margin="12 0" IsVisible="{CompiledBinding IsEmpty}">Nothing here yet, use Add to put a setting in this section.</TextBlock>
+        <ItemsControl ItemsSource="{CompiledBinding Items}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="2" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="section:DesignItemViewModel">
+                    <Border Classes="design-row" Classes.selected="{CompiledBinding IsSelected}" PointerPressed="ItemOnPointerPressed">
+                        <Panel>
+                            <Border Classes="selection-pip" Margin="-12 0 0 0" />
+                            <!-- What users see, clicking it selects it rather than changing the value -->
+                            <ContentControl Content="{CompiledBinding UserView}" IsHitTestVisible="False" />
+                        </Panel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

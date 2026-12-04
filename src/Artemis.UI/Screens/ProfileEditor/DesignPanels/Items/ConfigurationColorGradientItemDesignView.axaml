@@ -4,23 +4,14 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:gradientPicker="clr-namespace:Artemis.UI.Shared.Controls.GradientPicker;assembly=Artemis.UI.Shared"
              xmlns:items="clr-namespace:Artemis.UI.Screens.ProfileEditor.DesignPanels.Items"
-             xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             mc:Ignorable="d" d:DesignWidth="320" d:DesignHeight="120"
              x:Class="Artemis.UI.Screens.ProfileEditor.DesignPanels.Items.ConfigurationColorGradientItemDesignView"
              x:DataType="items:ConfigurationColorGradientItemDesignViewModel">
-    <Grid RowDefinitions="*,*" ColumnDefinitions="*,Auto" ColumnSpacing="5">
-        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="5">
-            <TextBox Text="{CompiledBinding GradientItem.Name}" Watermark="Name" />
-            <TextBox Text="{CompiledBinding GradientItem.Description}" Watermark="Description" />
-        </StackPanel>
-        <StackPanel Grid.Row="0" Grid.Column="1" VerticalAlignment="Center">
-            <TextBlock Margin="0 14 0 4">Default:</TextBlock>
-            <gradientPicker:GradientPickerButton Width="150"
-                                                 ColorGradient="{CompiledBinding GradientItem.DefaultValue}"
-                                                 VerticalAlignment="Center" />
-        </StackPanel>
-        <Button Grid.Row="0" Grid.Column="1" ToolTip.Tip="Remove" HorizontalAlignment="Right" VerticalAlignment="Top" Classes="icon-button-outlined" Command="{CompiledBinding RemoveItem}">
-            <avalonia:MaterialIcon Kind="Trash" />
-        </Button>
-    </Grid>
+    <StackPanel Spacing="10">
+        <TextBlock Classes="subtitle">Value</TextBlock>
+        <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" VerticalAlignment="Center">Default</TextBlock>
+            <gradientPicker:GradientPickerButton Grid.Column="1" Width="150" ColorGradient="{CompiledBinding GradientItem.DefaultValue}" />
+        </Grid>
+    </StackPanel>
 </UserControl>

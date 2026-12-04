@@ -5,6 +5,4 @@ namespace Artemis.Core;
 /// </summary>
 public class ConfigurationStringItem : ConfigurationInputItem<string>
 {
-    /// <inheritdoc />
-    protected override string DataModelFallbackValue => string.Empty;
 }

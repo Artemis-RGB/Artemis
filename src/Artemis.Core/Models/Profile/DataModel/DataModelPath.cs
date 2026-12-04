@@ -200,8 +200,7 @@ public class DataModelPath : IStorageModel, IDisposable, IPluginFeatureDependent
     /// <inheritdoc />
     public IEnumerable<PluginFeature> GetFeatureDependencies()
     {
-        // Data models provided by Artemis itself are always available
-        if (Target == null || Target.Module.Plugin == Constants.CorePlugin)
+        if (Target == null)
             return [];
         return [Target.Module];
     }

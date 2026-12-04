@@ -1,0 +1,42 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:inspector="clr-namespace:Artemis.UI.Screens.ProfileEditor.DesignPanels.Inspector"
+             xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             mc:Ignorable="d" d:DesignWidth="340" d:DesignHeight="300"
+             x:Class="Artemis.UI.Screens.ProfileEditor.DesignPanels.Inspector.SectionInspectorView"
+             x:DataType="inspector:SectionInspectorViewModel">
+    <Border Padding="16" VerticalAlignment="Top">
+        <StackPanel Spacing="16">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <Border Grid.Column="0" Width="32" Height="32" CornerRadius="4" Background="{DynamicResource ControlFillColorDefaultBrush}" VerticalAlignment="Top">
+                    <avalonia:MaterialIcon Kind="CardOutline" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Classes="h5 no-margin" TextTrimming="CharacterEllipsis" Text="{CompiledBinding Section.Name}" />
+                    <TextBlock Classes="subtitle">Section</TextBlock>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button Classes="icon-button" ToolTip.Tip="Move up" Command="{CompiledBinding MoveUp}">
+                        <avalonia:MaterialIcon Kind="ArrowUp" />
+                    </Button>
+                    <Button Classes="icon-button" ToolTip.Tip="Move down" Command="{CompiledBinding MoveDown}">
+                        <avalonia:MaterialIcon Kind="ArrowDown" />
+                    </Button>
+                    <Button Classes="icon-button" ToolTip.Tip="Remove section and its settings" Command="{CompiledBinding Remove}">
+                        <avalonia:MaterialIcon Kind="TrashCanOutline" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <Border Classes="card-separator" Margin="0" />
+
+            <StackPanel Spacing="4">
+                <TextBlock>Name</TextBlock>
+                <TextBox Text="{CompiledBinding Section.Name}" />
+            </StackPanel>
+            <TextBlock Classes="subtitle" TextWrapping="Wrap">Settings you add with the Add button go into the selected section.</TextBlock>
+        </StackPanel>
+    </Border>
+</UserControl>

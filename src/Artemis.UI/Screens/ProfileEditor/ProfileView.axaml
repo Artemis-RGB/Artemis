@@ -4,8 +4,13 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:controls="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia"
              xmlns:ui="clr-namespace:Artemis.UI"
+             xmlns:profileEditor="clr-namespace:Artemis.UI.Screens.ProfileEditor"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="Artemis.UI.Screens.ProfileEditor.ProfileView">
+             x:Class="Artemis.UI.Screens.ProfileEditor.ProfileView"
+             x:DataType="profileEditor:ProfileViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+Tab" Command="{CompiledBinding ToggleTab}" />
+    </UserControl.KeyBindings>
     <controls:Frame Name="RouterFrame" IsNavigationStackEnabled="False" CacheSize="0">
         <controls:Frame.NavigationPageFactory>
             <ui:PageFactory/>

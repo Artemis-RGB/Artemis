@@ -1,34 +1,39 @@
-using System;
-using System.ComponentModel;
-using System.Reactive.Disposables.Fluent;
-using System.Reactive.Linq;
 using Artemis.Core;
 using ReactiveUI;
 
 namespace Artemis.UI.Screens.ProfileEditor.DesignPanels.Items;
 
-public class ConfigurationNumericItemDesignViewModel : ConfigurationInputItemDesignViewModel<ConfigurationNumericItem, Numeric>
+public class ConfigurationNumericItemDesignViewModel(ConfigurationNumericItem item) : ConfigurationInputItemDesignViewModel<ConfigurationNumericItem, Numeric>(item)
 {
-    public ConfigurationNumericItemDesignViewModel(ConfigurationNumericItem item, ConfigurationSection configurationSection) : base(item, configurationSection)
+    private const int NumberBoxInput = 0;
+    private const int SliderInput = 1;
+    private const int DropdownInput = 2;
+
+    public ConfigurationNumericItem NumericItem { get; } = item;
+
+    /// <summary>
+    ///     Gets or sets how users enter the value: a number box, a slider or a dropdown.
+    /// </summary>
+    public int InputMode
     {
-        NumericItem = item;
-
-        this.WhenActivated(d =>
+        get => HasDropdown ? DropdownInput : NumericItem.Slider ? SliderInput : NumberBoxInput;
+        set
         {
-            Observable.FromEventPattern<PropertyChangedEventHandler, PropertyChangedEventArgs>(h => item.PropertyChanged += h, h => item.PropertyChanged -= h)
-                .Select(e => e.EventArgs.PropertyName)
-                .Subscribe(p =>
+            if (value == DropdownInput)
+            {
+                if (!HasDropdown)
                 {
-                    if (p == nameof(ConfigurationNumericItem.Minimum))
-                        this.RaisePropertyChanged(nameof(Minimum));
-                    else if (p == nameof(ConfigurationNumericItem.Maximum))
-                        this.RaisePropertyChanged(nameof(Maximum));
-                })
-                .DisposeWith(d);
-        });
+                    AddDropdownValue();
+                    AddDropdownValue();
+                }
+            }
+            else
+            {
+                NumericItem.DropdownValues.Clear();
+                NumericItem.Slider = value == SliderInput;
+            }
+        }
     }
-
-    public ConfigurationNumericItem NumericItem { get; }
 
     // A number box shows NaN as empty, use that to represent no minimum/maximum
     public double Minimum
@@ -44,8 +49,22 @@ public class ConfigurationNumericItemDesignViewModel : ConfigurationInputItemDes
     }
 
     /// <inheritdoc />
+    protected override bool IsNumeric => true;
+
+    /// <inheritdoc />
     protected override Numeric CreateDropdownValue(int number)
     {
         return number;
+    }
+
+    /// <inheritdoc />
+    protected override void OnItemPropertyChanged(string? propertyName)
+    {
+        if (propertyName is nameof(ConfigurationNumericItem.Slider) or nameof(ConfigurationNumericItem.DropdownValues))
+            this.RaisePropertyChanged(nameof(InputMode));
+        else if (propertyName == nameof(ConfigurationNumericItem.Minimum))
+            this.RaisePropertyChanged(nameof(Minimum));
+        else if (propertyName == nameof(ConfigurationNumericItem.Maximum))
+            this.RaisePropertyChanged(nameof(Maximum));
     }
 }

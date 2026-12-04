@@ -29,7 +29,6 @@ public class ProfileConfigurationEntity
     public bool FadeInAndOut { get; set; }
     public int? BlendMode { get; set; }
 
-    public bool IsConfigurable { get; set; }
     public List<ConfigurationSectionEntity> ConfigurationSections { get; set; } = [];
 
     /// <summary>

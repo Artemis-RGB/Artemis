@@ -20,11 +20,9 @@ public class ProfileConfiguration : BreakableModel, IStorageModel, IDisposable, 
     /// </summary>
     public static readonly ProfileConfiguration Empty = new(ProfileCategory.Empty, "Empty", "Empty");
 
-    private readonly ProfileConfigurationDataModel _configurationDataModel = new();
     private readonly HashSet<ConfigurationSection> _trackedSections = [];
     private readonly HashSet<IConfigurationItem> _trackedItems = [];
     private bool _disposed;
-    private bool _configurationDataModelRegistered;
 
     internal ProfileConfiguration(ProfileCategory category, string name, string icon)
     {
@@ -61,11 +59,7 @@ public class ProfileConfiguration : BreakableModel, IStorageModel, IDisposable, 
     public string Name
     {
         get;
-        set
-        {
-            if (SetAndNotify(ref field, value))
-                UpdateConfigurationDataModel();
-        }
+        set => SetAndNotify(ref field, value);
     }
 
     /// <summary>
@@ -169,15 +163,6 @@ public class ProfileConfiguration : BreakableModel, IStorageModel, IDisposable, 
     }
 
     /// <summary>
-    ///     Gets or sets a boolean indicating whether this profile is configurable via its <see cref="ConfigurationSections" />.
-    /// </summary>
-    public bool IsConfigurable
-    {
-        get;
-        set => SetAndNotify(ref field, value);
-    }
-
-    /// <summary>
     ///     Gets or sets how the profile blends into the profiles below it.
     /// </summary>
     /// <remarks>
@@ -211,6 +196,11 @@ public class ProfileConfiguration : BreakableModel, IStorageModel, IDisposable, 
     ///     Gets all configuration items in all <see cref="ConfigurationSections" /> that accept user input.
     /// </summary>
     public IEnumerable<ConfigurationInputItem> ConfigurationInputItems => ConfigurationSections.SelectMany(s => s.Items).OfType<ConfigurationInputItem>();
+
+    /// <summary>
+    ///     Gets a value indicating whether the profile has at least one setting users can change.
+    /// </summary>
+    public bool IsConfigurable => ConfigurationInputItems.Any();
 
     /// <summary>
     ///     Occurs when anything in the <see cref="ConfigurationSections" /> changed, including the values of items.
@@ -330,77 +320,11 @@ public class ProfileConfiguration : BreakableModel, IStorageModel, IDisposable, 
     /// <inheritdoc />
     public void Dispose()
     {
-        RemoveConfigurationDataModel();
         _disposed = true;
         ActivationCondition.Dispose();
     }
 
     #region Configuration
-
-    /// <summary>
-    ///     Exposes the configuration values of this profile in the data model, done once the profile is part of the profile service.
-    /// </summary>
-    internal void AddConfigurationDataModel()
-    {
-        _configurationDataModelRegistered = true;
-        UpdateConfigurationDataModel();
-    }
-
-    /// <summary>
-    ///     Removes the configuration values of this profile from the data model, done once the profile is removed from the profile service.
-    /// </summary>
-    internal void RemoveConfigurationDataModel()
-    {
-        _configurationDataModelRegistered = false;
-        UpdateConfigurationDataModel();
-    }
-
-    private void UpdateConfigurationDataModel()
-    {
-        if (_disposed || Entity == null)
-            return;
-
-        List<ConfigurationInputItem> items = ConfigurationInputItems.ToList();
-
-        // Sync the values of this profile
-        HashSet<string> keys = items.Select(i => i.Id.ToString("N")).ToHashSet();
-        foreach (string key in _configurationDataModel.DynamicChildren.Keys.Where(k => !keys.Contains(k)).ToList())
-            _configurationDataModel.RemoveDynamicChildByKey(key);
-        foreach (ConfigurationInputItem item in items)
-        {
-            string key = item.Id.ToString("N");
-            if (_configurationDataModel.TryGetDynamicChild(key, out DynamicChild? dynamicChild))
-            {
-                dynamicChild.Attribute.Name = item.Name;
-                dynamicChild.Attribute.Description = item.Description;
-                item.UpdateDynamicChild(_configurationDataModel, dynamicChild);
-            }
-            else
-            {
-                item.AddDynamicChild(_configurationDataModel, key, new DataModelPropertyAttribute {Name = item.Name, Description = item.Description});
-            }
-        }
-
-        // Only list this profile in the data model if there's actually something to show
-        ProfileConfigurationsDataModel root = ProfileConfigurationsDataModel.Instance;
-        string profileKey = ProfileId.ToString("N");
-        bool shouldBeInRoot = _configurationDataModelRegistered && items.Count > 0;
-        bool isInRoot = root.TryGetDynamicChild(profileKey, out DynamicChild? profileChild) && profileChild.BaseValue == _configurationDataModel;
-
-        if (shouldBeInRoot && !isInRoot)
-        {
-            root.RemoveDynamicChildByKey(profileKey);
-            root.AddDynamicChild(profileKey, _configurationDataModel, Name, "The configuration values of this profile");
-        }
-        else if (!shouldBeInRoot && isInRoot)
-        {
-            root.RemoveDynamicChildByKey(profileKey);
-        }
-        else if (isInRoot)
-        {
-            profileChild!.Attribute.Name = Name;
-        }
-    }
 
     private void TrackConfiguration()
     {
@@ -440,13 +364,11 @@ public class ProfileConfiguration : BreakableModel, IStorageModel, IDisposable, 
     private void ConfigurationOnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         TrackConfiguration();
-        UpdateConfigurationDataModel();
         OnConfigurationChanged();
     }
 
     private void ConfigurationOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        UpdateConfigurationDataModel();
         OnConfigurationChanged();
     }
 
@@ -483,13 +405,10 @@ public class ProfileConfiguration : BreakableModel, IStorageModel, IDisposable, 
 
         Icon.Load();
 
-        if (Entity.ProfileConfiguration.ActivationCondition != null)
-            ActivationCondition.LoadFromEntity(Entity.ProfileConfiguration.ActivationCondition);
-
         EnableHotkey = Entity.ProfileConfiguration.EnableHotkey != null ? new Hotkey(Entity.ProfileConfiguration.EnableHotkey) : null;
         DisableHotkey = Entity.ProfileConfiguration.DisableHotkey != null ? new Hotkey(Entity.ProfileConfiguration.DisableHotkey) : null;
 
-        IsConfigurable = Entity.ProfileConfiguration.IsConfigurable;
+        // Settings load before the activation condition, nodes in it read them while the script loads
         ConfigurationSections.Clear();
         foreach (ConfigurationSectionEntity sectionEntity in Entity.ProfileConfiguration.ConfigurationSections)
             ConfigurationSections.Add(ConfigurationSection.Load(this, sectionEntity));
@@ -502,6 +421,9 @@ public class ProfileConfiguration : BreakableModel, IStorageModel, IDisposable, 
             else
                 item.ResetToDefault();
         }
+
+        if (Entity.ProfileConfiguration.ActivationCondition != null)
+            ActivationCondition.LoadFromEntity(Entity.ProfileConfiguration.ActivationCondition);
     }
 
     /// <inheritdoc />
@@ -532,7 +454,6 @@ public class ProfileConfiguration : BreakableModel, IStorageModel, IDisposable, 
         if (!IsMissingModule)
             Entity.ProfileConfiguration.ModuleId = Module?.Id;
 
-        Entity.ProfileConfiguration.IsConfigurable = IsConfigurable;
         Entity.ProfileConfiguration.ConfigurationSections = ConfigurationSections.Select(s => s.Save()).ToList();
         Entity.ProfileConfiguration.ConfigurationValues = [];
         foreach (ConfigurationInputItem item in ConfigurationInputItems)

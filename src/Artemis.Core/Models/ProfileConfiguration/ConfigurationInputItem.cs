@@ -4,7 +4,6 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
-using Artemis.Core.Modules;
 using Artemis.Storage.Entities.Profile.Configuration;
 
 namespace Artemis.Core;
@@ -36,6 +35,16 @@ public abstract class ConfigurationInputItem : CorePropertyChanged, IConfigurati
     }
 
     /// <summary>
+    ///     Gets the type of the value of the configuration item.
+    /// </summary>
+    public abstract Type ValueType { get; }
+
+    /// <summary>
+    ///     Gets the current value of the configuration item, as picked by the user.
+    /// </summary>
+    public abstract object? BaseValue { get; }
+
+    /// <summary>
     ///     Resets the value of the configuration item to a copy of its default value.
     /// </summary>
     public abstract void ResetToDefault();
@@ -44,8 +53,6 @@ public abstract class ConfigurationInputItem : CorePropertyChanged, IConfigurati
     internal abstract void DeserializeValue(string? json);
     internal abstract void Load(ConfigurationInputItemEntity entity);
     internal abstract void Save(ConfigurationInputItemEntity entity);
-    internal abstract void AddDynamicChild(DataModel dataModel, string key, DataModelPropertyAttribute attribute);
-    internal abstract void UpdateDynamicChild(DataModel dataModel, DynamicChild dynamicChild);
 }
 
 /// <summary>
@@ -104,10 +111,11 @@ public abstract class ConfigurationInputItem<T> : ConfigurationInputItem
     /// </summary>
     public ObservableCollection<ConfigurationDropdownValue<T>> DropdownValues { get; } = [];
 
-    /// <summary>
-    ///     Gets the value that is exposed to the data model when <see cref="Value" /> is <see langword="null" />.
-    /// </summary>
-    protected virtual T DataModelFallbackValue => default!;
+    /// <inheritdoc />
+    public override Type ValueType => typeof(T);
+
+    /// <inheritdoc />
+    public override object? BaseValue => Value;
 
     /// <inheritdoc />
     public override void ResetToDefault()
@@ -222,21 +230,6 @@ public abstract class ConfigurationInputItem<T> : ConfigurationInputItem
         {
             return false;
         }
-    }
-
-    #endregion
-
-    #region Data model
-
-    internal override void AddDynamicChild(DataModel dataModel, string key, DataModelPropertyAttribute attribute)
-    {
-        dataModel.AddDynamicChild(key, Value ?? DataModelFallbackValue, attribute);
-    }
-
-    internal override void UpdateDynamicChild(DataModel dataModel, DynamicChild dynamicChild)
-    {
-        if (dynamicChild is DynamicChild<T> typedDynamicChild)
-            typedDynamicChild.Value = Value ?? DataModelFallbackValue;
     }
 
     #endregion

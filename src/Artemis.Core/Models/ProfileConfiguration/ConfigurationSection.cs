@@ -1,3 +1,4 @@
+using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 using Artemis.Storage.Entities.Profile.Configuration;
@@ -36,6 +37,29 @@ public class ConfigurationSection : CorePropertyChanged
     ///     Gets the collection of configuration items in this section.
     /// </summary>
     public ObservableCollection<IConfigurationItem> Items { get; } = [];
+
+    /// <summary>
+    ///     Adds a copy of the provided item, with its own ID, right after it.
+    /// </summary>
+    /// <returns>The copy that was added.</returns>
+    public IConfigurationItem DuplicateItem(IConfigurationItem item)
+    {
+        int index = Items.IndexOf(item);
+        if (index == -1)
+            throw new ArtemisCoreException("Cannot duplicate an item that is not part of this section");
+
+        IConfigurationItemEntity entity = SaveItem(item);
+        entity.Id = Guid.NewGuid();
+        if (entity is ConfigurationInputItemEntity inputEntity)
+            inputEntity.Name += " copy";
+
+        IConfigurationItem copy = LoadItem(entity)!;
+        if (copy is ConfigurationInputItem copyInput && item is ConfigurationInputItem input)
+            copyInput.DeserializeValue(input.SerializeValue());
+
+        Items.Insert(index + 1, copy);
+        return copy;
+    }
 
     #region Storage
 

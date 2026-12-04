@@ -1,7 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
-using System.Reactive;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using Artemis.Core;
@@ -9,34 +10,53 @@ using ReactiveUI;
 
 namespace Artemis.UI.Screens.ProfileEditor.DesignPanels.Items;
 
-public abstract class ConfigurationInputItemDesignViewModel<TItem, T> : ConfigurationItemDesignViewModel where TItem : ConfigurationInputItem<T>
+/// <summary>
+///     The type specific part of the inspector of a configuration item that accepts user input.
+/// </summary>
+public abstract class ConfigurationInputItemDesignViewModel : ConfigurationItemDesignViewModel
 {
-    protected ConfigurationInputItemDesignViewModel(TItem item, ConfigurationSection configurationSection) : base(item, configurationSection)
+    protected ConfigurationInputItemDesignViewModel(ConfigurationInputItem item) : base(item)
+    {
+    }
+
+    /// <summary>
+    ///     Gets the dropdown options of the item.
+    /// </summary>
+    public ObservableCollection<DropdownOptionViewModel> Options { get; } = [];
+
+    /// <summary>
+    ///     Gets a value indicating whether users pick the value from a dropdown instead of entering it.
+    /// </summary>
+    public abstract bool HasDropdown { get; }
+
+    public abstract void AddDropdownValue();
+}
+
+public abstract class ConfigurationInputItemDesignViewModel<TItem, T> : ConfigurationInputItemDesignViewModel where TItem : ConfigurationInputItem<T>
+{
+    private ConfigurationDropdownValue<T>? _defaultOption;
+
+    protected ConfigurationInputItemDesignViewModel(TItem item) : base(item)
     {
         InputItem = item;
-        RemoveDropdownValue = ReactiveCommand.Create<ConfigurationDropdownValue<T>>(ExecuteRemoveDropdownValue);
+        SyncOptions();
 
         this.WhenActivated(d =>
         {
-            IObservable<string?> propertyChanged = Observable.FromEventPattern<PropertyChangedEventHandler, PropertyChangedEventArgs>(
-                    h => InputItem.PropertyChanged += h,
-                    h => InputItem.PropertyChanged -= h)
-                .Select(e => e.EventArgs.PropertyName);
-
-            // While designing, the value follows the default so that the preview shows what users will initially get
-            propertyChanged.Where(p => p == nameof(ConfigurationInputItem<T>.DefaultValue))
-                .Subscribe(_ =>
+            Observable.FromEventPattern<PropertyChangedEventHandler, PropertyChangedEventArgs>(h => InputItem.PropertyChanged += h, h => InputItem.PropertyChanged -= h)
+                .Select(e => e.EventArgs.PropertyName)
+                .Subscribe(p =>
                 {
-                    InputItem.ResetToDefault();
-                    this.RaisePropertyChanged(nameof(SelectedDefaultDropdownValue));
-                })
-                .DisposeWith(d);
+                    // While designing, the value follows the default so that the preview shows what users will initially get
+                    if (p == nameof(ConfigurationInputItem<T>.DefaultValue))
+                        InputItem.ResetToDefault();
+                    if (p is nameof(ConfigurationInputItem<T>.DefaultValue) or nameof(ConfigurationInputItem<T>.DropdownValues))
+                    {
+                        SyncOptions();
+                        this.RaisePropertyChanged(nameof(HasDropdown));
+                    }
 
-            propertyChanged.Where(p => p == nameof(ConfigurationInputItem<T>.DropdownValues))
-                .Subscribe(_ =>
-                {
-                    this.RaisePropertyChanged(nameof(HasDropdown));
-                    this.RaisePropertyChanged(nameof(SelectedDefaultDropdownValue));
+                    OnItemPropertyChanged(p);
                 })
                 .DisposeWith(d);
         });
@@ -44,33 +64,21 @@ public abstract class ConfigurationInputItemDesignViewModel<TItem, T> : Configur
 
     public TItem InputItem { get; }
 
-    /// <summary>
-    ///     Gets a boolean indicating whether users pick the value from a dropdown instead of entering it.
-    /// </summary>
-    public bool HasDropdown => InputItem.DropdownValues.Count > 0;
+    /// <inheritdoc />
+    public override bool HasDropdown => InputItem.DropdownValues.Count > 0;
 
-    public ConfigurationDropdownValue<T>? SelectedDefaultDropdownValue
-    {
-        get => InputItem.DropdownValues.FirstOrDefault(d => Equals(d.Value, InputItem.DefaultValue));
-        set
-        {
-            if (value != null)
-                InputItem.DefaultValue = value.Value;
-        }
-    }
-
-    public ReactiveCommand<ConfigurationDropdownValue<T>, Unit> RemoveDropdownValue { get; }
-
-    public void AddDropdownValue()
+    /// <inheritdoc />
+    public override void AddDropdownValue()
     {
         int number = InputItem.DropdownValues.Count + 1;
         ConfigurationDropdownValue<T> dropdownValue = new() {DisplayName = $"Option {number}", Value = CreateDropdownValue(number)};
         InputItem.DropdownValues.Add(dropdownValue);
-
-        // The default should always be one of the options
-        if (SelectedDefaultDropdownValue == null)
-            InputItem.DefaultValue = dropdownValue.Value;
     }
+
+    /// <summary>
+    ///     Gets a value indicating whether option values are numbers rather than text.
+    /// </summary>
+    protected virtual bool IsNumeric => false;
 
     /// <summary>
     ///     Creates the value of a newly added dropdown option.
@@ -81,10 +89,43 @@ public abstract class ConfigurationInputItemDesignViewModel<TItem, T> : Configur
         throw new NotSupportedException($"{GetType().Name} does not support dropdown values");
     }
 
-    private void ExecuteRemoveDropdownValue(ConfigurationDropdownValue<T> dropdownValue)
+    /// <summary>
+    ///     Called when a property of the item changed.
+    /// </summary>
+    protected virtual void OnItemPropertyChanged(string? propertyName)
     {
-        InputItem.DropdownValues.Remove(dropdownValue);
-        if (HasDropdown && SelectedDefaultDropdownValue == null)
-            InputItem.DefaultValue = InputItem.DropdownValues[0].Value;
+    }
+
+    private void SyncOptions()
+    {
+        List<ConfigurationDropdownValue<T>> options = InputItem.DropdownValues.ToList();
+
+        // The default is always one of the options, and follows it when its value is edited
+        ConfigurationDropdownValue<T>? matching = options.FirstOrDefault(o => Equals(o.Value, InputItem.DefaultValue));
+        if (matching != null)
+            _defaultOption = matching;
+        else if (_defaultOption != null && options.Contains(_defaultOption))
+            InputItem.DefaultValue = _defaultOption.Value;
+        else if (options.Count > 0)
+            InputItem.DefaultValue = options[0].Value;
+
+        // Rebuilding while an option is being typed in would steal focus, only rebuild when options were added or removed
+        if (!Options.Select(o => o.Option).SequenceEqual(options))
+        {
+            Options.Clear();
+            foreach (ConfigurationDropdownValue<T> option in options)
+            {
+                Options.Add(new DropdownOptionViewModel(
+                    option,
+                    IsNumeric,
+                    () => Equals(option.Value, InputItem.DefaultValue),
+                    () => InputItem.DefaultValue = option.Value,
+                    () => InputItem.DropdownValues.Remove(option)
+                ));
+            }
+        }
+
+        foreach (DropdownOptionViewModel option in Options)
+            option.Refresh();
     }
 }

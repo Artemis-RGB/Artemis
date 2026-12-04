@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Reactive.Disposables.Fluent;
@@ -22,15 +22,17 @@ public partial class ConfigureProfileViewModel : RoutableScreen<ProfileViewModel
 {
     private readonly IProfileService _profileService;
     private readonly IProfileEditorService _profileEditorService;
+    private readonly IRouter _router;
 
     [Notify] private ProfileConfiguration? _profileConfiguration;
     [Notify] private ReadOnlyObservableCollection<ConfigurationSectionViewModel>? _sections;
 
     public ConfigureProfileViewModel(IProfileService profileService, IProfileEditorService profileEditorService, PreviewViewModel previewViewModel,
-        Func<ConfigurationSection, ConfigurationSectionViewModel> getConfigurationSectionViewModel)
+        Func<ConfigurationSection, ConfigurationSectionViewModel> getConfigurationSectionViewModel, IRouter router)
     {
         _profileService = profileService;
         _profileEditorService = profileEditorService;
+        _router = router;
         ParameterSource = ParameterSource.Route;
 
         PreviewViewModel = previewViewModel;
@@ -61,6 +63,17 @@ public partial class ConfigureProfileViewModel : RoutableScreen<ProfileViewModel
 
     public PreviewViewModel PreviewViewModel { get; }
 
+    public void ResetAll()
+    {
+        ProfileConfiguration?.ResetConfigurationToDefaults();
+    }
+
+    public async Task OpenEditor()
+    {
+        if (ProfileConfiguration != null)
+            await _router.Navigate($"profile/{ProfileConfiguration.ProfileId}/editor");
+    }
+
     /// <inheritdoc />
     public override async Task OnNavigating(ProfileViewModelParameters parameters, NavigationArguments args, CancellationToken cancellationToken)
     {
@@ -74,6 +87,8 @@ public partial class ConfigureProfileViewModel : RoutableScreen<ProfileViewModel
         }
 
         await _profileEditorService.ChangeCurrentProfileConfiguration(profileConfiguration);
+        // Let the profile run normally so the preview and devices follow the settings
+        _profileEditorService.ChangeSuspendedEditing(true);
         ProfileConfiguration = profileConfiguration;
     }
 

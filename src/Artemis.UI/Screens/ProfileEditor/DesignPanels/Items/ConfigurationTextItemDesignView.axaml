@@ -3,15 +3,11 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:items="clr-namespace:Artemis.UI.Screens.ProfileEditor.DesignPanels.Items"
-             xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             mc:Ignorable="d" d:DesignWidth="320" d:DesignHeight="160"
              x:Class="Artemis.UI.Screens.ProfileEditor.DesignPanels.Items.ConfigurationTextItemDesignView"
              x:DataType="items:ConfigurationTextItemDesignViewModel">
-    <Grid ColumnDefinitions="*, Auto" ColumnSpacing="8">
-        <TextBox Text="{CompiledBinding TextItem.Text}" />
-        <Button Grid.Row="0" Grid.Column="1" ToolTip.Tip="Remove" HorizontalAlignment="Right" VerticalAlignment="Top" Classes="icon-button-outlined" Command="{CompiledBinding RemoveItem}">
-            <avalonia:MaterialIcon Kind="Trash" />
-        </Button>
-    </Grid>
-
+    <StackPanel Spacing="4">
+        <TextBlock>Text</TextBlock>
+        <TextBox Text="{CompiledBinding TextItem.Text}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" />
+    </StackPanel>
 </UserControl>

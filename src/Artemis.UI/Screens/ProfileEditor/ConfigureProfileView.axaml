@@ -3,21 +3,50 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:profileEditor="clr-namespace:Artemis.UI.Screens.ProfileEditor"
+             xmlns:shared="clr-namespace:Artemis.UI.Shared;assembly=Artemis.UI.Shared"
+             xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Artemis.UI.Screens.ProfileEditor.ConfigureProfileView"
              x:DataType="profileEditor:ConfigureProfileViewModel">
-    <Border Classes="router-container" Padding="8">
-        <Grid RowDefinitions="*" ColumnDefinitions="0.6*, Auto" ColumnSpacing="8" RowSpacing="8">
-            <ContentControl Grid.Column="0" Grid.Row="0" Content="{CompiledBinding PreviewViewModel}" />
-            <ScrollViewer Grid.Column="1" Grid.Row="0">
-                <ItemsControl ItemsSource="{CompiledBinding Sections}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Spacing="8"></StackPanel>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                </ItemsControl>
-            </ScrollViewer>
+    <Border Classes="router-container" Padding="20">
+        <Grid RowDefinitions="Auto,*" RowSpacing="16">
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                <shared:ProfileConfigurationIcon Grid.Column="0"
+                                                 ConfigurationIcon="{CompiledBinding ProfileConfiguration.Icon}"
+                                                 Width="40" Height="40" CornerRadius="4" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Classes="h4 no-margin" Text="{CompiledBinding ProfileConfiguration.Name}" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <avalonia:MaterialIcon Kind="CheckCircleOutline" Width="12" Height="12" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
+                        <TextBlock Classes="subtitle">Changes are saved automatically</TextBlock>
+                    </StackPanel>
+                </StackPanel>
+                <Button Grid.Column="2" VerticalAlignment="Center" Command="{CompiledBinding ResetAll}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <avalonia:MaterialIcon Kind="Restore" />
+                        <TextBlock>Reset all</TextBlock>
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="3" VerticalAlignment="Center" Command="{CompiledBinding OpenEditor}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <avalonia:MaterialIcon Kind="Pencil" />
+                        <TextBlock>Open in editor</TextBlock>
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <Grid Grid.Row="1" ColumnDefinitions="*,440" ColumnSpacing="16">
+                <ContentControl Grid.Column="0" Content="{CompiledBinding PreviewViewModel}" />
+                <ScrollViewer Grid.Column="1">
+                    <ItemsControl ItemsSource="{CompiledBinding Sections}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="12" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
         </Grid>
     </Border>
 </UserControl>

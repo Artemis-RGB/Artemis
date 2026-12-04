@@ -13,6 +13,7 @@ public class TestNodeProvider : NodeProvider
     {
         RegisterNodeType<TestBooleanNode>();
         RegisterNodeType<TestNumericNode>();
+        RegisterNodeType<TestProfileSettingNode>();
     }
 
     public override void Disable()

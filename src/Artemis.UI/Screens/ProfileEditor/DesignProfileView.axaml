@@ -3,27 +3,140 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:profileEditor="clr-namespace:Artemis.UI.Screens.ProfileEditor"
+             xmlns:shared="clr-namespace:Artemis.UI.Shared;assembly=Artemis.UI.Shared"
              xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
              x:Class="Artemis.UI.Screens.ProfileEditor.DesignProfileView"
              x:DataType="profileEditor:DesignProfileViewModel">
-    <Border Classes="router-container" Padding="8">
-        <Grid RowDefinitions="*" ColumnDefinitions="0.6*, Auto" ColumnSpacing="8" RowSpacing="8">
-            <ContentControl Grid.Column="0" Grid.Row="0" Content="{CompiledBinding PreviewViewModel}" />
-            <ScrollViewer Grid.Column="1" Grid.Row="0">
-                <StackPanel>
-                    <ItemsControl ItemsSource="{CompiledBinding Sections}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Spacing="8" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                    <Button HorizontalAlignment="Stretch" Margin="0 8 0 0" ToolTip.Tip="Add Section" Command="{CompiledBinding AddSection}">
-                        <avalonia:MaterialIcon Kind="Add" />
-                    </Button>
+    <UserControl.Styles>
+        <Style Selector="Border.panel">
+            <Setter Property="Background" Value="{DynamicResource NavigationViewContentBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource NavigationViewContentGridBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+        </Style>
+        <Style Selector="TextBlock.panel-title">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border Classes="router-container" Padding="20">
+        <Grid RowDefinitions="Auto,*" RowSpacing="16">
+            <!-- Header -->
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                <shared:ProfileConfigurationIcon Grid.Column="0"
+                                                 ConfigurationIcon="{CompiledBinding ProfileConfiguration.Icon}"
+                                                 Width="40" Height="40" CornerRadius="6" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Classes="h4 no-margin" Text="{CompiledBinding ProfileConfiguration.Name, StringFormat='{}{0} settings'}" />
+                    <TextBlock Classes="subtitle">The settings people can change without opening the editor</TextBlock>
                 </StackPanel>
-            </ScrollViewer>
+                <Button Grid.Column="2" VerticalAlignment="Center" Command="{CompiledBinding PreviewAsUser}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <avalonia:MaterialIcon Kind="EyeOutline" />
+                        <TextBlock>Preview as user</TextBlock>
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="3" VerticalAlignment="Center" Command="{CompiledBinding Done}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <avalonia:MaterialIcon Kind="Check" />
+                        <TextBlock>Done</TextBlock>
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <Grid Grid.Row="1" ColumnDefinitions="*,440,360" ColumnSpacing="16">
+                <!-- What the profile looks like -->
+                <ContentControl Grid.Column="0" Content="{CompiledBinding PreviewViewModel}" />
+
+                <!-- What users see -->
+                <Border Grid.Column="1" Classes="panel">
+                    <Grid RowDefinitions="Auto,Auto,*">
+                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="16 12">
+                            <TextBlock Grid.Column="0" Classes="panel-title">What users see</TextBlock>
+                            <DropDownButton Grid.Column="1" Classes="accent">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <avalonia:MaterialIcon Kind="Plus" />
+                                    <TextBlock>Add</TextBlock>
+                                </StackPanel>
+                                <DropDownButton.Flyout>
+                                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                        <MenuItem Header="On/off" Command="{CompiledBinding AddToggle}">
+                                            <MenuItem.Icon><avalonia:MaterialIcon Kind="ToggleSwitchOutline" /></MenuItem.Icon>
+                                        </MenuItem>
+                                        <MenuItem Header="Number" Command="{CompiledBinding AddNumber}">
+                                            <MenuItem.Icon><avalonia:MaterialIcon Kind="Numeric" /></MenuItem.Icon>
+                                        </MenuItem>
+                                        <MenuItem Header="Choice" Command="{CompiledBinding AddChoice}">
+                                            <MenuItem.Icon><avalonia:MaterialIcon Kind="FormDropdown" /></MenuItem.Icon>
+                                        </MenuItem>
+                                        <MenuItem Header="Text" Command="{CompiledBinding AddText}">
+                                            <MenuItem.Icon><avalonia:MaterialIcon Kind="FormTextbox" /></MenuItem.Icon>
+                                        </MenuItem>
+                                        <MenuItem Header="Color" Command="{CompiledBinding AddColor}">
+                                            <MenuItem.Icon><avalonia:MaterialIcon Kind="PaletteOutline" /></MenuItem.Icon>
+                                        </MenuItem>
+                                        <MenuItem Header="Gradient" Command="{CompiledBinding AddGradient}">
+                                            <MenuItem.Icon><avalonia:MaterialIcon Kind="GradientHorizontal" /></MenuItem.Icon>
+                                        </MenuItem>
+                                        <Separator />
+                                        <MenuItem Header="Text block" Command="{CompiledBinding AddTextBlock}">
+                                            <MenuItem.Icon><avalonia:MaterialIcon Kind="TextBoxOutline" /></MenuItem.Icon>
+                                        </MenuItem>
+                                        <MenuItem Header="Section" Command="{CompiledBinding AddSection}">
+                                            <MenuItem.Icon><avalonia:MaterialIcon Kind="CardOutline" /></MenuItem.Icon>
+                                        </MenuItem>
+                                    </MenuFlyout>
+                                </DropDownButton.Flyout>
+                            </DropDownButton>
+                        </Grid>
+                        <Border Grid.Row="1" Classes="card-separator" Margin="0" />
+
+                        <StackPanel Grid.Row="2"
+                                    VerticalAlignment="Center"
+                                    HorizontalAlignment="Center"
+                                    Spacing="8"
+                                    Margin="32"
+                                    IsVisible="{CompiledBinding !ProfileConfiguration.ConfigurationSections.Count}">
+                            <avalonia:MaterialIcon Kind="TuneVariant" Width="40" Height="40" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                            <TextBlock HorizontalAlignment="Center" FontSize="16">No settings yet</TextBlock>
+                            <TextBlock Classes="subtitle" TextAlignment="Center" TextWrapping="Wrap">
+                                Use Add to give users their first setting, like a color or a speed.
+                            </TextBlock>
+                        </StackPanel>
+                        <ScrollViewer Grid.Row="2" IsVisible="{CompiledBinding !!ProfileConfiguration.ConfigurationSections.Count}">
+                            <ItemsControl ItemsSource="{CompiledBinding Sections}" Margin="16">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="16" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+
+                <!-- Inspector -->
+                <Border Grid.Column="2" Classes="panel">
+                    <Panel>
+                        <StackPanel VerticalAlignment="Center"
+                                    HorizontalAlignment="Center"
+                                    Spacing="8"
+                                    Margin="32"
+                                    IsVisible="{CompiledBinding Inspector, Converter={x:Static ObjectConverters.IsNull}}">
+                            <avalonia:MaterialIcon Kind="CursorDefaultClickOutline" Width="40" Height="40" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                            <TextBlock HorizontalAlignment="Center" FontSize="16">Nothing selected</TextBlock>
+                            <TextBlock Classes="subtitle" TextAlignment="Center" TextWrapping="Wrap">
+                                Click a setting or a section title to edit it here.
+                            </TextBlock>
+                        </StackPanel>
+                        <ScrollViewer>
+                            <ContentControl Content="{CompiledBinding Inspector}" />
+                        </ScrollViewer>
+                    </Panel>
+                </Border>
+            </Grid>
         </Grid>
     </Border>
 </UserControl>

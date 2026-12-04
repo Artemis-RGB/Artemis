@@ -4,10 +4,11 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:controls="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia"
              xmlns:items="clr-namespace:Artemis.UI.Screens.ProfileEditor.ConfigurationPanels.Items"
+             xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Artemis.UI.Screens.ProfileEditor.ConfigurationPanels.Items.ConfigurationSKColorItemView"
              x:DataType="items:ConfigurationSKColorItemViewModel">
-    <Grid RowDefinitions="*,*" ColumnDefinitions="*,Auto">
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" MinHeight="40">
         <StackPanel Grid.Column="0" VerticalAlignment="Center">
             <TextBlock Text="{CompiledBinding Item.Name}" TextWrapping="Wrap" />
             <TextBlock Classes="subtitle"
@@ -15,11 +16,15 @@
                        Text="{CompiledBinding Item.Description}"
                        IsVisible="{CompiledBinding Item.Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </StackPanel>
-        <StackPanel Grid.Row="0" Grid.Column="1" VerticalAlignment="Center">
-
-            <controls:ColorPickerButton Color="{CompiledBinding Item.Value, Converter={StaticResource SKColorToColorConverter}}"
-                                        ShowAcceptDismissButtons="False"
-                                        FlyoutPlacement="Right" />
-        </StackPanel>
+        <Button Grid.Column="1" Classes="icon-button" ToolTip.Tip="Reset to default" VerticalAlignment="Center"
+                IsVisible="{CompiledBinding IsChanged}" Command="{CompiledBinding ResetToDefault}">
+            <avalonia:MaterialIcon Kind="Restore" />
+        </Button>
+        <controls:ColorPickerButton Grid.Column="2"
+                                    VerticalAlignment="Center"
+                                    Width="150"
+                                    Color="{CompiledBinding Item.Value, Converter={StaticResource SKColorToColorConverter}}"
+                                    ShowAcceptDismissButtons="False"
+                                    FlyoutPlacement="Left" />
     </Grid>
 </UserControl>

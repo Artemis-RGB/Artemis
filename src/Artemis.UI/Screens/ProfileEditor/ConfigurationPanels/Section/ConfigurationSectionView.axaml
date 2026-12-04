@@ -6,17 +6,14 @@
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Artemis.UI.Screens.ProfileEditor.ConfigurationPanels.Section.ConfigurationSectionView"
              x:DataType="section:ConfigurationSectionViewModel">
-    <Border Classes="card" VerticalAlignment="Top">
-        <StackPanel>
-            <TextBlock Theme="{StaticResource SubtitleTextBlockStyle}" Text="{CompiledBinding ConfigurationSection.Name}"/>
-            <Border Classes="card-separator" />
-           
+    <StackPanel>
+        <TextBlock Classes="card-title" Text="{CompiledBinding ConfigurationSection.Name}" />
+        <Border Classes="card" VerticalAlignment="Top">
             <ItemsControl ItemsSource="{CompiledBinding Items}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <StackPanel Classes="device-view-model-container">
-                            <!-- Your existing item template goes here -->
-                            <ContentControl Content="{CompiledBinding}"/>
+                        <StackPanel>
+                            <ContentControl Content="{CompiledBinding}" />
                             <Border Classes="card-separator" Name="Separator" />
                         </StackPanel>
                     </DataTemplate>
@@ -29,6 +26,6 @@
                     </Styles>
                 </ItemsControl.Styles>
             </ItemsControl>
-        </StackPanel>
-    </Border>
+        </Border>
+    </StackPanel>
 </UserControl>

@@ -6,5 +6,5 @@
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Artemis.UI.Screens.ProfileEditor.ConfigurationPanels.Items.ConfigurationTextItemView"
              x:DataType="items:ConfigurationTextItemViewModel">
-    <TextBlock Text="{CompiledBinding Item.Text}" />
+    <TextBlock Classes="subtitle" Text="{CompiledBinding Item.Text}" TextWrapping="Wrap" Margin="0 4" />
 </UserControl>

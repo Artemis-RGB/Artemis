@@ -1,5 +1,3 @@
-using Artemis.Core.Modules;
-
 namespace Artemis.Core;
 
 /// <summary>
@@ -26,23 +24,11 @@ public class ConfigurationNumericItem : ConfigurationInputItem<Numeric>
     }
 
     /// <summary>
-    ///     Gets or sets a boolean indicating whether the value is entered using a slider instead of a number box.
+    ///     Gets or sets a value indicating whether the value is entered using a slider instead of a number box.
     /// </summary>
     public bool Slider
     {
         get;
         set => SetAndNotify(ref field, value);
-    }
-
-    // Numerics are exposed to the data model as floats, like most other numeric data model values
-    internal override void AddDynamicChild(DataModel dataModel, string key, DataModelPropertyAttribute attribute)
-    {
-        dataModel.AddDynamicChild(key, (float) Value, attribute);
-    }
-
-    internal override void UpdateDynamicChild(DataModel dataModel, DynamicChild dynamicChild)
-    {
-        if (dynamicChild is DynamicChild<float> typedDynamicChild)
-            typedDynamicChild.Value = Value;
     }
 }

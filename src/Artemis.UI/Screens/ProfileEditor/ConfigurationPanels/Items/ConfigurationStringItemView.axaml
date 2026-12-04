@@ -4,10 +4,11 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:items="clr-namespace:Artemis.UI.Screens.ProfileEditor.ConfigurationPanels.Items"
              xmlns:core="clr-namespace:Artemis.Core;assembly=Artemis.Core"
+             xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Artemis.UI.Screens.ProfileEditor.ConfigurationPanels.Items.ConfigurationStringItemView"
              x:DataType="items:ConfigurationStringItemViewModel">
-    <Grid RowDefinitions="*,*" ColumnDefinitions="*,Auto">
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" MinHeight="40">
         <StackPanel Grid.Column="0" VerticalAlignment="Center">
             <TextBlock Text="{CompiledBinding Item.Name}" TextWrapping="Wrap" />
             <TextBlock Classes="subtitle"
@@ -15,18 +16,22 @@
                        Text="{CompiledBinding Item.Description}"
                        IsVisible="{CompiledBinding Item.Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </StackPanel>
-        <StackPanel Grid.Row="0" Grid.Column="1" VerticalAlignment="Center">
-            <TextBox Text="{CompiledBinding Item.Value, Mode=TwoWay}" MinWidth="150" IsVisible="{CompiledBinding !HasDropdown}" />
+        <Button Grid.Column="1" Classes="icon-button" ToolTip.Tip="Reset to default" VerticalAlignment="Center"
+                IsVisible="{CompiledBinding IsChanged}" Command="{CompiledBinding ResetToDefault}">
+            <avalonia:MaterialIcon Kind="Restore" />
+        </Button>
+        <Panel Grid.Column="2" VerticalAlignment="Center">
+            <TextBox Text="{CompiledBinding Item.Value, Mode=TwoWay}" Width="150" IsVisible="{CompiledBinding !HasDropdown}" />
             <ComboBox ItemsSource="{CompiledBinding Item.DropdownValues}"
                       SelectedItem="{CompiledBinding SelectedDropdownValue}"
                       IsVisible="{CompiledBinding HasDropdown}"
-                      MinWidth="150">
+                      Width="150">
                 <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="core:ConfigurationDropdownValue">
                         <TextBlock Text="{CompiledBinding DisplayName}" />
                     </DataTemplate>
                 </ComboBox.ItemTemplate>
             </ComboBox>
-        </StackPanel>
+        </Panel>
     </Grid>
 </UserControl>

@@ -2,7 +2,7 @@
 
 namespace Artemis.UI.Screens.ProfileEditor.DesignPanels.Items;
 
-public partial class ConfigurationSKColorItemDesignView : ReactiveUserControl<ConfigurationStringItemDesignViewModel>
+public partial class ConfigurationSKColorItemDesignView : ReactiveUserControl<ConfigurationSKColorItemDesignViewModel>
 {
     public ConfigurationSKColorItemDesignView()
     {

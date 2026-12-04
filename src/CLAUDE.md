@@ -20,6 +20,32 @@ Target framework: `net10.0` (Windows host uses `net10.0-windows10.0.17763.0`). N
 - There is no automated test suite in this solution (no `*.Tests` projects) — verification is: it builds, plus running the app manually for anything UI-visible (see `run` skill / launch `Artemis.UI.Windows`).
 - Treat compiler warnings you introduce as worth fixing, but the codebase already has a long tail of pre-existing warnings (obsolete API usage, missing XML docs, etc.) — don't try to clean those up incidentally.
 
+## Hot reload
+
+Most UI changes don't need a rebuild or a restart. Artemis' own XAML and plugins reload in different ways.
+
+### Artemis UI (HotAvalonia)
+
+Debug builds use [HotAvalonia](https://github.com/Kira-NT/HotAvalonia). `Directory.Build.targets` adds it to every non-test project and `Artemis.UI.Windows/App.axaml.cs` switches it on with `EnableHotReload()`. Release builds don't include it.
+
+- The running Debug app watches the `.axaml` files in this source tree. Saving one reloads it in the app almost instantly (well under a second): views, user controls, windows, styles and resource dictionaries, in `Artemis.UI` and `Artemis.UI.Shared` alike.
+- C# changes are not hot reloaded: view models, code-behind, converters, a new property a binding points at, a new `x:Name` or event handler used from code-behind. Those need a rebuild and a restart.
+- A `StaticResource` is inlined when the XAML loads, so changing the resource doesn't update its uses until the file that uses it reloads too. While working on one, `{'StaticResource' Key}` (with the quotes) acts as a `DynamicResource` in Debug builds and as a normal `StaticResource` in Release.
+- Setup a control does in its constructor doesn't run again on a reload. Put it in a parameterless instance method marked `[AvaloniaHotReload]` and it runs after every reload.
+
+When you do need a restart: the Debug app runs from `Artemis.UI.Windows/bin/Artemis.UI.Windows.exe` and locks its files, so stop it first (`POST http://localhost:9696/remote/shutdown`), then build and start it again. All Artemis builds share one single-instance lock, so an installed Artemis has to be closed before a Debug build will start.
+
+### Plugins
+
+Artemis reloads plugins itself (`PluginManagementService.StartHotReload`), separately from HotAvalonia.
+
+- It watches `Constants.PluginsFolder` (`%ProgramData%\Artemis-dev\Plugins` for Debug builds, `%ProgramData%\Artemis\Plugins` for Release) for a `plugin.json` being *created*. Overwriting an existing `plugin.json` or the DLLs triggers nothing.
+- On a reload it disables and unloads the plugin, loads it again from its folder and re-enables it if it was enabled. Its features start fresh, so in-memory state is gone.
+- Plugin assemblies are loaded into memory, so the files aren't locked and can be replaced while Artemis runs.
+- Only plugins Artemis already loaded are reloaded; a new plugin folder needs a restart. Workshop-installed plugins live in the `workshop` folder, which isn't watched, so they are never hot reloaded.
+- A plugin opts out with `"HotReloadSupported": false` in its `plugin.json`.
+- Building a plugin with `EnablePluginCopy=true` (on by default when building in Visual Studio or Rider) copies it to `%ProgramData%\Artemis\Plugins`, the Release folder. For a Debug build of Artemis copy the build output to `%ProgramData%\Artemis-dev\Plugins\<plugin>` yourself, writing `plugin.json` last.
+
 ## MVVM conventions (ReactiveUI + DynamicData + Avalonia)
 
 - View models use `PropertyChanged.SourceGenerator`: private backing fields annotated `[Notify]` (e.g. `[Notify] private ProfileConfiguration? _profileConfiguration;`) generate the public property — don't hand-write `INotifyPropertyChanged` boilerplate.

@@ -19,9 +19,6 @@ public class ConfigurationColorGradientItem : ConfigurationInputItem<ColorGradie
     }
 
     /// <inheritdoc />
-    protected override ColorGradient DataModelFallbackValue => new();
-
-    /// <inheritdoc />
     protected override bool IsSameValue(ColorGradient? a, ColorGradient? b)
     {
         // Gradients are mutable and compared by value, a different instance should always be treated as a change

@@ -3,24 +3,20 @@ using Artemis.UI.Shared;
 
 namespace Artemis.UI.Screens.ProfileEditor.DesignPanels.Items;
 
-public class ConfigurationTextItemDesignViewModel(ConfigurationTextItem item, ConfigurationSection configurationSection) : ConfigurationItemDesignViewModel(item, configurationSection)
+public class ConfigurationTextItemDesignViewModel(ConfigurationTextItem item) : ConfigurationItemDesignViewModel(item)
 {
     public ConfigurationTextItem TextItem { get; } = item;
 }
 
-public class ConfigurationItemDesignViewModel : ActivatableViewModelBase
+/// <summary>
+///     The type specific part of the inspector of a configuration item.
+/// </summary>
+public abstract class ConfigurationItemDesignViewModel : ActivatableViewModelBase
 {
-    protected ConfigurationItemDesignViewModel(IConfigurationItem item, ConfigurationSection configurationSection)
+    protected ConfigurationItemDesignViewModel(IConfigurationItem item)
     {
         Item = item;
-        ConfigurationSection = configurationSection;
     }
 
     public IConfigurationItem Item { get; }
-    public ConfigurationSection ConfigurationSection { get; }
-
-    public void RemoveItem()
-    {
-        ConfigurationSection.Items.Remove(Item);
-    }
 }

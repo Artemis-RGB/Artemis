@@ -2,7 +2,7 @@
 
 namespace Artemis.UI.Screens.ProfileEditor.DesignPanels.Items;
 
-public partial class ConfigurationBooleanItemDesignView : ReactiveUserControl<ConfigurationStringItemDesignViewModel>
+public partial class ConfigurationBooleanItemDesignView : ReactiveUserControl<ConfigurationBooleanItemDesignViewModel>
 {
     public ConfigurationBooleanItemDesignView()
     {
