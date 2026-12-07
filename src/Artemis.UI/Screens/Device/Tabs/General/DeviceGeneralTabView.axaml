@@ -11,6 +11,15 @@
     <UserControl.Resources>
         <converters:SKColorToColorConverter x:Key="SKColorToColorConverter" />
     </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="controls|NumberBox.surface-value">
+            <Setter Property="Theme" Value="{DynamicResource CompactNumberBoxStyle}" />
+            <Setter Property="SpinButtonPlacementMode" Value="Inline" />
+            <Setter Property="Margin" Value="10 5" />
+            <Setter Property="Width" Value="110" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <Grid RowDefinitions="*,Auto">
             <StackPanel Grid.Row="0" Orientation="Vertical">
@@ -98,37 +107,34 @@
                             <TextBlock TextWrapping="Wrap" Text="The device can be rotated and scaled on the surface with the values below." />
                             <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="*,*,*,*">
                                 <TextBlock Grid.Row="0" Grid.Column="0" VerticalAlignment="Center">X-coordinate</TextBlock>
-                                <NumericUpDown Grid.Row="0"
-                                               Grid.Column="1"
-                                               Margin="10 5"
-                                               VerticalAlignment="Center"
-                                               Value="{CompiledBinding X}" />
+                                <controls:NumberBox Grid.Row="0"
+                                                  Grid.Column="1"
+                                                  Classes="surface-value"
+                                                  Value="{CompiledBinding X}" />
                                 <TextBlock Grid.Row="0" Grid.Column="2" VerticalAlignment="Center">mm</TextBlock>
 
                                 <TextBlock Grid.Row="1" Grid.Column="0" VerticalAlignment="Center">Y-coordinate</TextBlock>
-                                <NumericUpDown Grid.Row="1"
-                                               Grid.Column="1"
-                                               Margin="10 5"
-                                               VerticalAlignment="Center"
-                                               Value="{CompiledBinding Y}" />
+                                <controls:NumberBox Grid.Row="1"
+                                                  Grid.Column="1"
+                                                  Classes="surface-value"
+                                                  Value="{CompiledBinding Y}" />
                                 <TextBlock Grid.Row="1" Grid.Column="2" VerticalAlignment="Center">mm</TextBlock>
 
                                 <TextBlock Grid.Row="2" Grid.Column="0" VerticalAlignment="Center">Scale</TextBlock>
-                                <NumericUpDown Grid.Row="2"
-                                               Grid.Column="1"
-                                               Margin="10 5"
-                                               VerticalAlignment="Center"
-                                               Increment="0.1"
-                                               FormatString="F1"
-                                               Value="{CompiledBinding Scale}" />
+                                <controls:NumberBox Grid.Row="2"
+                                                  Grid.Column="1"
+                                                  Classes="surface-value"
+                                                  SmallChange="0.1"
+                                                  LargeChange="1"
+                                                  SimpleNumberFormat="F1"
+                                                  Value="{CompiledBinding Scale}" />
                                 <TextBlock Grid.Row="2" Grid.Column="2" VerticalAlignment="Center">times</TextBlock>
 
                                 <TextBlock Grid.Row="3" Grid.Column="0" VerticalAlignment="Center">Rotation</TextBlock>
-                                <NumericUpDown Grid.Row="3"
-                                               Grid.Column="1"
-                                               Margin="10 5"
-                                               VerticalAlignment="Center"
-                                               Value="{CompiledBinding Rotation}" />
+                                <controls:NumberBox Grid.Row="3"
+                                                  Grid.Column="1"
+                                                  Classes="surface-value"
+                                                  Value="{CompiledBinding Rotation}" />
                                 <TextBlock Grid.Row="3" Grid.Column="2" VerticalAlignment="Center">deg</TextBlock>
                             </Grid>
                         </StackPanel>
@@ -188,10 +194,9 @@
                                     HorizontalAlignment="Center"/>
                                 <CheckBox Grid.Column="1"  IsChecked="{CompiledBinding DisplayOnDevices}" Content="Preview specific color" VerticalAlignment="Center" HorizontalAlignment="Right" />
                                 
-                                <controls:ColorPickerButton Grid.Column="2"
-                                    VerticalAlignment="Center"
-                                    Color="{CompiledBinding CurrentColor, Converter={StaticResource SKColorToColorConverter}}"
-                                    ShowAcceptDismissButtons="False" />
+                                <ColorPicker Grid.Column="2"
+                                             VerticalAlignment="Center"
+                                             Color="{CompiledBinding CurrentColor, Converter={StaticResource SKColorToColorConverter}}" />
                             </Grid>
                         </StackPanel>
                     </Border>

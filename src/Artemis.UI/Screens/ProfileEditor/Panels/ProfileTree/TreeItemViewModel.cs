@@ -14,6 +14,7 @@ using Artemis.UI.Extensions;
 using Artemis.UI.Screens.ProfileEditor.ProfileTree.ContentDialogs;
 using Artemis.UI.Screens.ProfileEditor.ProfileTree.Dialogs;
 using Artemis.UI.Shared;
+using Artemis.UI.Shared.Extensions;
 using Artemis.UI.Shared.Services;
 using Artemis.UI.Shared.Services.Builders;
 using Artemis.UI.Shared.Services.ProfileEditor;
@@ -249,11 +250,7 @@ public abstract partial class TreeItemViewModel : ActivatableViewModelBase
 
     private async void UpdateCanPaste(bool isFlyoutOpen)
     {
-        string[]? formats = await Shared.UI.Clipboard.GetFormatsAsync();
-        
-        // Can be null on some platforms
-        // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
-        CanPaste = formats != null && formats.Contains(ProfileElementExtensions.ClipboardDataFormat);
+        CanPaste = await Shared.UI.Clipboard.ContainsJsonAsync(ProfileElementExtensions.ClipboardDataFormat);
     }
 
     private bool GetIsFocused(ProfileEditorFocusMode focusMode, RenderProfileElement? currentProfileElement)

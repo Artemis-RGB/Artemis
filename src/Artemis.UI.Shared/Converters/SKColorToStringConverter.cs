@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using Avalonia.Data;
 using Avalonia.Data.Converters;
 using SkiaSharp;
 
@@ -23,6 +24,6 @@ public class SKColorToStringConverter : IValueConverter
         if (string.IsNullOrWhiteSpace(value as string))
             return SKColor.Empty;
 
-        return SKColor.TryParse((string) value!, out SKColor color) ? color : SKColor.Empty;
+        return SKColor.TryParse((string) value!, out SKColor color) ? color : BindingOperations.DoNothing;
     }
 }

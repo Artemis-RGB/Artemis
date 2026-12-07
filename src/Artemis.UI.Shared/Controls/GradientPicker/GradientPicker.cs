@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Linq;
 using System.Windows.Input;
@@ -11,10 +12,9 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using FluentAvalonia.UI.Controls;
-using FluentAvalonia.UI.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using ReactiveUI;
-using Button = Avalonia.Controls.Button;
 
 namespace Artemis.UI.Shared.Controls.GradientPicker;
 
@@ -66,13 +66,15 @@ public class GradientPicker : TemplatedControl
         AvaloniaProperty.RegisterDirect<GradientPicker, ColorGradient>(nameof(EditingColorGradient), g => g.EditingColorGradient);
 
     private readonly ICommand _deleteStop;
-    private FAColorPicker? _colorPicker;
+    private Button? _addStop;
     private Button? _flipStops;
-    private Border? _gradient;
+    private ItemsControl? _gradientStops;
     private Button? _randomize;
     private Button? _rotateStops;
     private bool _shiftDown;
     private Button? _spreadStops;
+    private Control? _stopGhost;
+    private Border? _stopTrack;
     private Button? _toggleSeamless;
     private ColorGradient _colorGradient = null!;
 
@@ -113,12 +115,7 @@ public class GradientPicker : TemplatedControl
     public ColorGradientStop? SelectedColorStop
     {
         get => GetValue(SelectedColorStopProperty);
-        set
-        {
-            if (_colorPicker != null && SelectedColorStop != null)
-                _colorPicker.PreviousColor = new Color2(SelectedColorStop.Color.Red, SelectedColorStop.Color.Green, SelectedColorStop.Color.Blue, SelectedColorStop.Color.Alpha);
-            SetValue(SelectedColorStopProperty, value);
-        }
+        set => SetValue(SelectedColorStopProperty, value);
     }
 
     /// <summary>
@@ -165,8 +162,14 @@ public class GradientPicker : TemplatedControl
     /// <inheritdoc />
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
-        if (_gradient != null)
-            _gradient.PointerPressed -= GradientOnPointerPressed;
+        if (_stopTrack != null)
+        {
+            _stopTrack.PointerPressed -= StopTrackOnPointerPressed;
+            _stopTrack.PointerMoved -= StopTrackOnPointerMoved;
+            _stopTrack.PointerExited -= StopTrackOnPointerExited;
+        }
+        if (_addStop != null)
+            _addStop.Click -= AddStopOnClick;
         if (_spreadStops != null)
             _spreadStops.Click -= SpreadStopsOnClick;
         if (_toggleSeamless != null)
@@ -178,16 +181,24 @@ public class GradientPicker : TemplatedControl
         if (_randomize != null)
             _randomize.Click -= RandomizeOnClick;
 
-        _colorPicker = e.NameScope.Find<FAColorPicker>("ColorPicker");
-        _gradient = e.NameScope.Find<Border>("Gradient");
+        _stopTrack = e.NameScope.Find<Border>("StopTrack");
+        _stopGhost = e.NameScope.Find<Control>("StopGhost");
+        _gradientStops = e.NameScope.Find<ItemsControl>("GradientStops");
+        _addStop = e.NameScope.Find<Button>("AddStop");
         _spreadStops = e.NameScope.Find<Button>("SpreadStops");
         _toggleSeamless = e.NameScope.Find<Button>("ToggleSeamless");
         _flipStops = e.NameScope.Find<Button>("FlipStops");
         _rotateStops = e.NameScope.Find<Button>("RotateStops");
         _randomize = e.NameScope.Find<Button>("Randomize");
         
-        if (_gradient != null)
-            _gradient.PointerPressed += GradientOnPointerPressed;
+        if (_stopTrack != null)
+        {
+            _stopTrack.PointerPressed += StopTrackOnPointerPressed;
+            _stopTrack.PointerMoved += StopTrackOnPointerMoved;
+            _stopTrack.PointerExited += StopTrackOnPointerExited;
+        }
+        if (_addStop != null)
+            _addStop.Click += AddStopOnClick;
         if (_spreadStops != null)
             _spreadStops.Click += SpreadStopsOnClick;
         if (_toggleSeamless != null)
@@ -266,6 +277,20 @@ public class GradientPicker : TemplatedControl
         ApplyToProperty();
     }
 
+    private void OnSelectedColorStopChanged(ColorGradientStop? previous)
+    {
+        // The stop list drops its selection when re-sorting moves the selected stop, select that stop again
+        if (SelectedColorStop != null || previous == null || !EditingColorGradient.Any(s => ReferenceEquals(s, previous)))
+            return;
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (SelectedColorStop == null && EditingColorGradient.Any(s => ReferenceEquals(s, previous)))
+                SelectedColorStop = previous;
+        });
+    }
+
+
     private void UpdateGradient()
     {
         // Update the display gradient
@@ -276,16 +301,65 @@ public class GradientPicker : TemplatedControl
         LinearGradientBrush.GradientStops = collection;
     }
 
-    private void GradientOnPointerPressed(object? sender, PointerPressedEventArgs e)
+    private float? GetTrackPosition(PointerEventArgs e)
     {
-        if (_gradient == null)
-            return;
+        if (_gradientStops == null || _gradientStops.Bounds.Width <= 0)
+            return null;
 
-        float position = (float) (e.GetPosition(_gradient).X / _gradient.Bounds.Width);
+        double position = e.GetPosition(_gradientStops).X / _gradientStops.Bounds.Width;
+        return MathF.Round((float) Math.Clamp(position, 0, 1), 3, MidpointRounding.AwayFromZero);
+    }
 
+    private void AddStopAt(float position)
+    {
         ColorGradientStop newStop = new(EditingColorGradient.GetColor(position), position);
         EditingColorGradient.Add(newStop);
         SelectedColorStop = newStop;
+    }
+
+    private void StopTrackOnPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || GetTrackPosition(e) is not { } position)
+            return;
+
+        AddStopAt(position);
+        if (_stopGhost != null)
+            _stopGhost.IsVisible = false;
+        e.Handled = true;
+    }
+
+    private void StopTrackOnPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_stopGhost == null || _gradientStops == null || GetTrackPosition(e) is not { } position)
+            return;
+
+        Canvas.SetLeft(_stopGhost, position * _gradientStops.Bounds.Width);
+        _stopGhost.IsVisible = true;
+    }
+
+    private void StopTrackOnPointerExited(object? sender, PointerEventArgs e)
+    {
+        if (_stopGhost != null)
+            _stopGhost.IsVisible = false;
+    }
+
+    private void AddStopOnClick(object? sender, RoutedEventArgs e)
+    {
+        // The space before the first stop and after the last one count as gaps too
+        List<float> bounds = [0f, ..EditingColorGradient.Select(s => s.Position).Order(), 1f];
+        float position = 0.5f;
+        float largestGap = 0;
+        for (int i = 1; i < bounds.Count; i++)
+        {
+            float gap = bounds[i] - bounds[i - 1];
+            if (gap <= largestGap)
+                continue;
+
+            largestGap = gap;
+            position = bounds[i - 1] + gap / 2;
+        }
+
+        AddStopAt(MathF.Round(position, 3, MidpointRounding.AwayFromZero));
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
@@ -298,6 +372,10 @@ public class GradientPicker : TemplatedControl
     {
         if (e.Key is Key.LeftShift or Key.RightShift)
             _shiftDown = false;
+
+        // Delete while typing in the hex or position box edits the text, not the gradient
+        if (e.Source is Visual source && source.FindAncestorOfType<TextBox>(true) != null)
+            return;
 
         if (e.Key != Key.Delete || SelectedColorStop == null || EditingColorGradient.Count <= 2)
             return;
@@ -313,15 +391,19 @@ public class GradientPicker : TemplatedControl
 
     private void ToggleSeamlessOnClick(object? sender, RoutedEventArgs e)
     {
-        if (SelectedColorStop == null || EditingColorGradient.Count < 2)
+        if (EditingColorGradient.Count < 2)
             return;
 
         EditingColorGradient.ToggleSeamless();
+
+        // Turning seamless off removes the last stop, which may have been the selected one
+        if (SelectedColorStop == null || !EditingColorGradient.Any(s => ReferenceEquals(s, SelectedColorStop)))
+            SelectedColorStop = EditingColorGradient.LastOrDefault();
     }
 
     private void FlipStopsOnClick(object? sender, RoutedEventArgs e)
     {
-        if (SelectedColorStop == null || EditingColorGradient.Count < 2)
+        if (EditingColorGradient.Count < 2)
             return;
 
         EditingColorGradient.FlipStops();
@@ -329,7 +411,7 @@ public class GradientPicker : TemplatedControl
 
     private void RotateStopsOnClick(object? sender, RoutedEventArgs e)
     {
-        if (SelectedColorStop == null || EditingColorGradient.Count < 2)
+        if (EditingColorGradient.Count < 2)
             return;
 
         EditingColorGradient.RotateStops(_shiftDown);
@@ -345,5 +427,7 @@ public class GradientPicker : TemplatedControl
     {
         if (e.Property == ColorGradientProperty)
             ApplyToField();
+        else if (e.Property == SelectedColorStopProperty)
+            OnSelectedColorStopChanged(e.OldValue as ColorGradientStop);
     }
 }

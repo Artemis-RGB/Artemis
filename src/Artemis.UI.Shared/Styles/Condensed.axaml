@@ -31,8 +31,8 @@
                     <ComboBoxItem>Bluhgfdgdsheheh</ComboBoxItem>
                 </ComboBox>
 
-				<controls:ColorPickerButton Color="Firebrick"></controls:ColorPickerButton>
-				<controls:ColorPickerButton Color="Firebrick" Classes="condensed"></controls:ColorPickerButton>
+				<ColorPicker Color="Firebrick" />
+				<ColorPicker Color="Firebrick" Classes="condensed" />
 
                 <gradientPicker:GradientPickerButton></gradientPicker:GradientPickerButton>
                 <gradientPicker:GradientPickerButton Classes="condensed"></gradientPicker:GradientPickerButton>
@@ -83,7 +83,7 @@
         <Setter Property="Height" Value="24" />
     </Style>
 
-    <Style Selector="controls|ColorPickerButton.condensed">
+    <Style Selector="ColorPicker.condensed">
         <Setter Property="RenderTransform">
             <Setter.Value>
                 <ScaleTransform ScaleX="0.72" ScaleY="0.72"></ScaleTransform>

@@ -1,0 +1,97 @@
+﻿<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Design.PreviewWith>
+        <Border Padding="20" Width="600" Height="600">
+            <StackPanel Spacing="20">
+                <Grid Height="24" ColumnDefinitions="*" Width="200">
+                    <TextBox Classes="condensed"
+                             Text="#FFFF0000"
+                             Padding="2 2 30 2" />
+                    <ColorPicker Classes="contained-color-picker-button" Color="Red" />
+                </Grid>
+                <ColorPicker Color="Firebrick" />
+            </StackPanel>
+        </Border>
+    </Design.PreviewWith>
+
+    <!-- A button filled with the color and a small chevron, opening a color view in a flyout -->
+    <Style Selector="ColorPicker">
+        <Setter Property="ColorSpectrumShape" Value="Ring" />
+        <Setter Property="HexInputAlphaPosition" Value="Leading" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Button Name="PART_FlyoutButton"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Stretch"
+                        Padding="{TemplateBinding Padding}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Border Name="SwatchBackground"
+                                Background="{DynamicResource ColorControlCheckeredBackgroundBrush}"
+                                CornerRadius="2" />
+                        <Border Name="Swatch"
+                                BorderBrush="{DynamicResource ColorPickerButtonOutline}"
+                                BorderThickness="1"
+                                Background="{TemplateBinding Color, Converter={StaticResource ColorBrushConv}}"
+                                CornerRadius="2" />
+                        <TextBlock Name="Chevron"
+                                   Grid.Column="1"
+                                   Text="&#xE70D;"
+                                   FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource ComboBoxDropDownGlyphForeground}"
+                                   VerticalAlignment="Center"
+                                   Margin="6 0 2 0" />
+                    </Grid>
+                    <Button.Flyout>
+                        <Flyout Placement="Top" FlyoutPresenterClasses="color-picker-presenter">
+                            <ColorView HsvColor="{Binding HsvColor, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                       HexInputAlphaPosition="{TemplateBinding HexInputAlphaPosition}"
+                                       ColorSpectrumShape="{TemplateBinding ColorSpectrumShape}" />
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <!-- Only the color swatch, to fit inside a text box -->
+    <Style Selector="ColorPicker.contained-color-picker-button">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="4 0" />
+        <Setter Property="Width" Value="NaN" />
+        <Setter Property="Height" Value="NaN" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="Cursor" Value="Hand" />
+
+        <Style Selector="^ /template/ Button#PART_FlyoutButton">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+        </Style>
+        <Style Selector="^ /template/ Border#Swatch, ^ /template/ Border#SwatchBackground">
+            <Setter Property="MinWidth" Value="18" />
+            <Setter Property="MinHeight" Value="18" />
+            <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+        </Style>
+        <Style Selector="^ /template/ TextBlock#Chevron">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+    </Style>
+
+    <Style Selector="FlyoutPresenter.color-picker-presenter">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SurfaceStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="MaxWidth" Value="1200" />
+        <Setter Property="MaxHeight" Value="1200" />
+    </Style>
+
+</Styles>
