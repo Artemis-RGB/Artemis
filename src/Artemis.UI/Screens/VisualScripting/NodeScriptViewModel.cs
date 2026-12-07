@@ -18,7 +18,6 @@ using Artemis.UI.Shared.Extensions;
 using Artemis.UI.Shared.Services.NodeEditor;
 using Artemis.UI.Shared.Services.NodeEditor.Commands;
 using Avalonia;
-using Avalonia.Input;
 using DynamicData;
 using DynamicData.Binding;
 using PropertyChanged.SourceGenerator;
@@ -276,10 +275,7 @@ public partial class NodeScriptViewModel : ActivatableViewModelBase
     private async Task ExecuteCopySelected()
     {
         List<INode> nodes = NodeViewModels.Where(vm => vm.IsSelected).Select(vm => vm.Node).Where(n => !n.IsDefaultNode && !n.IsExitNode).ToList();
-        DataObject dataObject = new();
-        string copy = CoreJson.Serialize(new NodesClipboardModel(NodeScript, nodes));
-        dataObject.Set(CLIPBOARD_DATA_FORMAT, copy);
-        await Shared.UI.Clipboard.SetDataObjectAsync(dataObject);   
+        await Shared.UI.Clipboard.SetJsonAsync(CLIPBOARD_DATA_FORMAT, new NodesClipboardModel(NodeScript, nodes));
     }
 
     private async Task ExecutePasteSelected()
