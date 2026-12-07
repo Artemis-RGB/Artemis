@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using Artemis.Storage.Entities.Profile.Abstract;
 using Artemis.Storage.Entities.Profile.AdaptionHints;
 
@@ -18,6 +19,11 @@ public class LayerEntity : RenderElementEntity
 
     public List<LedEntity> Leds { get; set; }
     public List<IAdaptionHintEntity> AdaptionHints { get; set; }
+
+    /// <summary>
+    ///     The ID of the zone setting that decides the LEDs of the layer, if any
+    /// </summary>
+    public Guid? ZoneId { get; set; }
 
     public PropertyGroupEntity? GeneralPropertyGroup { get; set; }
     public PropertyGroupEntity? TransformPropertyGroup { get; set; }

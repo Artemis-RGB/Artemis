@@ -71,6 +71,12 @@ public class DeviceAdaptionHint : CorePropertyChanged, IAdaptionHint
     /// <inheritdoc />
     public void Apply(Layer layer, List<ArtemisDevice> devices)
     {
+        layer.AddLeds(GetLeds(devices));
+    }
+
+    /// <inheritdoc />
+    public IEnumerable<ArtemisLed> GetLeds(List<ArtemisDevice> devices)
+    {
         IEnumerable<ArtemisDevice> matches = devices
             .Where(d => DeviceType == RGBDeviceType.All || d.DeviceType == DeviceType)
             .OrderBy(d => d.Rectangle.Top)
@@ -79,8 +85,7 @@ public class DeviceAdaptionHint : CorePropertyChanged, IAdaptionHint
         if (LimitAmount)
             matches = matches.Take(Amount);
 
-        foreach (ArtemisDevice artemisDevice in matches)
-            layer.AddLeds(artemisDevice.Leds);
+        return matches.SelectMany(d => d.Leds).ToList();
     }
 
     /// <inheritdoc />

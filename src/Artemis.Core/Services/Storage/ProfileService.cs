@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
 using Artemis.Core.Modules;
 using Artemis.Storage.Entities.Profile;
@@ -26,6 +27,14 @@ internal class ProfileService : IProfileService
     private readonly List<ArtemisKeyboardKeyEventArgs> _pendingKeyboardEvents = [];
     private readonly List<Exception> _renderExceptions = [];
     private readonly List<Exception> _updateExceptions = [];
+
+    /// <summary>
+    ///     The broken state of a profile configuration whose profile failed to load.
+    /// </summary>
+    internal const string ActivationFailedState = "Failed to load the profile";
+
+    // Saves share the stored entities, one writing a profile while another stores it as JSON corrupts what gets stored
+    private readonly Lock _saveLock = new();
 
     private DateTime _lastRenderExceptionLog;
     private DateTime _lastUpdateExceptionLog;
@@ -94,7 +103,7 @@ internal class ProfileService : IProfileService
                 try
                 {
                     // Make sure the profile is active or inactive according to the parameters above
-                    if (shouldBeActive && profileConfiguration.Profile == null && profileConfiguration.BrokenState != "Failed to activate profile")
+                    if (shouldBeActive && profileConfiguration.Profile == null && profileConfiguration.BrokenState != ActivationFailedState)
                         TryActivateProfile(profileConfiguration);
                     if (shouldBeActive && profileConfiguration.Profile != null && !profileConfiguration.Profile.ShouldDisplay)
                         profileConfiguration.Profile.ShouldDisplay = true;
@@ -121,10 +130,17 @@ internal class ProfileService : IProfileService
         _pendingKeyboardEvents.Clear();
     }
 
-    // Kept out of UpdateProfiles, where a lambda capturing the loop variable allocates for every profile on every frame
     private void TryActivateProfile(ProfileConfiguration profileConfiguration)
     {
-        profileConfiguration.TryOrBreak(() => ActivateProfile(profileConfiguration), "Failed to activate profile");
+        // ActivateProfile marks the configuration as broken, which stops this from trying again every frame
+        try
+        {
+            ActivateProfile(profileConfiguration);
+        }
+        catch (Exception e)
+        {
+            _logger.Warning(e, "Failed to activate profile {Profile}", profileConfiguration.Name);
+        }
     }
 
     /// <inheritdoc />
@@ -188,15 +204,26 @@ internal class ProfileService : IProfileService
             return profileConfiguration.Profile;
         }
 
-        Profile profile = new(profileConfiguration, profileConfiguration.Entity.Profile);
-        profile.PopulateLeds(_deviceService.EnabledDevices);
-
-        if (profile.IsFreshImport)
+        Profile? profile = null;
+        try
         {
-            _logger.Debug("Profile is a fresh import, adapting to surface - {profile}", profile);
-            AdaptProfile(profile);
+            profile = new Profile(profileConfiguration, profileConfiguration.Entity.Profile);
+            profile.PopulateLeds(_deviceService.EnabledDevices);
+
+            if (profile.IsFreshImport)
+            {
+                _logger.Debug("Profile is a fresh import, adapting to surface - {profile}", profile);
+                AdaptProfile(profile);
+            }
+        }
+        catch (Exception e)
+        {
+            profile?.Dispose();
+            profileConfiguration.SetBrokenState(ActivationFailedState, e);
+            throw;
         }
 
+        profileConfiguration.ClearBrokenState(ActivationFailedState);
         profileConfiguration.Profile = profile;
 
         OnProfileActivated(new ProfileConfigurationEventArgs(profileConfiguration));
@@ -300,8 +327,12 @@ internal class ProfileService : IProfileService
     /// <inheritdoc />
     public void SaveProfileCategory(ProfileCategory profileCategory)
     {
-        profileCategory.Save();
-        _profileCategoryRepository.Save(profileCategory.Entity);
+        lock (_saveLock)
+        {
+            profileCategory.Save();
+            _profileCategoryRepository.Save(profileCategory.Entity);
+        }
+
         ProfileCategories = new ReadOnlyCollection<ProfileCategory>(ProfileCategories.OrderBy(c => c.Order).ToList());
     }
 
@@ -309,29 +340,32 @@ internal class ProfileService : IProfileService
     public void SaveProfile(Profile profile, bool includeChildren)
     {
         _logger.Debug("Updating profile - Saving {Profile}", profile);
-        profile.Save();
-        if (includeChildren)
+        lock (_saveLock)
         {
-            foreach (RenderProfileElement child in profile.GetAllRenderElements())
-                child.Save();
+            profile.Save();
+            if (includeChildren)
+            {
+                foreach (RenderProfileElement child in profile.GetAllRenderElements())
+                    child.Save();
+            }
+
+            // At this point the user made actual changes, save that
+            profile.IsFreshImport = false;
+            profile.ProfileEntity.IsFreshImport = false;
+
+            // A copy made by CloneProfileConfiguration has its own stored data, save it into that of the original
+            ProfileContainerEntity entity = profile.Configuration.Entity;
+            ProfileConfiguration? original = ProfileCategories
+                .SelectMany(c => c.ProfileConfigurations)
+                .FirstOrDefault(c => c.Entity != entity && c.Entity.Id == entity.Id);
+            if (original != null)
+            {
+                original.Entity.Profile = CopyEntity(entity.Profile);
+                entity = original.Entity;
+            }
+
+            _profileRepository.Save(entity);
         }
-
-        // At this point the user made actual changes, save that
-        profile.IsFreshImport = false;
-        profile.ProfileEntity.IsFreshImport = false;
-
-        // A copy made by CloneProfileConfiguration has its own stored data, save it into that of the original
-        ProfileContainerEntity entity = profile.Configuration.Entity;
-        ProfileConfiguration? original = ProfileCategories
-            .SelectMany(c => c.ProfileConfigurations)
-            .FirstOrDefault(c => c.Entity != entity && c.Entity.Id == entity.Id);
-        if (original != null)
-        {
-            original.Entity.Profile = CopyEntity(entity.Profile);
-            entity = original.Entity;
-        }
-
-        _profileRepository.Save(entity);
 
         // If the provided profile is external (cloned or from the workshop?) but it is loaded locally too, reload the local instance
         // A bit dodge but it ensures local instances always represent the latest stored version
@@ -467,6 +501,7 @@ internal class ProfileService : IProfileService
         List<ArtemisDevice> devices = _deviceService.EnabledDevices.ToList();
         foreach (Layer layer in profile.GetAllLayers())
             layer.Adapter.Adapt(devices);
+        profile.ApplyZones();
 
         profile.Save();
 

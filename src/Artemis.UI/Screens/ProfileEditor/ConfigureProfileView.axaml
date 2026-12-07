@@ -5,29 +5,50 @@
              xmlns:profileEditor="clr-namespace:Artemis.UI.Screens.ProfileEditor"
              xmlns:shared="clr-namespace:Artemis.UI.Shared;assembly=Artemis.UI.Shared"
              xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:controls="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia"
+             xmlns:progress="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia.ProgressRing"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Artemis.UI.Screens.ProfileEditor.ConfigureProfileView"
              x:DataType="profileEditor:ConfigureProfileViewModel">
     <Border Classes="router-container" Padding="20">
-        <Grid RowDefinitions="Auto,*" RowSpacing="16">
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+        <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="12">
                 <shared:ProfileConfigurationIcon Grid.Column="0"
                                                  ConfigurationIcon="{CompiledBinding ProfileConfiguration.Icon}"
                                                  Width="40" Height="40" CornerRadius="4" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Classes="h4 no-margin" Text="{CompiledBinding ProfileConfiguration.Name}" />
+                    <TextBlock Classes="h4 no-margin" Text="{CompiledBinding ProfileConfiguration.Name}" TextTrimming="CharacterEllipsis" />
                     <StackPanel Orientation="Horizontal" Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{CompiledBinding WorkshopText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <TextBlock Classes="subtitle" Text="{CompiledBinding WorkshopText}" />
+                            <avalonia:MaterialIcon Kind="ShieldStar"
+                                                   Width="14" Height="14"
+                                                   Foreground="{DynamicResource SystemAccentColorLight1}"
+                                                   IsVisible="{CompiledBinding WorkshopEntry.IsOfficial, FallbackValue=False}"
+                                                   ToolTip.Tip="Official profile by the Artemis team" />
+                            <TextBlock Classes="subtitle">·</TextBlock>
+                        </StackPanel>
                         <avalonia:MaterialIcon Kind="CheckCircleOutline" Width="12" Height="12" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
                         <TextBlock Classes="subtitle">Changes are saved automatically</TextBlock>
                     </StackPanel>
                 </StackPanel>
-                <Button Grid.Column="2" VerticalAlignment="Center" Command="{CompiledBinding ResetAll}">
+                <Button Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Command="{CompiledBinding ViewOnWorkshop}"
+                        IsVisible="{CompiledBinding WorkshopEntry, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        ToolTip.Tip="Open this profile's page on the workshop">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <avalonia:MaterialIcon Kind="TestTube" />
+                        <TextBlock>Workshop page</TextBlock>
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="3" VerticalAlignment="Center" Command="{CompiledBinding ResetAll}" IsEnabled="{CompiledBinding CanResetAll}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <avalonia:MaterialIcon Kind="Restore" />
                         <TextBlock>Reset all</TextBlock>
                     </StackPanel>
                 </Button>
-                <Button Grid.Column="3" VerticalAlignment="Center" Command="{CompiledBinding OpenEditor}">
+                <Button Grid.Column="4" VerticalAlignment="Center" Command="{CompiledBinding OpenEditor}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <avalonia:MaterialIcon Kind="Pencil" />
                         <TextBlock>Open in editor</TextBlock>
@@ -35,10 +56,58 @@
                 </Button>
             </Grid>
 
-            <Grid Grid.Row="1" ColumnDefinitions="*,440" ColumnSpacing="16">
+            <StackPanel Grid.Row="1" Spacing="8">
+            <controls:InfoBar Title="Turned off"
+                              Message="{CompiledBinding TurnedOffMessage}"
+                              IsOpen="True"
+                              IsClosable="False"
+                              Severity="Warning"
+                              IsVisible="{CompiledBinding TurnedOffMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <controls:InfoBar.ActionButton>
+                    <Button Command="{CompiledBinding TurnOn}">Turn on</Button>
+                </controls:InfoBar.ActionButton>
+            </controls:InfoBar>
+            <controls:InfoBar Message="{CompiledBinding ConditionMessage}"
+                              IsOpen="True"
+                              IsClosable="False"
+                              Severity="Informational">
+                <controls:InfoBar.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <CompiledBinding Path="ConditionMessage" Converter="{x:Static ObjectConverters.IsNotNull}" />
+                        <CompiledBinding Path="TurnedOffMessage" Converter="{x:Static ObjectConverters.IsNull}" />
+                    </MultiBinding>
+                </controls:InfoBar.IsVisible>
+            </controls:InfoBar>
+            <controls:InfoBar Title="Update available"
+                              Message="{CompiledBinding UpdateMessage}"
+                              IsOpen="True"
+                              IsClosable="False"
+                              Severity="Informational"
+                              IsVisible="{CompiledBinding UpdateMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <controls:InfoBar.ActionButton>
+                    <Button Command="{CompiledBinding Update}" IsEnabled="{CompiledBinding !IsUpdating}">
+                        <Panel>
+                            <TextBlock IsVisible="{CompiledBinding !IsUpdating}">Update</TextBlock>
+                            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{CompiledBinding IsUpdating}">
+                                <progress:ProgressRing Width="14" Height="14" IsIndeterminate="True" />
+                                <TextBlock>Updating</TextBlock>
+                            </StackPanel>
+                        </Panel>
+                    </Button>
+                </controls:InfoBar.ActionButton>
+            </controls:InfoBar>
+            </StackPanel>
+
+            <Grid Grid.Row="2" ColumnDefinitions="*,440" ColumnSpacing="16">
                 <ContentControl Grid.Column="0" Content="{CompiledBinding PreviewViewModel}" />
                 <ScrollViewer Grid.Column="1">
                     <ItemsControl ItemsSource="{CompiledBinding Sections}">
+                        <ItemsControl.Styles>
+                            <!-- The first section title lines up with the top of the preview -->
+                            <Style Selector="ContentPresenter:nth-child(1) TextBlock.card-title">
+                                <Setter Property="Margin" Value="0 0 0 5" />
+                            </Style>
+                        </ItemsControl.Styles>
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <StackPanel Spacing="12" />

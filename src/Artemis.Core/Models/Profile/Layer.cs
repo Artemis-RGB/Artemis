@@ -162,6 +162,21 @@ public sealed class Layer : RenderProfileElement
     /// </summary>
     public LayerAdapter Adapter { get; }
 
+    /// <summary>
+    ///     Gets or sets the ID of the zone setting that decides the LEDs of this layer, <see langword="null" /> if the
+    ///     layer uses its own LEDs.
+    /// </summary>
+    public Guid? ZoneId
+    {
+        get;
+        set
+        {
+            if (!SetAndNotify(ref field, value))
+                return;
+            Profile.ApplyZones();
+        }
+    }
+
     /// <inheritdoc />
     public override bool ShouldBeEnabled => !Suspended && DisplayConditionMet && HasBounds;
 
@@ -308,6 +323,7 @@ public sealed class Layer : RenderProfileElement
         Name = LayerEntity.Name;
         Suspended = LayerEntity.Suspended;
         Order = LayerEntity.Order;
+        ZoneId = LayerEntity.ZoneId;
 
         LoadRenderElement();
         Adapter.Load();
@@ -324,6 +340,7 @@ public sealed class Layer : RenderProfileElement
         LayerEntity.Order = Order;
         LayerEntity.Suspended = Suspended;
         LayerEntity.Name = Name;
+        LayerEntity.ZoneId = ZoneId;
 
         General.ApplyToEntity();
         Transform.ApplyToEntity();
@@ -812,17 +829,21 @@ public sealed class Layer : RenderProfileElement
             throw new ObjectDisposedException("Layer");
 
         List<ArtemisLed> leds = [];
+        _missingLeds = [];
 
-        // Get the surface LEDs for this layer
+        // Get the surface LEDs for this layer, an empty entry or an LED stored twice is skipped
         List<ArtemisLed> availableLeds = devices.SelectMany(d => d.Leds).ToList();
-        foreach (LedEntity ledEntity in LayerEntity.Leds)
+        foreach (LedEntity? ledEntity in LayerEntity.Leds)
         {
+            if (ledEntity == null)
+                continue;
+
             ArtemisLed? match = availableLeds.FirstOrDefault(a => a.Device.Identifier == ledEntity.DeviceIdentifier &&
                                                                   a.RgbLed.Id.ToString() == ledEntity.LedName);
-            if (match != null && !leds.Contains(match))
-                leds.Add(match);
-            else
+            if (match == null)
                 _missingLeds.Add(ledEntity);
+            else if (!leds.Contains(match))
+                leds.Add(match);
         }
 
         _leds = leds;

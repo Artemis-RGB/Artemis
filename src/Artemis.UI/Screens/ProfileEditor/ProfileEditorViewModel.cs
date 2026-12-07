@@ -197,7 +197,16 @@ public partial class ProfileEditorViewModel : RoutableScreen<ProfileViewModelPar
             return;
         }
 
-        await _profileEditorService.ChangeCurrentProfileConfiguration(profileConfiguration);
+        try
+        {
+            await _profileEditorService.ChangeCurrentProfileConfiguration(profileConfiguration);
+        }
+        catch (Exception)
+        {
+            await args.Router.Navigate($"profile/{parameters.ProfileId}/load-failed");
+            return;
+        }
+
         // Coming from the settings pages, which run the profile with editing suspended
         _profileEditorService.ChangeSuspendedEditing(false);
         ProfileConfiguration = profileConfiguration;

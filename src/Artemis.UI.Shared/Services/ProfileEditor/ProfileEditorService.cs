@@ -185,18 +185,30 @@ internal class ProfileEditorService : IProfileEditorService
         _profileEditorHistoryScope?.Dispose();
 
         // Activate the profile and it's mode off of the UI thread
-        await Task.Run(() =>
+        try
         {
-            _profileService.FocusProfile = profileConfiguration;
-            
-            // Activate the profile if one was provided
-            if (profileConfiguration != null)
-                _profileService.ActivateProfile(profileConfiguration);
+            await Task.Run(() =>
+            {
+                _profileService.FocusProfile = profileConfiguration;
 
-            // If there is no profile configuration or module, deliberately set the override to null
-            _moduleService.SetActivationOverride(profileConfiguration?.Module);
-        });
-        
+                // Activate the profile if one was provided
+                if (profileConfiguration != null)
+                    _profileService.ActivateProfile(profileConfiguration);
+
+                // If there is no profile configuration or module, deliberately set the override to null
+                _moduleService.SetActivationOverride(profileConfiguration?.Module);
+            });
+        }
+        catch (Exception)
+        {
+            // A profile that fails to load leaves nothing open rather than a profile that isn't there
+            _profileService.FocusProfile = null;
+            _moduleService.SetActivationOverride(null);
+            _profileConfigurationSubject.OnNext(null);
+            previous?.Profile?.Reset();
+            throw;
+        }
+
         _profileConfigurationSubject.OnNext(profileConfiguration);
 
         ChangeTime(TimeSpan.Zero);

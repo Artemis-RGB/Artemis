@@ -31,6 +31,16 @@
                     <controls:NumberBox Value="{CompiledBinding Maximum}" PlaceholderText="None" HorizontalAlignment="Stretch" />
                 </StackPanel>
             </Grid>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <StackPanel Grid.Column="0" Spacing="4">
+                    <TextBlock>Step</TextBlock>
+                    <controls:NumberBox Value="{CompiledBinding Step}" PlaceholderText="Any" HorizontalAlignment="Stretch" Minimum="0" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="4">
+                    <TextBlock>Unit</TextBlock>
+                    <TextBox Text="{CompiledBinding NumericItem.Unit}" Watermark="Like % or ms" />
+                </StackPanel>
+            </Grid>
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Grid.Column="0" VerticalAlignment="Center">Default</TextBlock>
                 <Panel Grid.Column="1">
@@ -42,11 +52,16 @@
                             <behaviors:LostFocusNumberBoxBindingBehavior Value="{CompiledBinding NumericItem.DefaultValue}" />
                         </Interaction.Behaviors>
                     </controls:NumberBox>
-                    <Slider Width="150"
-                            Minimum="{CompiledBinding NumericItem.Minimum, TargetNullValue=0}"
-                            Maximum="{CompiledBinding NumericItem.Maximum, TargetNullValue=100}"
-                            IsVisible="{CompiledBinding NumericItem.Slider}"
-                            Value="{CompiledBinding NumericItem.DefaultValue, Mode=TwoWay}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{CompiledBinding NumericItem.Slider}">
+                        <Slider Width="110"
+                                Minimum="{CompiledBinding NumericItem.Minimum, TargetNullValue=0}"
+                                Maximum="{CompiledBinding NumericItem.Maximum, TargetNullValue=100}"
+                                TickFrequency="{CompiledBinding NumericItem.Step, TargetNullValue=0}"
+                                IsSnapToTickEnabled="{CompiledBinding NumericItem.Step, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                Value="{CompiledBinding NumericItem.DefaultValue, Mode=TwoWay}" />
+                        <TextBlock Classes="subtitle" MinWidth="32" TextAlignment="Right" VerticalAlignment="Center" FontFamily="{StaticResource RobotoMono}"
+                                   Text="{CompiledBinding DefaultValueText}" />
+                    </StackPanel>
                 </Panel>
             </Grid>
         </StackPanel>

@@ -198,6 +198,11 @@ public class ProfileConfiguration : BreakableModel, IStorageModel, IDisposable, 
     public IEnumerable<ConfigurationInputItem> ConfigurationInputItems => ConfigurationSections.SelectMany(s => s.Items).OfType<ConfigurationInputItem>();
 
     /// <summary>
+    ///     Gets every zone setting in the <see cref="ConfigurationSections" />.
+    /// </summary>
+    public IEnumerable<ConfigurationZoneItem> ConfigurationZoneItems => ConfigurationInputItems.OfType<ConfigurationZoneItem>();
+
+    /// <summary>
     ///     Gets a value indicating whether the profile has at least one setting users can change.
     /// </summary>
     public bool IsConfigurable => ConfigurationInputItems.Any();
@@ -268,6 +273,132 @@ public class ProfileConfiguration : BreakableModel, IStorageModel, IDisposable, 
         if (includeActivationCondition)
             return ActivationConditionMet && (Module == null || Module.IsActivated);
         return Module == null || Module.IsActivated;
+    }
+
+    /// <summary>
+    ///     Works out the LEDs of every zone setting on the provided devices.
+    /// </summary>
+    /// <param name="devices">The devices to pick LEDs from.</param>
+    /// <returns>The LEDs of each zone, by the ID of the zone.</returns>
+    public Dictionary<Guid, List<ArtemisLed>> ResolveZones(List<ArtemisDevice> devices)
+    {
+        Dictionary<Guid, List<ArtemisLed>> zones = [];
+        List<ConfigurationZoneItem> zoneItems = ConfigurationZoneItems.ToList();
+
+        // Zones taking the remaining LEDs go last, so they know which LEDs the other zones use
+        foreach (ConfigurationZoneItem zone in zoneItems.Where(z => !z.IncludeRemainingLeds))
+            zones[zone.Id] = zone.GetLeds(devices, new HashSet<ArtemisLed>());
+
+        HashSet<ArtemisLed> used = zones.Values.SelectMany(l => l).ToHashSet();
+        foreach (ConfigurationZoneItem zone in zoneItems.Where(z => z.IncludeRemainingLeds))
+            zones[zone.Id] = zone.GetLeds(devices, used);
+
+        return zones;
+    }
+
+    /// <summary>
+    ///     Finds the node scripts of the profile that read the value of the provided setting.
+    /// </summary>
+    /// <remarks>
+    ///     A script reads a setting when one of its nodes stores the ID of the setting, which is how the profile setting node
+    ///     remembers its setting. Scripts of the profile itself are only found while it is loaded.
+    /// </remarks>
+    public List<ConfigurationItemUsage> GetItemUsages(ConfigurationInputItem item)
+    {
+        string id = item.Id.ToString();
+        List<ConfigurationItemUsage> usages = [];
+        if (ReadsItem(ActivationCondition, id))
+            usages.Add(new ConfigurationItemUsage(null, "Activation condition"));
+        if (Profile == null)
+            return usages;
+
+        foreach (RenderProfileElement element in Profile.GetAllRenderElements())
+        {
+            if (element.DisplayCondition is INodeScriptCondition {NodeScript: { } condition} && ReadsItem(condition, id))
+                usages.Add(new ConfigurationItemUsage(element, "Display condition"));
+
+            foreach (ILayerProperty property in element.GetAllLayerProperties())
+            {
+                if (property.BaseDataBinding.IsEnabled && ReadsItem(property.BaseDataBinding.Script, id))
+                    usages.Add(new ConfigurationItemUsage(element, $"{property.PropertyDescription.Name ?? property.Path} data binding"));
+            }
+        }
+
+        return usages;
+    }
+
+    private static bool ReadsItem(INodeScript script, string id)
+    {
+        return script.Nodes.OfType<Node>().Any(n => n.SerializeStorage().Contains(id, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    ///     Determines whether the provided setting applies, it doesn't while a setting it or its section depends on has another value.
+    /// </summary>
+    /// <remarks>
+    ///     A setting that depends on a setting that no longer exists applies. The setting a section depends on applies regardless of
+    ///     that section, it's what turns the section back on.
+    /// </remarks>
+    public bool IsItemEnabled(ConfigurationInputItem item)
+    {
+        return IsItemEnabled(item, []);
+    }
+
+    /// <summary>
+    ///     Determines whether the provided section applies, it doesn't while the setting it depends on has another value.
+    /// </summary>
+    /// <remarks>
+    ///     A section that depends on a setting that no longer exists applies.
+    /// </remarks>
+    public bool IsSectionEnabled(ConfigurationSection section)
+    {
+        return IsSectionEnabled(section, []);
+    }
+
+    // Visited holds items and sections already checked or being checked, which ends cycles by treating them as applying
+    private bool IsItemEnabled(ConfigurationInputItem item, HashSet<object> visited)
+    {
+        if (!visited.Add(item))
+            return true;
+
+        if (item.DependsOnId is { } id && ConfigurationInputItems.FirstOrDefault(i => i.Id == id) is { } dependency)
+        {
+            if (dependency.SerializeValue() != item.DependsOnValue || !IsItemEnabled(dependency, visited))
+                return false;
+        }
+
+        ConfigurationSection? section = ConfigurationSections.FirstOrDefault(s => s.Items.Contains(item));
+        return section == null || section.DependsOnId == item.Id || IsSectionEnabled(section, visited);
+    }
+
+    private bool IsSectionEnabled(ConfigurationSection section, HashSet<object> visited)
+    {
+        if (!visited.Add(section))
+            return true;
+        if (section.DependsOnId is not { } id || ConfigurationInputItems.FirstOrDefault(i => i.Id == id) is not { } dependency)
+            return true;
+
+        return dependency.SerializeValue() == section.DependsOnValue && IsItemEnabled(dependency, visited);
+    }
+
+    /// <summary>
+    ///     Captures the value of every configuration item, to put back later with <see cref="RestoreConfigurationValues" />.
+    /// </summary>
+    public IReadOnlyDictionary<Guid, string?> CaptureConfigurationValues()
+    {
+        return ConfigurationInputItems.ToDictionary(i => i.Id, i => i.SerializeValue());
+    }
+
+    /// <summary>
+    ///     Puts back values captured by <see cref="CaptureConfigurationValues" />, items that weren't captured keep their value.
+    /// </summary>
+    public void RestoreConfigurationValues(IReadOnlyDictionary<Guid, string?> values)
+    {
+        foreach (ConfigurationInputItem item in ConfigurationInputItems)
+        {
+            if (values.TryGetValue(item.Id, out string? value))
+                item.DeserializeValue(value);
+        }
     }
 
     /// <summary>
@@ -353,6 +484,30 @@ public class ProfileConfiguration : BreakableModel, IStorageModel, IDisposable, 
         {
             item.PropertyChanged += ConfigurationOnPropertyChanged;
             _trackedItems.Add(item);
+        }
+
+        AssignZoneColors();
+    }
+
+    // A zone keeps its color when zones are reordered, a new zone takes the first color no other zone has
+    private void AssignZoneColors()
+    {
+        HashSet<int> used = [];
+        List<ConfigurationZoneItem> unassigned = [];
+        foreach (ConfigurationZoneItem zone in ConfigurationZoneItems)
+        {
+            if (zone.ColorIndex is { } index && used.Add(index))
+                continue;
+            unassigned.Add(zone);
+        }
+
+        foreach (ConfigurationZoneItem zone in unassigned)
+        {
+            int index = 0;
+            while (used.Contains(index))
+                index++;
+            used.Add(index);
+            zone.ColorIndex = index;
         }
     }
 

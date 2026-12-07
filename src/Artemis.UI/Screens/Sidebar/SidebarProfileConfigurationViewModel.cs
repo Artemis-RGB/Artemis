@@ -20,6 +20,8 @@ public class SidebarProfileConfigurationViewModel : ActivatableViewModelBase
     private readonly IProfileService _profileService;
     private readonly IWindowService _windowService;
     private ObservableAsPropertyHelper<bool>? _isDisabled;
+    private ObservableAsPropertyHelper<string?>? _brokenText;
+    private ObservableAsPropertyHelper<bool>? _isConfigurable;
 
     public SidebarProfileConfigurationViewModel(IRouter router, ProfileConfiguration profileConfiguration, IProfileService profileService, IWindowService windowService)
     {
@@ -29,6 +31,8 @@ public class SidebarProfileConfigurationViewModel : ActivatableViewModelBase
 
         ProfileConfiguration = profileConfiguration;
         EditProfile = ReactiveCommand.CreateFromTask(ExecuteEditProfile);
+        OpenSettings = ReactiveCommand.CreateFromTask(() => _router.Navigate($"profile/{ProfileConfiguration.ProfileId}/configure"));
+        OpenEditor = ReactiveCommand.CreateFromTask(() => _router.Navigate($"profile/{ProfileConfiguration.ProfileId}/editor"));
         ToggleSuspended = ReactiveCommand.Create(ExecuteToggleSuspended);
         ResumeAll = ReactiveCommand.Create<string>(ExecuteResumeAll);
         SuspendAll = ReactiveCommand.Create<string>(ExecuteSuspendAll);
@@ -36,14 +40,34 @@ public class SidebarProfileConfigurationViewModel : ActivatableViewModelBase
         ExportProfile = ReactiveCommand.CreateFromTask(ExecuteExportProfile);
         DuplicateProfile = ReactiveCommand.CreateFromTask(ExecuteDuplicateProfile);
 
-        this.WhenActivated(d => _isDisabled = ProfileConfiguration.WhenAnyValue(c => c.Profile)
-            .Select(p => p == null)
-            .ToProperty(this, vm => vm.IsDisabled)
-            .DisposeWith(d));
+        this.WhenActivated(d =>
+        {
+            _isDisabled = ProfileConfiguration.WhenAnyValue(c => c.Profile)
+                .Select(p => p == null)
+                .ToProperty(this, vm => vm.IsDisabled)
+                .DisposeWith(d);
+
+            // The broken state changes on the thread that tried to load the profile
+            _brokenText = ProfileConfiguration.WhenAnyValue(c => c.BrokenState, c => c.BrokenStateException)
+                .Select(b => b.Item1 == null ? null : b.Item2 != null ? $"{b.Item1}: {b.Item2.Message}" : b.Item1)
+                .ObserveOn(RxApp.MainThreadScheduler)
+                .ToProperty(this, vm => vm.BrokenText)
+                .DisposeWith(d);
+
+            _isConfigurable = Observable.FromEventPattern(h => ProfileConfiguration.ConfigurationChanged += h, h => ProfileConfiguration.ConfigurationChanged -= h)
+                .Select(_ => ProfileConfiguration.IsConfigurable)
+                .StartWith(ProfileConfiguration.IsConfigurable)
+                .DistinctUntilChanged()
+                .ObserveOn(RxApp.MainThreadScheduler)
+                .ToProperty(this, vm => vm.IsConfigurable)
+                .DisposeWith(d);
+        });
     }
 
     public ProfileConfiguration ProfileConfiguration { get; }
     public ReactiveCommand<Unit, Unit> EditProfile { get; }
+    public ReactiveCommand<Unit, Unit> OpenSettings { get; }
+    public ReactiveCommand<Unit, Unit> OpenEditor { get; }
     public ReactiveCommand<Unit, Unit> ToggleSuspended { get; }
     public ReactiveCommand<string, Unit> ResumeAll { get; }
     public ReactiveCommand<string, Unit> SuspendAll { get; }
@@ -52,6 +76,16 @@ public class SidebarProfileConfigurationViewModel : ActivatableViewModelBase
     public ReactiveCommand<Unit, Unit> DuplicateProfile { get; }
 
     public bool IsDisabled => _isDisabled?.Value ?? false;
+
+    /// <summary>
+    ///     Gets why the profile is broken, <see langword="null" /> if it isn't.
+    /// </summary>
+    public string? BrokenText => _brokenText?.Value;
+
+    /// <summary>
+    ///     Gets a value indicating whether the profile has settings users can change.
+    /// </summary>
+    public bool IsConfigurable => _isConfigurable?.Value ?? false;
 
     private async Task ExecuteEditProfile()
     {

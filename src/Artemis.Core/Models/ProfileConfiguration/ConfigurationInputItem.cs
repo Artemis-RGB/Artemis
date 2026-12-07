@@ -35,6 +35,24 @@ public abstract class ConfigurationInputItem : CorePropertyChanged, IConfigurati
     }
 
     /// <summary>
+    ///     Gets or sets the ID of the setting this setting depends on, <see langword="null" /> if it always applies.
+    /// </summary>
+    public Guid? DependsOnId
+    {
+        get;
+        set => SetAndNotify(ref field, value);
+    }
+
+    /// <summary>
+    ///     Gets or sets the value the setting this setting depends on must have for this setting to apply, as stored JSON.
+    /// </summary>
+    public string? DependsOnValue
+    {
+        get;
+        set => SetAndNotify(ref field, value);
+    }
+
+    /// <summary>
     ///     Gets the type of the value of the configuration item.
     /// </summary>
     public abstract Type ValueType { get; }
@@ -43,6 +61,16 @@ public abstract class ConfigurationInputItem : CorePropertyChanged, IConfigurati
     ///     Gets the current value of the configuration item, as picked by the user.
     /// </summary>
     public abstract object? BaseValue { get; }
+
+    /// <summary>
+    ///     Gets a value indicating whether the value differs from the default value.
+    /// </summary>
+    public abstract bool IsChanged { get; }
+
+    /// <summary>
+    ///     Gets the choices of this setting other settings can depend on, with their value as stored JSON.
+    /// </summary>
+    public abstract IReadOnlyList<(string Name, string? Value)> GetChoices();
 
     /// <summary>
     ///     Resets the value of the configuration item to a copy of its default value.
@@ -118,6 +146,15 @@ public abstract class ConfigurationInputItem<T> : ConfigurationInputItem
     public override object? BaseValue => Value;
 
     /// <inheritdoc />
+    public override bool IsChanged => !IsSameValue(Value, DefaultValue);
+
+    /// <inheritdoc />
+    public override IReadOnlyList<(string Name, string? Value)> GetChoices()
+    {
+        return DropdownValues.Select(d => (d.DisplayName, SerializeValue(d.Value))).ToList();
+    }
+
+    /// <inheritdoc />
     public override void ResetToDefault()
     {
         Value = CopyValue(DefaultValue);
@@ -188,6 +225,8 @@ public abstract class ConfigurationInputItem<T> : ConfigurationInputItem
     {
         Name = entity.Name;
         Description = entity.Description;
+        DependsOnId = entity.DependsOnId;
+        DependsOnValue = entity.DependsOnValue;
         if (TryDeserializeValue(entity.DefaultValue, out T? defaultValue))
             DefaultValue = defaultValue;
 
@@ -204,13 +243,18 @@ public abstract class ConfigurationInputItem<T> : ConfigurationInputItem
         entity.Id = Id;
         entity.Name = Name;
         entity.Description = Description;
+        entity.DependsOnId = DependsOnId;
+        entity.DependsOnValue = DependsOnValue;
         entity.DefaultValue = SerializeValue(DefaultValue);
         entity.DropdownValues = DropdownValues
             .Select(d => new ConfigurationDropdownValueEntity {DisplayName = d.DisplayName, Value = SerializeValue(d.Value)})
             .ToList();
     }
 
-    private static string? SerializeValue(T? value)
+    /// <summary>
+    ///     Serializes the provided value the way values of this item are stored.
+    /// </summary>
+    protected static string? SerializeValue(T? value)
     {
         return value == null ? null : CoreJson.Serialize(value);
     }

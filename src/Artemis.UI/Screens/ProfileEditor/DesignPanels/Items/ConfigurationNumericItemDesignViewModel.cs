@@ -48,6 +48,17 @@ public class ConfigurationNumericItemDesignViewModel(ConfigurationNumericItem it
         set => NumericItem.Maximum = double.IsNaN(value) ? null : value;
     }
 
+    public double Step
+    {
+        get => NumericItem.Step ?? double.NaN;
+        set => NumericItem.Step = double.IsNaN(value) || value <= 0 ? null : value;
+    }
+
+    /// <summary>
+    ///     Gets the default value as shown next to the slider, with its unit.
+    /// </summary>
+    public string DefaultValueText => NumericItem.FormatValue(NumericItem.DefaultValue);
+
     /// <inheritdoc />
     protected override bool IsNumeric => true;
 
@@ -66,5 +77,10 @@ public class ConfigurationNumericItemDesignViewModel(ConfigurationNumericItem it
             this.RaisePropertyChanged(nameof(Minimum));
         else if (propertyName == nameof(ConfigurationNumericItem.Maximum))
             this.RaisePropertyChanged(nameof(Maximum));
+        else if (propertyName == nameof(ConfigurationNumericItem.Step))
+            this.RaisePropertyChanged(nameof(Step));
+
+        if (propertyName is nameof(ConfigurationNumericItem.DefaultValue) or nameof(ConfigurationNumericItem.Unit))
+            this.RaisePropertyChanged(nameof(DefaultValueText));
     }
 }

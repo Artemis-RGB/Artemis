@@ -69,7 +69,8 @@ namespace Artemis.UI.Routing
                 new RouteRegistration<ProfileEditorViewModel>("editor"),
                 new RouteRegistration<ConfigureProfileViewModel>("configure"),
                 new RouteRegistration<DesignProfileViewModel>("design"),
-                new RouteRegistration<WorkshopProfileViewModel>("workshop")
+                new RouteRegistration<WorkshopProfileViewModel>("workshop"),
+                new RouteRegistration<ProfileLoadFailedViewModel>("load-failed")
             ]),
         ];
     }

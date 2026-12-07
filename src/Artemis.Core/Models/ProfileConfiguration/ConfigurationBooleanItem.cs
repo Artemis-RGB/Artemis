@@ -1,4 +1,6 @@
-﻿namespace Artemis.Core;
+﻿using System.Collections.Generic;
+
+namespace Artemis.Core;
 
 /// <summary>
 ///     Represents a configuration item that accepts boolean input from the user.
@@ -22,4 +24,10 @@ public class ConfigurationBooleanItem : ConfigurationInputItem<bool>
         get;
         set => SetAndNotify(ref field, value);
     } = "No";
+
+    /// <inheritdoc />
+    public override IReadOnlyList<(string Name, string? Value)> GetChoices()
+    {
+        return [(TrueText, SerializeValue(true)), (FalseText, SerializeValue(false))];
+    }
 }

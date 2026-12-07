@@ -64,6 +64,10 @@ public interface IProfileEditorService : IArtemisSharedUIService
     /// <summary>
     ///     Changes the selected profile by its <see cref="Core.ProfileConfiguration" />.
     /// </summary>
+    /// <remarks>
+    ///     Throws when the profile fails to load, leaving no profile selected and the reason on the
+    ///     <see cref="Core.ProfileConfiguration.BrokenStateException" /> of the configuration.
+    /// </remarks>
     /// <param name="profileConfiguration">The profile configuration of the profile to select.</param>
     Task ChangeCurrentProfileConfiguration(ProfileConfiguration? profileConfiguration);
 

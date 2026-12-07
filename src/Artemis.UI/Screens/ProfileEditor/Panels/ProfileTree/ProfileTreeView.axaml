@@ -124,6 +124,18 @@
                                         <avalonia:MaterialIcon Kind="CogPlay" />
                                     </MenuItem.Icon>
                                 </MenuItem>
+                                <MenuItem Header="Zone" ItemsSource="{CompiledBinding ZoneOptions}" IsVisible="{CompiledBinding IsLayer}">
+                                    <MenuItem.Styles>
+                                        <Style Selector="MenuItem > MenuItem" x:DataType="profileTree:LayerZoneOptionViewModel">
+                                            <Setter Property="Command" Value="{CompiledBinding Assign}" />
+                                            <Setter Property="ToggleType" Value="Radio" />
+                                            <Setter Property="IsChecked" Value="{CompiledBinding IsChecked, Mode=OneWay}" />
+                                        </Style>
+                                    </MenuItem.Styles>
+                                    <MenuItem.Icon>
+                                        <avalonia:MaterialIcon Kind="SelectGroup" />
+                                    </MenuItem.Icon>
+                                </MenuItem>
                                 <MenuItem Header="-" />
                                 <MenuItem Header="Duplicate" Command="{CompiledBinding Duplicate}" InputGesture="Ctrl+D">
                                     <MenuItem.Icon>

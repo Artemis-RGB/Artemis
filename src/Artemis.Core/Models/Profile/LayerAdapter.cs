@@ -182,22 +182,23 @@ public class LayerAdapter : IStorageModel
         // This leaves the adapter responsible for finding the right hint for the right entity, but it's gotta be done somewhere..
         foreach (IAdaptionHintEntity hintEntity in Layer.LayerEntity.AdaptionHints)
         {
-            switch (hintEntity)
-            {
-                case DeviceAdaptionHintEntity entity:
-                    Add(new DeviceAdaptionHint(entity));
-                    break;
-                case CategoryAdaptionHintEntity entity:
-                    Add(new CategoryAdaptionHint(entity));
-                    break;
-                case KeyboardSectionAdaptionHintEntity entity:
-                    Add(new KeyboardSectionAdaptionHint(entity));
-                    break;
-                case SingleLedAdaptionHintEntity entity:
-                    Add(new SingleLedAdaptionHint(entity));
-                    break;
-            }
+            IAdaptionHint? hint = LoadHint(hintEntity);
+            if (hint != null)
+                Add(hint);
         }
+    }
+
+    internal static IAdaptionHint? LoadHint(IAdaptionHintEntity hintEntity)
+    {
+        return hintEntity switch
+        {
+            DeviceAdaptionHintEntity entity => new DeviceAdaptionHint(entity),
+            CategoryAdaptionHintEntity entity => new CategoryAdaptionHint(entity),
+            KeyboardSectionAdaptionHintEntity entity => new KeyboardSectionAdaptionHint(entity),
+            SingleLedAdaptionHintEntity entity => new SingleLedAdaptionHint(entity),
+            LedsAdaptionHintEntity entity => new LedsAdaptionHint(entity),
+            _ => null
+        };
     }
 
     /// <inheritdoc />

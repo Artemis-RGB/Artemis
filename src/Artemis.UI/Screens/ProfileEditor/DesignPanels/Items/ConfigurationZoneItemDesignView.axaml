@@ -1,0 +1,116 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:items="clr-namespace:Artemis.UI.Screens.ProfileEditor.DesignPanels.Items"
+             xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             mc:Ignorable="d" d:DesignWidth="320" d:DesignHeight="400"
+             x:Class="Artemis.UI.Screens.ProfileEditor.DesignPanels.Items.ConfigurationZoneItemDesignView"
+             x:DataType="items:ConfigurationZoneItemDesignViewModel">
+    <StackPanel Spacing="10">
+        <TextBlock Classes="subtitle">Starts on</TextBlock>
+        <StackPanel>
+            <RadioButton GroupName="ZoneStartsOn" IsChecked="{CompiledBinding StartsOnPainted}">The LEDs you paint</RadioButton>
+            <RadioButton GroupName="ZoneStartsOn" IsChecked="{CompiledBinding StartsOnRemaining}">Every LED other zones leave free</RadioButton>
+        </StackPanel>
+
+        <StackPanel Spacing="10" IsVisible="{CompiledBinding StartsOnPainted}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="{CompiledBinding Summary}" />
+                <Panel Grid.Column="1">
+                    <Button Command="{CompiledBinding Paint}" IsVisible="{CompiledBinding !IsPainting}" ToolTip.Tip="Paint the LEDs of this zone on the preview">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <avalonia:MaterialIcon Kind="Brush" />
+                            <TextBlock>Paint</TextBlock>
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="accent" Command="{CompiledBinding StopPainting}" IsVisible="{CompiledBinding IsPainting}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <avalonia:MaterialIcon Kind="Check" />
+                            <TextBlock>Done</TextBlock>
+                        </StackPanel>
+                    </Button>
+                </Panel>
+            </Grid>
+
+            <StackPanel Spacing="4">
+                <TextBlock Classes="subtitle">On other setups</TextBlock>
+                <ItemsControl ItemsSource="{CompiledBinding OtherSetups}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="items:ZoneRuleLineViewModel">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" MinHeight="28">
+                                <avalonia:MaterialIcon Grid.Column="0" Kind="{CompiledBinding Icon}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" Text="{CompiledBinding Text}" />
+                                <Button Grid.Column="2"
+                                        Classes="icon-button icon-button-small"
+                                        ToolTip.Tip="Leave these out on other setups"
+                                        IsVisible="{CompiledBinding CanRemove}"
+                                        Command="{CompiledBinding Remove}">
+                                    <avalonia:MaterialIcon Kind="Close" />
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <DropDownButton HorizontalAlignment="Left"
+                                Margin="0 4 0 0"
+                                IsVisible="{CompiledBinding !!AddableTypes.Count}"
+                                ToolTip.Tip="Also take every device of a type you don't have">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <avalonia:MaterialIcon Kind="Plus" />
+                        <TextBlock>Add device type</TextBlock>
+                    </StackPanel>
+                    <DropDownButton.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedLeft" ItemsSource="{CompiledBinding AddableTypes}">
+                            <MenuFlyout.ItemContainerTheme>
+                                <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="items:ZoneDeviceTypeOptionViewModel">
+                                    <Setter Property="Header" Value="{CompiledBinding Name}" />
+                                    <Setter Property="Command" Value="{CompiledBinding Add}" />
+                                </ControlTheme>
+                            </MenuFlyout.ItemContainerTheme>
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+                <TextBlock Classes="subtitle" TextWrapping="Wrap" FontSize="12" Margin="0 4 0 0">
+                    Users can change the LEDs on their own setup.
+                </TextBlock>
+            </StackPanel>
+        </StackPanel>
+
+        <Border Classes="card-separator" Margin="0" />
+
+        <TextBlock Classes="subtitle">Layers</TextBlock>
+        <TextBlock Classes="subtitle" FontSize="12" TextWrapping="Wrap" IsVisible="{CompiledBinding !Layers.Count}">
+            No layers use this zone yet, so it does nothing. Add the layers that should follow it.
+        </TextBlock>
+        <ItemsControl ItemsSource="{CompiledBinding Layers}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="items:ZoneLayerViewModel">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" MinHeight="28">
+                        <avalonia:MaterialIcon Grid.Column="0" Kind="LayersOutline" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{CompiledBinding Name}" />
+                        <Button Grid.Column="2" Classes="icon-button icon-button-small" ToolTip.Tip="Take this layer out of the zone, it keeps its own LEDs" Command="{CompiledBinding Command}">
+                            <avalonia:MaterialIcon Kind="Close" />
+                        </Button>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <DropDownButton HorizontalAlignment="Left" IsVisible="{CompiledBinding !!AddableLayers.Count}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <avalonia:MaterialIcon Kind="Plus" />
+                <TextBlock>Add layer</TextBlock>
+            </StackPanel>
+            <DropDownButton.Flyout>
+                <MenuFlyout Placement="BottomEdgeAlignedLeft" ItemsSource="{CompiledBinding AddableLayers}">
+                    <MenuFlyout.ItemContainerTheme>
+                        <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="items:ZoneLayerViewModel">
+                            <Setter Property="Header" Value="{CompiledBinding Name}" />
+                            <Setter Property="Command" Value="{CompiledBinding Command}" />
+                        </ControlTheme>
+                    </MenuFlyout.ItemContainerTheme>
+                </MenuFlyout>
+            </DropDownButton.Flyout>
+        </DropDownButton>
+    </StackPanel>
+</UserControl>

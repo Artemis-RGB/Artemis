@@ -3,29 +3,55 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:section="clr-namespace:Artemis.UI.Screens.ProfileEditor.ConfigurationPanels.Section"
+             xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Artemis.UI.Screens.ProfileEditor.ConfigurationPanels.Section.ConfigurationSectionView"
              x:DataType="section:ConfigurationSectionViewModel">
     <StackPanel>
         <TextBlock Classes="card-title" Text="{CompiledBinding ConfigurationSection.Name}" />
         <Border Classes="card" VerticalAlignment="Top">
-            <ItemsControl ItemsSource="{CompiledBinding Items}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <StackPanel>
-                            <ContentControl Content="{CompiledBinding}" />
-                            <Border Classes="card-separator" Name="Separator" />
-                        </StackPanel>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-                <ItemsControl.Styles>
-                    <Styles>
-                        <Style Selector="ContentPresenter:nth-last-child(1) > StackPanel > Border#Separator">
-                            <Setter Property="IsVisible" Value="False" />
+            <StackPanel>
+                <ItemsControl ItemsSource="{CompiledBinding Items}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="section:ConfigurationItemContainerViewModel">
+                            <section:FoldPanel IsFolded="{CompiledBinding IsFoldedAway}">
+                                <StackPanel>
+                                    <Panel Background="Transparent"
+                                           IsEnabled="{CompiledBinding IsEnabled}"
+                                           Classes.not-applied="{CompiledBinding !IsEnabled}"
+                                           ToolTip.Tip="{CompiledBinding DisabledTip}"
+                                           ToolTip.ShowOnDisabled="True">
+                                        <ContentControl Content="{CompiledBinding View}" />
+                                    </Panel>
+                                    <Border Classes="card-separator" IsVisible="{CompiledBinding ShowSeparator}" />
+                                </StackPanel>
+                            </section:FoldPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                    <ItemsControl.Styles>
+                        <Style Selector="Panel.not-applied">
+                            <Setter Property="Opacity" Value="0.45" />
                         </Style>
-                    </Styles>
-                </ItemsControl.Styles>
-            </ItemsControl>
+                    </ItemsControl.Styles>
+                </ItemsControl>
+
+                <!-- Takes the place of the settings while the section doesn't apply and the setting it depends on lives elsewhere -->
+                <section:FoldPanel IsFolded="{CompiledBinding !ShowFoldedMessage}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                        <avalonia:MaterialIcon Grid.Column="0" Kind="EyeOffOutline" Width="16" Height="16" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1"
+                                   VerticalAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Text="{CompiledBinding FoldedMessage}" />
+                        <Button Grid.Column="2"
+                                VerticalAlignment="Center"
+                                Command="{CompiledBinding Unfold}"
+                                Content="{CompiledBinding UnfoldText}"
+                                IsVisible="{CompiledBinding UnfoldText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </Grid>
+                </section:FoldPanel>
+            </StackPanel>
         </Border>
     </StackPanel>
 </UserControl>

@@ -71,6 +71,12 @@ public class SingleLedAdaptionHint : CorePropertyChanged, IAdaptionHint
     /// <inheritdoc />
     public void Apply(Layer layer, List<ArtemisDevice> devices)
     {
+        layer.AddLeds(GetLeds(devices));
+    }
+
+    /// <inheritdoc />
+    public IEnumerable<ArtemisLed> GetLeds(List<ArtemisDevice> devices)
+    {
         IEnumerable<ArtemisDevice> matches = devices
             .Where(d => d.Leds.Any(l => l.RgbLed.Id == LedId))
             .OrderBy(d => d.Rectangle.Top)
@@ -79,11 +85,7 @@ public class SingleLedAdaptionHint : CorePropertyChanged, IAdaptionHint
         if (LimitAmount)
             matches = matches.Take(Amount);
 
-        foreach (ArtemisDevice artemisDevice in matches)
-        {
-            ArtemisLed led = artemisDevice.Leds.First(l => l.RgbLed.Id == LedId);
-            layer.AddLed(led);
-        }
+        return matches.Select(d => d.Leds.First(l => l.RgbLed.Id == LedId)).ToList();
     }
 
     /// <inheritdoc />

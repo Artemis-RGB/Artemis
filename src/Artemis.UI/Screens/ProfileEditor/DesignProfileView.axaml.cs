@@ -1,4 +1,5 @@
-﻿using ReactiveUI.Avalonia;
+﻿using Avalonia.Input;
+using ReactiveUI.Avalonia;
 
 namespace Artemis.UI.Screens.ProfileEditor;
 
@@ -7,5 +8,18 @@ public partial class DesignProfileView : ReactiveUserControl<DesignProfileViewMo
     public DesignProfileView()
     {
         InitializeComponent();
+    }
+
+    /// <inheritdoc />
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+
+        // Escape ends painting a zone from anywhere on the page, not just the preview
+        if (e is {Key: Key.Escape, Handled: false} && ViewModel?.PreviewViewModel.ZoneEditor != null)
+        {
+            ViewModel.PreviewViewModel.StopEditing();
+            e.Handled = true;
+        }
     }
 }

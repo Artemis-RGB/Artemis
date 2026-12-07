@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:profileEditor="clr-namespace:Artemis.UI.Screens.ProfileEditor"
+             xmlns:shared="clr-namespace:Artemis.UI.Shared;assembly=Artemis.UI.Shared"
+             xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="Artemis.UI.Screens.ProfileEditor.ProfileLoadFailedView"
+             x:DataType="profileEditor:ProfileLoadFailedViewModel">
+    <Border Classes="router-container">
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="560" Margin="20">
+            <Panel HorizontalAlignment="Center">
+                <shared:ProfileConfigurationIcon ConfigurationIcon="{CompiledBinding ProfileConfiguration.Icon}" Width="48" Height="48" CornerRadius="8" Opacity="0.5" />
+                <avalonia:MaterialIcon Kind="AlertCircle"
+                                       Width="22"
+                                       Height="22"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Bottom"
+                                       Margin="0 0 -8 -8"
+                                       Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+            </Panel>
+            <TextBlock Classes="h4" TextAlignment="Center" TextWrapping="Wrap" Text="{CompiledBinding Title}" />
+            <TextBlock Classes="subtitle" TextAlignment="Center" TextWrapping="Wrap">
+                Something in the saved profile is broken, so the profile isn't running. The details below say what went wrong.
+            </TextBlock>
+            <Border Classes="card" Padding="12">
+                <SelectableTextBlock TextWrapping="Wrap" Text="{CompiledBinding Message}" />
+            </Border>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
+                <Button Classes="accent" Command="{CompiledBinding TryAgain}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <avalonia:MaterialIcon Kind="Refresh" />
+                        <TextBlock>Try again</TextBlock>
+                    </StackPanel>
+                </Button>
+                <Button Command="{CompiledBinding ShowDetails}">Show details</Button>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -37,6 +37,10 @@
                 <TextBox Text="{CompiledBinding Section.Name}" />
             </StackPanel>
             <TextBlock Classes="subtitle" TextWrapping="Wrap">Settings you add with the Add button go into the selected section.</TextBlock>
+
+            <Border Classes="card-separator" Margin="0" />
+
+            <ContentControl Content="{CompiledBinding Dependency}" />
         </StackPanel>
     </Border>
 </UserControl>

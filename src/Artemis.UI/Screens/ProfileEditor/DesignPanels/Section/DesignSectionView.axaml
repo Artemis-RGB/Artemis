@@ -1,12 +1,17 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:section="clr-namespace:Artemis.UI.Screens.ProfileEditor.DesignPanels.Section"
              mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="300"
              x:Class="Artemis.UI.Screens.ProfileEditor.DesignPanels.Section.DesignSectionView"
-             x:DataType="section:DesignSectionViewModel">
+             x:DataType="section:DesignSectionViewModel"
+             ClipToBounds="False">
     <UserControl.Styles>
+        <Style Selector="ContentControl.not-applied">
+            <Setter Property="Opacity" Value="0.45" />
+        </Style>
         <Style Selector="Border.design-row">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="CornerRadius" Value="4" />
@@ -31,19 +36,56 @@
         <Style Selector="Border.design-row.selected Border.selection-pip">
             <Setter Property="IsVisible" Value="True" />
         </Style>
+        <!-- Rows slide out of the way of a dragged setting, see SettingDragController -->
+        <Style Selector="Border.design-row">
+            <Setter Property="RenderTransform" Value="none" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.25" Easing="0.2,0.8,0.2,1" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="avalonia|MaterialIcon.drag-handle">
+            <Setter Property="Width" Value="12" />
+            <Setter Property="Height" Value="12" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="-17 0 0 0" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.1" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.design-row:pointerover avalonia|MaterialIcon.drag-handle">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="Border.design-row:pointerover Border.selection-pip">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
     </UserControl.Styles>
 
     <StackPanel Spacing="4">
         <!-- Section title, clicking it selects the section -->
-        <Border Classes="design-row" Classes.selected="{CompiledBinding IsSelected}" PointerPressed="SectionTitleOnPointerPressed" Padding="12 4">
+        <Border Classes="design-row" Classes.selected="{CompiledBinding IsSelected}" PointerPressed="SectionTitleOnPointerPressed" Padding="20 4 12 4">
             <Panel>
-                <Border Classes="selection-pip" Margin="-12 0 0 0" />
-                <TextBlock Classes="subtitle" FontWeight="SemiBold" Text="{CompiledBinding Section.Name}" />
+                <Border Classes="selection-pip" Margin="-20 0 0 0" />
+                <StackPanel>
+                    <TextBlock Classes="subtitle" FontWeight="SemiBold" Text="{CompiledBinding Section.Name}" />
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0 4 0 2" IsVisible="{CompiledBinding DependencyText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <avalonia:MaterialIcon Kind="SourceBranch" Width="14" Height="14" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                        <TextBlock FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{CompiledBinding DependencyText}" />
+                    </StackPanel>
+                </StackPanel>
             </Panel>
         </Border>
 
-        <TextBlock Classes="subtitle" Margin="12 0" IsVisible="{CompiledBinding IsEmpty}">Nothing here yet, use Add to put a setting in this section.</TextBlock>
-        <ItemsControl ItemsSource="{CompiledBinding Items}">
+        <TextBlock Classes="subtitle" Margin="20 0 12 0" IsVisible="{CompiledBinding IsEmpty}">Nothing here yet, use Add to put a setting in this section.</TextBlock>
+        <!-- Not clipped, rows slide past the edge of their section to make room for a dragged setting -->
+        <ItemsControl ItemsSource="{CompiledBinding Items}" ClipToBounds="False">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                     <StackPanel Spacing="2" />
@@ -51,11 +93,36 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="section:DesignItemViewModel">
-                    <Border Classes="design-row" Classes.selected="{CompiledBinding IsSelected}" PointerPressed="ItemOnPointerPressed">
+                    <Border Classes="design-row"
+                            Classes.selected="{CompiledBinding IsSelected}"
+                            Padding="20 6 12 6"
+                            PointerPressed="ItemOnPointerPressed"
+                            PointerMoved="ItemOnPointerMoved"
+                            PointerReleased="ItemOnPointerReleased"
+                            PointerCaptureLost="ItemOnPointerCaptureLost">
                         <Panel>
-                            <Border Classes="selection-pip" Margin="-12 0 0 0" />
+                            <Border Classes="selection-pip" Margin="-20 0 0 0" />
+                            <avalonia:MaterialIcon Classes="drag-handle" Kind="DragVertical" />
                             <!-- What users see, clicking it selects it rather than changing the value -->
-                            <ContentControl Content="{CompiledBinding UserView}" IsHitTestVisible="False" />
+                            <StackPanel>
+                                <ContentControl Content="{CompiledBinding UserView}" IsHitTestVisible="False" Classes.not-applied="{CompiledBinding !IsEnabled}" />
+                                <StackPanel Spacing="4" Margin="0 6 0 4">
+                                    <StackPanel.IsVisible>
+                                        <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                                            <CompiledBinding Path="Warning" Converter="{x:Static ObjectConverters.IsNotNull}" />
+                                            <CompiledBinding Path="DependencyText" Converter="{x:Static ObjectConverters.IsNotNull}" />
+                                        </MultiBinding>
+                                    </StackPanel.IsVisible>
+                                    <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{CompiledBinding Warning, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                        <avalonia:MaterialIcon Kind="AlertOutline" Width="14" Height="14" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                                        <TextBlock FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{CompiledBinding Warning}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{CompiledBinding DependencyText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                        <avalonia:MaterialIcon Kind="SourceBranch" Width="14" Height="14" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                        <TextBlock FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{CompiledBinding DependencyText}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
                         </Panel>
                     </Border>
                 </DataTemplate>

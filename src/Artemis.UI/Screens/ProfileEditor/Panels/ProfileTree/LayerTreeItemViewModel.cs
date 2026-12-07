@@ -1,5 +1,8 @@
 ﻿using System;
 using System.Linq;
+using System.Reactive;
+using System.Reactive.Disposables.Fluent;
+using System.Reactive.Linq;
 using System.Threading.Tasks;
 using Artemis.Core;
 using Artemis.Core.Services;
@@ -9,12 +12,15 @@ using Artemis.UI.Extensions;
 using Artemis.UI.Shared.Services;
 using Artemis.UI.Shared.Services.ProfileEditor;
 using Artemis.UI.Shared.Services.ProfileEditor.Commands;
+using PropertyChanged.SourceGenerator;
+using ReactiveUI;
 
 namespace Artemis.UI.Screens.ProfileEditor.ProfileTree;
 
-public class LayerTreeItemViewModel : TreeItemViewModel
+public partial class LayerTreeItemViewModel : TreeItemViewModel
 {
     private readonly IDeviceService _deviceService;
+    [Notify] private string? _zoneName;
 
     public LayerTreeItemViewModel(TreeItemViewModel? parent,
         Layer layer,
@@ -26,6 +32,15 @@ public class LayerTreeItemViewModel : TreeItemViewModel
     {
         _deviceService = deviceService;
         Layer = layer;
+
+        this.WhenActivated(d =>
+        {
+            ProfileConfiguration configuration = layer.Profile.Configuration;
+            layer.WhenAnyValue(l => l.ZoneId).Select(_ => Unit.Default)
+                .Merge(Observable.FromEventPattern(h => configuration.ConfigurationChanged += h, h => configuration.ConfigurationChanged -= h).Select(_ => Unit.Default))
+                .Subscribe(_ => ZoneName = configuration.ConfigurationZoneItems.FirstOrDefault(z => z.Id == layer.ZoneId)?.Name)
+                .DisposeWith(d);
+        });
     }
 
     public Layer Layer { get; }

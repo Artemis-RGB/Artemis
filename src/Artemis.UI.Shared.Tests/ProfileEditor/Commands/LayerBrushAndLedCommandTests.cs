@@ -21,6 +21,21 @@ public class LayerBrushAndLedCommandTests : ProfileEditorTestBase
         _layer.Enable();
     }
 
+    private ConfigurationZoneItem AddKeyboardZone()
+    {
+        // Zones need to know the devices, like ProfileService.ActivateProfile tells them. That places the LEDs again from
+        // storage, so save first to keep the LEDs of the layer
+        Harness.Save(Profile);
+        Profile.PopulateLeds(Harness.Devices);
+
+        ConfigurationZoneItem zone = new() {Name = "Keyboard"};
+        zone.Rules.Add(new DeviceAdaptionHint {DeviceType = RGBDeviceType.Keyboard});
+        ConfigurationSection section = new(Configuration) {Name = "Zones"};
+        section.Items.Add(zone);
+        Configuration.ConfigurationSections.Add(section);
+        return zone;
+    }
+
     [Fact]
     public void ChangeLayerBrush_GivesTheLayerANewBrush()
     {
@@ -155,6 +170,74 @@ public class LayerBrushAndLedCommandTests : ProfileEditorTestBase
         command.Undo();
 
         _layer.Leds.ShouldBe(Leds(LedId.Keyboard_A, LedId.Keyboard_S));
+    }
+
+    [Fact]
+    public void ChangeLayerLeds_OnALayerInAZone_TakesTheLayerOutOfTheZone()
+    {
+        ConfigurationZoneItem zone = AddKeyboardZone();
+        _layer.ZoneId = zone.Id;
+        ChangeLayerLeds command = new(_layer, [Led(LedId.Keyboard_Q)]);
+
+        command.Execute();
+
+        _layer.ZoneId.ShouldBeNull();
+        _layer.Leds.ShouldBe(Leds(LedId.Keyboard_Q));
+    }
+
+    [Fact]
+    public void ChangeLayerLeds_Undo_PutsTheLayerBackInItsZone()
+    {
+        ConfigurationZoneItem zone = AddKeyboardZone();
+        _layer.ZoneId = zone.Id;
+        ChangeLayerLeds command = new(_layer, [Led(LedId.Keyboard_Q)]);
+
+        command.Execute();
+        command.Undo();
+
+        _layer.ZoneId.ShouldBe(zone.Id);
+        _layer.Leds.Count.ShouldBe(Keyboard.Leds.Count);
+    }
+
+    [Fact]
+    public void ChangeLayerZone_GivesTheLayerTheLedsOfTheZone()
+    {
+        ConfigurationZoneItem zone = AddKeyboardZone();
+        ChangeLayerZone command = new(_layer, zone);
+
+        command.Execute();
+
+        command.DisplayName.ShouldBe("Assign layer to Keyboard");
+        _layer.ZoneId.ShouldBe(zone.Id);
+        _layer.Leds.Count.ShouldBe(Keyboard.Leds.Count);
+    }
+
+    [Fact]
+    public void ChangeLayerZone_Undo_RestoresTheOwnLedsOfTheLayer()
+    {
+        string before = Snapshot();
+        ChangeLayerZone command = new(_layer, AddKeyboardZone());
+
+        command.Execute();
+        command.Undo();
+
+        _layer.ZoneId.ShouldBeNull();
+        _layer.Leds.ShouldBe(Leds(LedId.Keyboard_A, LedId.Keyboard_S));
+        Snapshot().ShouldBe(before);
+    }
+
+    [Fact]
+    public void ChangeLayerZone_ToNoZone_KeepsTheLedsOfTheZone()
+    {
+        ConfigurationZoneItem zone = AddKeyboardZone();
+        _layer.ZoneId = zone.Id;
+        ChangeLayerZone command = new(_layer, null);
+
+        command.Execute();
+
+        command.DisplayName.ShouldBe("Remove layer from zone");
+        _layer.ZoneId.ShouldBeNull();
+        _layer.Leds.Count.ShouldBe(Keyboard.Leds.Count);
     }
 
     [Fact]

@@ -13,6 +13,7 @@ public sealed class Profile : ProfileElement
 {
     private readonly object _lock = new();
     private bool _isFreshImport;
+    private List<ArtemisDevice>? _devices;
 
     internal Profile(ProfileConfiguration configuration, ProfileEntity profileEntity) : base(null!)
     {
@@ -26,6 +27,7 @@ public sealed class Profile : ProfileElement
         Exceptions = [];
 
         Load();
+        Configuration.ConfigurationChanged += ConfigurationOnConfigurationChanged;
     }
 
     /// <summary>
@@ -155,8 +157,40 @@ public sealed class Profile : ProfileElement
         if (Disposed)
             throw new ObjectDisposedException("Profile");
 
+        _devices = devices.ToList();
         foreach (Layer layer in GetAllLayers())
-            layer.PopulateLeds(devices);
+            layer.PopulateLeds(_devices);
+        ApplyZones();
+    }
+
+    /// <summary>
+    ///     Gives every layer that is assigned to a zone the LEDs of that zone on the devices of the last
+    ///     <see cref="PopulateLeds" />.
+    /// </summary>
+    internal void ApplyZones()
+    {
+        if (Disposed || _devices == null)
+            return;
+
+        List<Layer> layers = GetAllLayers().Where(l => l.ZoneId != null).ToList();
+        if (layers.Count == 0)
+            return;
+
+        Dictionary<Guid, List<ArtemisLed>> zones = Configuration.ResolveZones(_devices);
+        foreach (Layer layer in layers)
+        {
+            // A layer assigned to a zone that no longer exists keeps the LEDs it has
+            if (!zones.TryGetValue(layer.ZoneId!.Value, out List<ArtemisLed>? leds) || layer.Leds.ToHashSet().SetEquals(leds))
+                continue;
+
+            layer.ClearLeds();
+            layer.AddLeds(leds);
+        }
+    }
+
+    private void ConfigurationOnConfigurationChanged(object? sender, EventArgs e)
+    {
+        ApplyZones();
     }
 
     #region Overrides of BreakableModel
@@ -174,7 +208,8 @@ public sealed class Profile : ProfileElement
     {
         if (!disposing)
             return;
-        
+
+        Configuration.ConfigurationChanged -= ConfigurationOnConfigurationChanged;
         foreach (ProfileElement profileElement in Children)
             profileElement.Dispose();
         ChildrenList.Clear();

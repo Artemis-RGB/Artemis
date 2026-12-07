@@ -54,6 +54,46 @@ public class ProfileActivationTests : ProfileServiceTestBase
     }
 
     [Fact]
+    public void ActivateProfile_ThatFailsToLoad_MarksTheConfigurationAsBroken()
+    {
+        ProfileConfiguration configuration = ProfileService.CreateProfileConfiguration(General, "Test profile", "TestTube");
+        configuration.Entity.Profile.Folders.Insert(0, null!);
+
+        Should.Throw<Exception>(() => ProfileService.ActivateProfile(configuration));
+
+        configuration.Profile.ShouldBeNull();
+        configuration.BrokenState.ShouldNotBeNull();
+        configuration.BrokenStateException.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void ActivateProfile_OnceTheProfileLoadsAgain_ClearsTheBrokenState()
+    {
+        ProfileConfiguration configuration = ProfileService.CreateProfileConfiguration(General, "Test profile", "TestTube");
+        configuration.Entity.Profile.Folders.Insert(0, null!);
+        Should.Throw<Exception>(() => ProfileService.ActivateProfile(configuration));
+        configuration.Entity.Profile.Folders.RemoveAt(0);
+
+        ProfileService.ActivateProfile(configuration);
+
+        configuration.BrokenState.ShouldBeNull();
+        configuration.BrokenStateException.ShouldBeNull();
+    }
+
+    [Fact]
+    public void UpdateProfiles_WithAProfileThatFailsToLoad_MarksItAsBrokenAndKeepsGoing()
+    {
+        ProfileConfiguration broken = ProfileService.CreateProfileConfiguration(General, "Broken profile", "TestTube");
+        broken.Entity.Profile.Folders.Insert(0, null!);
+        ProfileConfiguration working = ProfileService.CreateProfileConfiguration(General, "Working profile", "TestTube");
+
+        ProfileService.UpdateProfiles(0.1);
+
+        broken.BrokenState.ShouldNotBeNull();
+        working.Profile.ShouldNotBeNull();
+    }
+
+    [Fact]
     public void DeactivateProfile_DisposesTheProfile()
     {
         ProfileConfiguration configuration = ProfileService.CreateProfileConfiguration(General, "Test profile", "TestTube");

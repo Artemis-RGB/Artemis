@@ -1,6 +1,8 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Reactive.Disposables.Fluent;
+using System.Reactive.Linq;
 using Artemis.Core;
 using Artemis.UI.Shared;
 using DynamicData;
@@ -19,6 +21,7 @@ public partial class DesignSectionViewModel : ActivatableViewModelBase
     [Notify] private ReadOnlyObservableCollection<DesignItemViewModel>? _items;
     [Notify] private bool _isSelected;
     [Notify] private bool _isEmpty;
+    [Notify] private string? _dependencyText;
 
     public DesignSectionViewModel(ConfigurationSection section, DesignProfileViewModel designer)
     {
@@ -37,6 +40,20 @@ public partial class DesignSectionViewModel : ActivatableViewModelBase
 
             Items = items;
             IsEmpty = Section.Items.Count == 0;
+            UpdateDependencyText();
+
+            // Show settings that depend on another setting the way users would see them with the current values
+            ProfileConfiguration configuration = Section.ProfileConfiguration;
+            Observable.FromEventPattern(h => configuration.ConfigurationChanged += h, h => configuration.ConfigurationChanged -= h)
+                .Throttle(TimeSpan.FromMilliseconds(100))
+                .ObserveOn(RxApp.MainThreadScheduler)
+                .Subscribe(_ =>
+                {
+                    UpdateDependencyText();
+                    foreach (DesignItemViewModel item in items)
+                        item.Update();
+                })
+                .DisposeWith(d);
         });
     }
 
@@ -45,6 +62,21 @@ public partial class DesignSectionViewModel : ActivatableViewModelBase
     public void Select()
     {
         _designer.Selection = Section;
+    }
+
+    private void UpdateDependencyText()
+    {
+        ConfigurationInputItem? dependency = Section.ProfileConfiguration.ConfigurationInputItems.FirstOrDefault(i => i.Id == Section.DependsOnId);
+        string? choice = dependency?.GetChoices().FirstOrDefault(c => c.Value == Section.DependsOnValue).Name;
+        DependencyText = dependency != null ? $"Folded up unless {dependency.Name} is {choice ?? "set differently"}" : null;
+    }
+
+    /// <summary>
+    ///     Moves the item, from this or another section, to the provided position in this section.
+    /// </summary>
+    public void MoveItemHere(IConfigurationItem item, int index)
+    {
+        _designer.MoveItemTo(item, Section, index);
     }
 
     /// <summary>

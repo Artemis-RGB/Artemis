@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -34,6 +34,8 @@ public class DeviceVisualizer : Control
     private RenderTargetBitmap? _deviceImage;
     private ArtemisDevice? _oldDevice;
     private bool _loading;
+    private readonly DeviceVisualizerHighlightLayer _highlightLayer;
+    private Pen? _highlightPen;
     private Color[] _previousState = [];
     
     /// <inheritdoc />
@@ -41,6 +43,8 @@ public class DeviceVisualizer : Control
     {
         _renderService = UI.Locator.Resolve<IRenderService>();
         _deviceVisualizerLeds = [];
+        _highlightLayer = new DeviceVisualizerHighlightLayer(this);
+        VisualChildren.Add(_highlightLayer);
 
         PointerReleased += OnPointerReleased;
         PropertyChanged += OnPropertyChanged;
@@ -79,6 +83,23 @@ public class DeviceVisualizer : Control
                 using DrawingContext.PushedState scalePush = drawingContext.PushTransform(Matrix.CreateScale(Device.Scale, Device.Scale));
                 foreach (DeviceVisualizerLed deviceVisualizerLed in _deviceVisualizerLeds)
                     deviceVisualizerLed.RenderGeometry(drawingContext);
+
+                IReadOnlySet<ArtemisLed>? highlightedLeds = HighlightedLeds;
+                if (highlightedLeds != null)
+                {
+                    foreach (DeviceVisualizerLed deviceVisualizerLed in _deviceVisualizerLeds.Where(l => !highlightedLeds.Contains(l.Led)))
+                        deviceVisualizerLed.RenderDimmed(drawingContext);
+                }
+
+                IReadOnlyDictionary<ArtemisLed, IReadOnlyList<Avalonia.Media.Color>>? markers = LedMarkers;
+                if (markers != null)
+                {
+                    foreach (DeviceVisualizerLed deviceVisualizerLed in _deviceVisualizerLeds)
+                    {
+                        if (markers.TryGetValue(deviceVisualizerLed.Led, out IReadOnlyList<Avalonia.Media.Color>? colors))
+                            deviceVisualizerLed.RenderMarkers(drawingContext, colors);
+                    }
+                }
             }
         }
         finally
@@ -86,6 +107,39 @@ public class DeviceVisualizer : Control
             boundsPush?.Dispose();
         }
     }
+
+    /// <summary>
+    ///     Draws the outlines of the highlighted LEDs in the same space as <see cref="Render" />, the highlight layer blurs
+    ///     them into a glow.
+    /// </summary>
+    internal void RenderHighlightOutlines(DrawingContext drawingContext)
+    {
+        IReadOnlySet<ArtemisLed>? highlightedLeds = HighlightedLeds;
+        if (Device == null || highlightedLeds == null || _deviceBounds.Width == 0 || _deviceBounds.Height == 0 || _loading)
+            return;
+
+        double scale = Math.Min(Bounds.Width / _deviceBounds.Width, Bounds.Height / _deviceBounds.Height);
+        using DrawingContext.PushedState boundsPush = drawingContext.PushTransform(Matrix.CreateScale(scale, scale));
+        using DrawingContext.PushedState translationPush = drawingContext.PushTransform(Matrix.CreateTranslation(0 - _deviceBounds.Left, 0 - _deviceBounds.Top));
+        using DrawingContext.PushedState rotationPush = drawingContext.PushTransform(Matrix.CreateRotation(Matrix.ToRadians(Device.Rotation)));
+
+        lock (_deviceVisualizerLeds)
+        {
+            using DrawingContext.PushedState scalePush = drawingContext.PushTransform(Matrix.CreateScale(Device.Scale, Device.Scale));
+            _highlightPen ??= new Pen(new Avalonia.Media.SolidColorBrush(HighlightColor), 1.5) {LineJoin = PenLineJoin.Round};
+            foreach (DeviceVisualizerLed deviceVisualizerLed in _deviceVisualizerLeds.Where(l => highlightedLeds.Contains(l.Led)))
+                deviceVisualizerLed.RenderOutline(drawingContext, _highlightPen);
+        }
+    }
+
+    /// <inheritdoc />
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        _highlightLayer.Measure(finalSize);
+        _highlightLayer.Arrange(new Rect(finalSize));
+        return finalSize;
+    }
+
 
     /// <summary>
     ///     Occurs when a LED of the device has been clicked
@@ -194,6 +248,15 @@ public class DeviceVisualizer : Control
 
     private void OnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
+        if (e.Property == HighlightColorProperty)
+        {
+            _highlightPen = null;
+            _highlightLayer.UpdateGlow(HighlightColor);
+        }
+
+        if (e.Property == HighlightColorProperty || e.Property == HighlightedLedsProperty || e.Property == DeviceProperty)
+            _highlightLayer.InvalidateVisual();
+
         if (e.Property == DeviceProperty)
             SetupForDevice();
     }
@@ -203,7 +266,57 @@ public class DeviceVisualizer : Control
         Dispatcher.UIThread.Invoke(SetupForDevice, DispatcherPriority.Background);
     }
 
+    static DeviceVisualizer()
+    {
+        AffectsRender<DeviceVisualizer>(HighlightedLedsProperty, HighlightColorProperty, LedMarkersProperty);
+    }
+
     #region Properties
+
+    /// <summary>
+    ///     Gets or sets the LEDs to highlight, every other LED is dimmed. <see langword="null" /> highlights nothing.
+    /// </summary>
+    public static readonly StyledProperty<IReadOnlySet<ArtemisLed>?> HighlightedLedsProperty =
+        AvaloniaProperty.Register<DeviceVisualizer, IReadOnlySet<ArtemisLed>?>(nameof(HighlightedLeds));
+
+    /// <summary>
+    ///     Gets or sets the LEDs to highlight, every other LED is dimmed. <see langword="null" /> highlights nothing.
+    /// </summary>
+    public IReadOnlySet<ArtemisLed>? HighlightedLeds
+    {
+        get => GetValue(HighlightedLedsProperty);
+        set => SetValue(HighlightedLedsProperty, value);
+    }
+
+    /// <summary>
+    ///     Gets or sets the color of the glow around highlighted LEDs.
+    /// </summary>
+    public static readonly StyledProperty<Avalonia.Media.Color> HighlightColorProperty =
+        AvaloniaProperty.Register<DeviceVisualizer, Avalonia.Media.Color>(nameof(HighlightColor), Colors.Turquoise);
+
+    /// <summary>
+    ///     Gets or sets the color of the glow around highlighted LEDs.
+    /// </summary>
+    public Avalonia.Media.Color HighlightColor
+    {
+        get => GetValue(HighlightColorProperty);
+        set => SetValue(HighlightColorProperty, value);
+    }
+
+    /// <summary>
+    ///     Gets or sets the colored markers to draw in the corner of LEDs, by LED.
+    /// </summary>
+    public static readonly StyledProperty<IReadOnlyDictionary<ArtemisLed, IReadOnlyList<Avalonia.Media.Color>>?> LedMarkersProperty =
+        AvaloniaProperty.Register<DeviceVisualizer, IReadOnlyDictionary<ArtemisLed, IReadOnlyList<Avalonia.Media.Color>>?>(nameof(LedMarkers));
+
+    /// <summary>
+    ///     Gets or sets the colored markers to draw in the corner of LEDs, by LED.
+    /// </summary>
+    public IReadOnlyDictionary<ArtemisLed, IReadOnlyList<Avalonia.Media.Color>>? LedMarkers
+    {
+        get => GetValue(LedMarkersProperty);
+        set => SetValue(LedMarkersProperty, value);
+    }
 
     /// <summary>
     ///     Gets or sets the <see cref="ArtemisDevice" /> to display

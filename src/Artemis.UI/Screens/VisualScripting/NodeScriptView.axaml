@@ -88,13 +88,7 @@
             <shared:SelectionRectangle Name="SelectionRectangle"
                                        InputElement="{CompiledBinding #NodeScriptZoomBorder}"
                                        SelectionUpdated="SelectionRectangle_OnSelectionUpdated"
-                                       SelectionFinished="SelectionRectangle_OnSelectionFinished"
-                                       BorderBrush="{DynamicResource SystemAccentColor}"
-                                       BorderRadius="8">
-                <shared:SelectionRectangle.Background>
-                    <SolidColorBrush Color="{DynamicResource SystemAccentColorLight1}" Opacity="0.2"></SolidColorBrush>
-                </shared:SelectionRectangle.Background>
-            </shared:SelectionRectangle>
+                                       SelectionFinished="SelectionRectangle_OnSelectionFinished" />
         </Grid>
     </paz:ZoomBorder>
 

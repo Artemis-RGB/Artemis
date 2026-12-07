@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:inspector="clr-namespace:Artemis.UI.Screens.ProfileEditor.DesignPanels.Inspector"
+             mc:Ignorable="d" d:DesignWidth="340" d:DesignHeight="120"
+             x:Class="Artemis.UI.Screens.ProfileEditor.DesignPanels.Inspector.DependencyPickerView"
+             x:DataType="inspector:DependencyPickerViewModel">
+    <StackPanel Spacing="10">
+        <TextBlock Classes="subtitle">Condition</TextBlock>
+        <Grid ColumnDefinitions="100,*" ColumnSpacing="8">
+            <TextBlock Grid.Column="0" VerticalAlignment="Center">Depends on</TextBlock>
+            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{CompiledBinding Options}" SelectedItem="{CompiledBinding SelectedOption}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="inspector:DependencyOptionViewModel">
+                        <TextBlock Text="{CompiledBinding Name}" TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </Grid>
+        <Grid ColumnDefinitions="100,*" ColumnSpacing="8" IsVisible="{CompiledBinding HasDependency}">
+            <TextBlock Grid.Column="0" VerticalAlignment="Center">Applies when</TextBlock>
+            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{CompiledBinding Choices}" SelectedItem="{CompiledBinding SelectedChoice}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="inspector:DependencyChoiceViewModel">
+                        <TextBlock Text="{CompiledBinding Name}" TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </Grid>
+        <TextBlock Classes="subtitle" FontSize="12" TextWrapping="Wrap" IsVisible="{CompiledBinding HasDependency}" Text="{CompiledBinding Hint}" />
+    </StackPanel>
+</UserControl>

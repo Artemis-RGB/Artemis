@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Reactive.Disposables.Fluent;
@@ -8,12 +9,15 @@ using System.Threading.Tasks;
 using Artemis.Core;
 using Artemis.Core.Services;
 using Artemis.UI.Screens.ProfileEditor.ConfigurationPanels.Preview;
+using Artemis.UI.Screens.ProfileEditor.DesignPanels;
 using Artemis.UI.Screens.ProfileEditor.DesignPanels.Inspector;
+using Artemis.UI.Screens.ProfileEditor.DesignPanels.Section;
 using Artemis.UI.Screens.ProfileEditor.DesignPanels.Section;
 using Artemis.UI.Shared;
 using Artemis.UI.Shared.Routing;
 using Artemis.UI.Shared.Services;
 using Artemis.UI.Shared.Services.ProfileEditor;
+using Artemis.UI.Shared.Services.ProfileEditor.Commands;
 using DynamicData;
 using DynamicData.Binding;
 using PropertyChanged.SourceGenerator;
@@ -35,9 +39,10 @@ public partial class DesignProfileViewModel : RoutableScreen<ProfileViewModelPar
     [Notify] private ActivatableViewModelBase? _inspector;
 
     public DesignProfileViewModel(IProfileService profileService, IProfileEditorService profileEditorService, IRouter router, IWindowService windowService,
-        PreviewViewModel previewViewModel, ProfileEditorTitleBarViewModel titleBarViewModel)
+        PreviewViewModel previewViewModel, ProfileEditorTitleBarViewModel titleBarViewModel, IDeviceService deviceService)
     {
         TitleBarViewModel = titleBarViewModel;
+        DeviceService = deviceService;
         _profileService = profileService;
         _profileEditorService = profileEditorService;
         _router = router;
@@ -46,6 +51,7 @@ public partial class DesignProfileViewModel : RoutableScreen<ProfileViewModelPar
 
         PreviewViewModel = previewViewModel;
         this.WhenAnyValue(vm => vm.Selection).Subscribe(UpdateSelection);
+        this.WhenAnyValue(vm => vm.Selection).Subscribe(s => PreviewViewModel.HighlightZone(s as ConfigurationZoneItem));
 
         this.WhenActivated(d =>
         {
@@ -76,6 +82,11 @@ public partial class DesignProfileViewModel : RoutableScreen<ProfileViewModelPar
     /// <inheritdoc />
     public ViewModelBase? TitleBarViewModel { get; }
 
+    /// <summary>
+    ///     Gets the device service, the zones shown to users list the devices of the user.
+    /// </summary>
+    public IDeviceService DeviceService { get; }
+
     /// <inheritdoc />
     public override async Task OnNavigating(ProfileViewModelParameters parameters, NavigationArguments args, CancellationToken cancellationToken)
     {
@@ -88,7 +99,16 @@ public partial class DesignProfileViewModel : RoutableScreen<ProfileViewModelPar
             return;
         }
 
-        await _profileEditorService.ChangeCurrentProfileConfiguration(profileConfiguration);
+        try
+        {
+            await _profileEditorService.ChangeCurrentProfileConfiguration(profileConfiguration);
+        }
+        catch (Exception)
+        {
+            await args.Router.Navigate($"profile/{parameters.ProfileId}/load-failed");
+            return;
+        }
+
         // Let the profile run normally so the preview follows the defaults being edited
         _profileEditorService.ChangeSuspendedEditing(true);
         if (ProfileConfiguration != profileConfiguration)
@@ -162,6 +182,15 @@ public partial class DesignProfileViewModel : RoutableScreen<ProfileViewModelPar
         AddItem(new ConfigurationColorGradientItem {Name = "New gradient"});
     }
 
+    public void AddZone()
+    {
+        // A new zone starts empty, with the author painting it right away
+        ConfigurationZoneItem zone = new() {Name = "New zone"};
+        zone.PickDefaultLeds([], PreviewViewModel.Devices);
+        AddItem(zone);
+        PreviewViewModel.StartEditing(zone, true);
+    }
+
     public void AddTextBlock()
     {
         AddItem(new ConfigurationTextItem {Text = "Explain something about these settings."});
@@ -201,31 +230,45 @@ public partial class DesignProfileViewModel : RoutableScreen<ProfileViewModelPar
 
     #region Editing
 
-    public void MoveItem(IConfigurationItem item, int offset)
+    /// <summary>
+    ///     Puts the layer in the zone, or takes it out of its zone, as an editor command that can be undone.
+    /// </summary>
+    public void AssignLayerToZone(Layer layer, ConfigurationZoneItem? zone)
     {
-        ConfigurationSection? section = FindSection(item);
-        if (section == null)
+        _profileEditorService.ExecuteCommand(new ChangeLayerZone(layer, zone));
+
+        // Layers aren't part of the settings, so the warnings about zones without layers don't update by themselves
+        foreach (DesignItemViewModel item in Sections?.SelectMany(s => s.Items ?? Enumerable.Empty<DesignItemViewModel>()) ?? [])
+            item.Update();
+    }
+
+    /// <summary>
+    ///     Moves the item to the provided position in the provided section.
+    /// </summary>
+    /// <param name="item">The item to move.</param>
+    /// <param name="target">The section to move the item to, which may be the section it is in.</param>
+    /// <param name="index">The position to insert the item at, counted before the item is taken out of its section.</param>
+    public void MoveItemTo(IConfigurationItem item, ConfigurationSection target, int index)
+    {
+        ConfigurationSection? source = FindSection(item);
+        if (source == null)
             return;
 
-        int index = section.Items.IndexOf(item);
-        int target = index + offset;
-        if (target >= 0 && target < section.Items.Count)
+        if (source == target)
         {
-            section.Items.Move(index, target);
-            return;
+            int from = source.Items.IndexOf(item);
+            int to = index > from ? index - 1 : index;
+            if (to == from)
+                return;
+            source.Items.Move(from, Math.Clamp(to, 0, source.Items.Count - 1));
+        }
+        else
+        {
+            source.Items.Remove(item);
+            target.Items.Insert(Math.Clamp(index, 0, target.Items.Count), item);
         }
 
-        // Past the edge of its section, the item moves into the neighbouring section
-        ObservableCollection<ConfigurationSection> sections = ProfileConfiguration!.ConfigurationSections;
-        int sectionIndex = sections.IndexOf(section) + offset;
-        if (sectionIndex < 0 || sectionIndex >= sections.Count)
-            return;
-
-        section.Items.Remove(item);
-        if (offset < 0)
-            sections[sectionIndex].Items.Add(item);
-        else
-            sections[sectionIndex].Items.Insert(0, item);
+        // The inspector shows the section of the item, give it the new one
         Selection = null;
         Selection = item;
     }
@@ -237,11 +280,39 @@ public partial class DesignProfileViewModel : RoutableScreen<ProfileViewModelPar
             Selection = section.DuplicateItem(item);
     }
 
-    public void RemoveItem(IConfigurationItem item)
+    public async Task RemoveItem(IConfigurationItem item)
     {
         ConfigurationSection? section = FindSection(item);
-        if (section == null)
+        if (section == null || ProfileConfiguration == null)
             return;
+
+        if (item is ConfigurationInputItem inputItem)
+        {
+            List<SettingUsageViewModel> usages = SettingUsages.Describe(ProfileConfiguration, inputItem);
+            if (usages.Count > 0)
+            {
+                string what = item is ConfigurationZoneItem ? "These layers go back to their own LEDs" : "These stop getting its value";
+                bool confirmed = await _windowService.ShowConfirmContentDialog(
+                    $"Remove {inputItem.Name}",
+                    $"{inputItem.Name} is used in:\n{string.Join("\n", usages.Select(u => $"• {u.Text}"))}\n\n{what}."
+                );
+                if (!confirmed)
+                    return;
+            }
+
+            // Settings and sections that depended on it apply from now on
+            foreach (ConfigurationInputItem dependent in ProfileConfiguration.ConfigurationInputItems.Where(i => i.DependsOnId == inputItem.Id))
+            {
+                dependent.DependsOnId = null;
+                dependent.DependsOnValue = null;
+            }
+
+            foreach (ConfigurationSection dependent in ProfileConfiguration.ConfigurationSections.Where(s => s.DependsOnId == inputItem.Id))
+            {
+                dependent.DependsOnId = null;
+                dependent.DependsOnValue = null;
+            }
+        }
 
         int index = section.Items.IndexOf(item);
         section.Items.Remove(item);

@@ -5,7 +5,7 @@
              xmlns:preview="clr-namespace:Artemis.UI.Screens.ProfileEditor.ConfigurationPanels.Preview"
              xmlns:core="clr-namespace:Artemis.Core;assembly=Artemis.Core"
              xmlns:shared="clr-namespace:Artemis.UI.Shared;assembly=Artemis.UI.Shared"
-             xmlns:vis="clr-namespace:Artemis.UI.Screens.ProfileEditor.VisualEditor.Visualizers"
+             xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Artemis.UI.Screens.ProfileEditor.ConfigurationPanels.Preview.PreviewView"
              x:DataType="preview:PreviewViewModel">
@@ -21,6 +21,65 @@
             </VisualBrush.Visual>
         </VisualBrush>
     </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="Border.zone-overlay">
+            <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Border.device-chip">
+            <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}" />
+            <Setter Property="BorderBrush">
+                <SolidColorBrush Color="{DynamicResource ControlStrongStrokeColorDefault}" Opacity="0.4" />
+            </Setter>
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BoxShadow" Value="0 2 8 0 #66000000" />
+        </Style>
+        <Style Selector="Border.toolbar-separator">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="Margin" Value="6 0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        </Style>
+        <Style Selector=":is(Button).toolbar">
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Padding" Value="10 5" />
+        </Style>
+        <Style Selector=":is(Button).toolbar.icon-button > avalonia|MaterialIcon, :is(Button).toolbar.icon-button > StackPanel > avalonia|MaterialIcon">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+        </Style>
+        <!-- A checked toolbar toggle is a subtle fill with an accent icon, like a WinUI command bar, so it doesn't compete with Done -->
+        <Style Selector="ToggleButton.toolbar:checked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="ToggleButton.toolbar:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="ToggleButton.toolbar:checked:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="ToggleButton.toolbar:checked avalonia|MaterialIcon">
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.toolbar:checked TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+        <Style Selector=":is(Button).toolbar.icon-button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="ToggleButton.device-whole">
+            <Setter Property="Padding" Value="8 2" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+    </UserControl.Styles>
     <Border Classes="card" Padding="0">
         <Panel>
             <ZoomBorder Name="ZoomBorder"
@@ -30,7 +89,9 @@
                         VerticalAlignment="Stretch"
                         HorizontalAlignment="Stretch"
                         Background="{StaticResource LargeCheckerboardBrush}"
-                        ZoomChanged="ZoomBorder_OnZoomChanged">
+                        ZoomChanged="ZoomBorder_OnZoomChanged"
+                        PointerPressed="ZoomBorder_OnPointerPressed"
+                        PointerReleased="ZoomBorder_OnPointerReleased">
                 <Grid Name="ContainerGrid" Background="Transparent">
                     <Grid.Transitions>
                         <Transitions>
@@ -53,22 +114,162 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="core:ArtemisDevice">
-                                <shared:DeviceVisualizer Device="{CompiledBinding}" ShowColors="True" RenderOptions.BitmapInterpolationMode="MediumQuality" />
+                                <shared:DeviceVisualizer Device="{CompiledBinding}"
+                                                         ShowColors="True"
+                                                         HighlightedLeds="{CompiledBinding $parent[ItemsControl].((preview:PreviewViewModel)DataContext).HighlightedLeds}"
+                                                         HighlightColor="{CompiledBinding $parent[ItemsControl].((preview:PreviewViewModel)DataContext).HighlightColor}"
+                                                         LedMarkers="{CompiledBinding $parent[ItemsControl].((preview:PreviewViewModel)DataContext).ZoneEditor.OtherZoneMarkers}"
+                                                         RenderOptions.BitmapInterpolationMode="MediumQuality" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+
+                    <shared:SelectionRectangle Name="SelectionRectangle"
+                                               InputElement="{CompiledBinding #ZoomBorder}"
+                                               IsVisible="{CompiledBinding ZoneEditor, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                               SelectionUpdated="SelectionRectangle_OnSelectionUpdated"
+                                               SelectionFinished="SelectionRectangle_OnSelectionFinished"
+                                               SelectionCancelled="SelectionRectangle_OnSelectionCancelled" />
                 </Grid>
             </ZoomBorder>
-            <Border CornerRadius="0 0 8 0"
-                    VerticalAlignment="Top"
-                    HorizontalAlignment="Left"
-                    Background="{DynamicResource ControlFillColorDefaultBrush}"
-                    IsVisible="{CompiledBinding ProfileConfiguration, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <StackPanel Orientation="Horizontal" Margin="8">
-                    <shared:ProfileConfigurationIcon ConfigurationIcon="{CompiledBinding ProfileConfiguration.Icon}" Width="18" Height="18" CornerRadius="3" Margin="0 0 5 0" />
-                    <TextBlock Text="{CompiledBinding ProfileConfiguration.Name}" />
-                </StackPanel>
+
+            <Border Classes="zone-overlay" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="10" Padding="2" CornerRadius="6">
+                <Button Classes="icon-button"
+                        ToolTip.Tip="Fit everything in view (or double-click the middle mouse button)"
+                        Click="FitButton_OnClick">
+                    <avalonia:MaterialIcon Kind="FitToScreenOutline" />
+                </Button>
             </Border>
+
+            <!-- Zone editing: device headers, the selection box, a toolbar and a hint -->
+            <Panel Name="ZoneEditorOverlay" DataContext="{CompiledBinding ZoneEditor}" x:DataType="preview:ZoneEditorViewModel" IsVisible="{CompiledBinding Converter={x:Static ObjectConverters.IsNotNull}}">
+                <ItemsControl Name="DeviceHeaders" ItemsSource="{CompiledBinding Headers}" ClipToBounds="True">
+                    <ItemsControl.Styles>
+                        <Style Selector="ContentPresenter" x:DataType="preview:ZoneDeviceHeaderViewModel">
+                            <Setter Property="Canvas.Left" Value="{CompiledBinding X}" />
+                            <Setter Property="Canvas.Top" Value="{CompiledBinding Y}" />
+                        </Style>
+                    </ItemsControl.Styles>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <Canvas />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="preview:ZoneDeviceHeaderViewModel">
+                            <Border Classes="device-chip" CornerRadius="14" Padding="10 3 3 3">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock VerticalAlignment="Center" FontSize="12" Text="{CompiledBinding Name}" />
+                                    <TextBlock VerticalAlignment="Center" FontSize="12" Classes="subtitle" Text="{CompiledBinding CountText}" />
+                                    <ToggleButton Classes="device-whole" IsChecked="{CompiledBinding IsWhole, Mode=OneWay}" Command="{CompiledBinding ToggleWhole}">
+                                        Whole device
+                                    </ToggleButton>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Border Classes="zone-overlay" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="10" Padding="6" CornerRadius="8">
+                    <WrapPanel Orientation="Horizontal" ItemSpacing="2" LineSpacing="4">
+                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="8 0 6 0" VerticalAlignment="Center">
+                            <Border Width="12" Height="12" CornerRadius="3" Background="{CompiledBinding ColorBrush}" />
+                            <TextBlock FontWeight="SemiBold" Text="{CompiledBinding Zone.Name}" />
+                            <TextBlock Classes="subtitle" Text="{CompiledBinding CountText}" />
+                        </StackPanel>
+
+                        <Border Classes="toolbar-separator" IsVisible="{CompiledBinding !!Shortcuts.Count}" />
+                        <DropDownButton Classes="icon-button toolbar" IsVisible="{CompiledBinding !!Shortcuts.Count}" ToolTip.Tip="Use only a group of keys on the keyboard">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <avalonia:MaterialIcon Kind="KeyboardOutline" />
+                                <TextBlock>Keys</TextBlock>
+                            </StackPanel>
+                            <DropDownButton.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedLeft" ItemsSource="{CompiledBinding Shortcuts}">
+                                    <MenuFlyout.ItemContainerTheme>
+                                        <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="preview:ZoneShortcutViewModel">
+                                            <Setter Property="Header" Value="{CompiledBinding Name}" />
+                                            <Setter Property="Command" Value="{CompiledBinding Pick}" />
+                                        </ControlTheme>
+                                    </MenuFlyout.ItemContainerTheme>
+                                </MenuFlyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+
+                        <Border Classes="toolbar-separator" />
+                        <Button Classes="icon-button toolbar" Command="{CompiledBinding SelectAll}" ToolTip.Tip="Select all (Ctrl+A)">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <avalonia:MaterialIcon Kind="SelectAll" />
+                                <TextBlock>Select all</TextBlock>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="icon-button toolbar" Command="{CompiledBinding Invert}" ToolTip.Tip="Swap what's in the zone and what's not (Ctrl+I)">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <avalonia:MaterialIcon Kind="SelectInverse" />
+                                <TextBlock>Invert</TextBlock>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="icon-button toolbar" Command="{CompiledBinding Clear}" ToolTip.Tip="Clear (Delete)">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <avalonia:MaterialIcon Kind="SelectionRemove" />
+                                <TextBlock>Clear</TextBlock>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="icon-button toolbar"
+                                Command="{CompiledBinding BackToDefault}"
+                                IsVisible="{CompiledBinding IsUser}"
+                                ToolTip.Tip="Go back to the LEDs this profile suggests">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <avalonia:MaterialIcon Kind="Restore" />
+                                <TextBlock>Default</TextBlock>
+                            </StackPanel>
+                        </Button>
+
+                        <Border Classes="toolbar-separator" />
+                        <ToggleButton Classes="icon-button toolbar" IsChecked="{CompiledBinding ShowOtherZones}" ToolTip.Tip="Mark the LEDs other zones use">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <avalonia:MaterialIcon Kind="LayersOutline" />
+                                <TextBlock>Other zones</TextBlock>
+                            </StackPanel>
+                        </ToggleButton>
+
+                        <Border Classes="toolbar-separator" />
+                        <Button Classes="icon-button toolbar" Command="{CompiledBinding Undo}" ToolTip.Tip="Undo (Ctrl+Z)">
+                            <avalonia:MaterialIcon Kind="Undo" />
+                        </Button>
+                        <Button Classes="accent toolbar" Command="{CompiledBinding Done}" Margin="4 0 0 0" ToolTip.Tip="Done (Esc)">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <avalonia:MaterialIcon Kind="Check" />
+                                <TextBlock>Done</TextBlock>
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
+                </Border>
+
+                <Border Classes="zone-overlay" VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="10" Padding="10 6" CornerRadius="4">
+                    <WrapPanel Orientation="Horizontal" ItemSpacing="16" LineSpacing="4">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <avalonia:MaterialIcon Kind="CursorDefaultClickOutline" Classes="subtitle" />
+                            <TextBlock Classes="subtitle" FontSize="12">Click an LED to add or remove it. Drag a box to select, Shift+drag to add, Alt+drag to remove. Middle mouse pans.</TextBlock>
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{CompiledBinding OtherZones}" IsVisible="{CompiledBinding ShowOtherZones}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="12" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="preview:ZoneLegendViewModel">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Border Width="8" Height="8" CornerRadius="2" VerticalAlignment="Center" Background="{CompiledBinding Brush}" />
+                                        <TextBlock Classes="subtitle" FontSize="12" Text="{CompiledBinding Name, StringFormat='Also in {0}'}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </WrapPanel>
+                </Border>
+            </Panel>
         </Panel>
     </Border>
 

@@ -8,7 +8,7 @@
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Artemis.UI.Screens.ProfileEditor.ProfileTree.LayerTreeItemView"
              x:DataType="profileTree:LayerTreeItemViewModel">
-    <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+    <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto">
         <HyperlinkButton Grid.Column="0" 
                                   Classes="icon-button icon-button-small broken-state-button"
                                   Margin="0 0 5 0"
@@ -21,8 +21,13 @@
       
         <TextBlock Grid.Column="2" Text="{CompiledBinding Layer.Name}" VerticalAlignment="Center" />
         
-        <avalonia:MaterialIcon Grid.Column="3" Kind="Eye" IsVisible="{CompiledBinding IsFocused}" ToolTip.Tip="This element is visible because of the current focus mode" Margin="0 0 5 0"/>
-        <ToggleButton Grid.Column="4"
+        <avalonia:MaterialIcon Grid.Column="3"
+                               Kind="SelectGroup"
+                               Margin="0 0 5 0"
+                               IsVisible="{CompiledBinding ZoneName, Converter={x:Static ObjectConverters.IsNotNull}}"
+                               ToolTip.Tip="{CompiledBinding ZoneName, StringFormat='The {0} zone picks the LEDs of this layer'}" />
+        <avalonia:MaterialIcon Grid.Column="4" Kind="Eye" IsVisible="{CompiledBinding IsFocused}" ToolTip.Tip="This element is visible because of the current focus mode" Margin="0 0 5 0"/>
+        <ToggleButton Grid.Column="5"
                       Classes="icon-button icon-button-small"
                       ToolTip.Tip="Toggle suspended state"
                       IsChecked="{CompiledBinding Layer.Suspended}"

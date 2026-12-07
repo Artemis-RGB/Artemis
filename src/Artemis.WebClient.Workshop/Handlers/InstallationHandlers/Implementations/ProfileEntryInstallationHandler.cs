@@ -40,6 +40,10 @@ public class ProfileEntryInstallationHandler : IEntryInstallationHandler
         if (installedEntry != null && installedEntry.TryGetMetadata("ProfileId", out Guid profileId))
         {
             ProfileConfiguration? existing = _profileService.ProfileCategories.SelectMany(c => c.ProfileConfigurations).FirstOrDefault(c => c.ProfileId == profileId);
+            // Replacing it ends with removing the old profile, which Core refuses while it's open in the editor; stop before importing anything
+            if (existing != null && _profileService.FocusProfile == existing)
+                return EntryInstallResult.FromFailure($"{existing.Name} is open in the editor, it updates on a later check once it is closed.");
+
             if (existing != null)
             {
                 ProfileConfiguration overwritten = await _profileService.ImportProfile(stream, existing.Category, true, false, null, existing);

@@ -28,6 +28,7 @@
     <StyleInclude Source="/Styles/Controls/DataModelPickerButton.axaml" />
     <StyleInclude Source="/Styles/Controls/MaterialIconPicker.axaml" />
     <StyleInclude Source="/Styles/Controls/MaterialIconPickerButton.axaml" />
+    <StyleInclude Source="/Styles/Controls/SelectionRectangle.axaml" />
 
     <!-- Custom styles -->
     <StyleInclude Source="/Styles/Border.axaml" />

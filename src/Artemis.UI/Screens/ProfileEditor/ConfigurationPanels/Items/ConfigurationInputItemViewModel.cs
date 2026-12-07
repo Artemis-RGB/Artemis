@@ -43,7 +43,7 @@ public abstract class ConfigurationInputItemViewModel<TItem, T> : ActivatableVie
     /// <summary>
     ///     Gets a value indicating whether the user changed the value away from the default.
     /// </summary>
-    public bool IsChanged => !Equals(Item.Value, Item.DefaultValue);
+    public bool IsChanged => Item.IsChanged;
 
     public ConfigurationDropdownValue<T>? SelectedDropdownValue
     {

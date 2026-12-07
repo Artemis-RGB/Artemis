@@ -15,9 +15,25 @@ public class SectionInspectorViewModel : ActivatableViewModelBase
     {
         _designer = designer;
         Section = section;
+        Dependency = new DependencyPickerViewModel(
+            section.ProfileConfiguration.ConfigurationInputItems,
+            () => section.DependsOnId,
+            () => section.DependsOnValue,
+            (id, value) =>
+            {
+                section.DependsOnId = id;
+                section.DependsOnValue = value;
+            },
+            "Users see this section folded up until it applies. When the setting it depends on is in this section, that setting stays visible."
+        );
     }
 
     public ConfigurationSection Section { get; }
+
+    /// <summary>
+    ///     Gets the picker for the setting this section depends on.
+    /// </summary>
+    public DependencyPickerViewModel Dependency { get; }
 
     public void MoveUp()
     {

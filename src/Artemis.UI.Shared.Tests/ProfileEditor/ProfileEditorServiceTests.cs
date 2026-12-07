@@ -61,6 +61,20 @@ public class ProfileEditorServiceTests : ProfileEditorTestBase
     }
 
     [Fact]
+    public async Task ChangeCurrentProfileConfiguration_ToAProfileThatFailsToLoad_LeavesNothingOpen()
+    {
+        Profile other = Harness.CreateProfile("Other profile");
+        await StartEditing();
+        ProfileService.ActivateException = new InvalidOperationException("The profile is broken");
+
+        await Should.ThrowAsync<InvalidOperationException>(() => Service.ChangeCurrentProfileConfiguration(other.Configuration));
+
+        Current(Service.ProfileConfiguration).ShouldBeNull();
+        ProfileService.FocusProfile.ShouldBeNull();
+        ModuleService.ActivationOverrides.Last().ShouldBeNull();
+    }
+
+    [Fact]
     public async Task ChangeCurrentProfileConfiguration_SavesThePreviousProfileAndStopsPlaying()
     {
         Profile other = Harness.CreateProfile("Other profile");

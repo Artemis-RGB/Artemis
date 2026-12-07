@@ -11,6 +11,17 @@
              Background="Transparent">
     <UserControl.Resources>
         <MenuFlyout x:Key="ProfileMenuFlyout" Placement="Bottom">
+            <MenuItem Header="Settings" Command="{CompiledBinding OpenSettings}" IsVisible="{CompiledBinding IsConfigurable}">
+                <MenuItem.Icon>
+                    <avalonia:MaterialIcon Kind="TuneVariant" />
+                </MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="Open in editor" Command="{CompiledBinding OpenEditor}">
+                <MenuItem.Icon>
+                    <avalonia:MaterialIcon Kind="Pencil" />
+                </MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="-" />
             <MenuItem Header="Edit properties" Command="{CompiledBinding EditProfile}">
                 <MenuItem.Icon>
                     <avalonia:MaterialIcon Kind="Cog" />
@@ -68,7 +79,7 @@
     </UserControl.Styles>
     
     <Grid Name="ProfileContainerGrid"
-          ColumnDefinitions="Auto,*,Auto,Auto" 
+          ColumnDefinitions="Auto,*,Auto,Auto,Auto" 
           Background="Transparent" 
           ContextFlyout="{StaticResource ProfileMenuFlyout}"
           PointerPressed="ProfileContainerGrid_OnPointerPressed"
@@ -120,8 +131,28 @@
             </Border>
         </Panel>
 
+        <avalonia:MaterialIcon Grid.Column="2"
+                               Kind="TuneVariant"
+                               Margin="0 0 4 0"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                               ToolTip.Tip="This profile has settings you can change">
+            <avalonia:MaterialIcon.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <CompiledBinding Path="IsConfigurable" />
+                    <CompiledBinding Path="BrokenText" Converter="{x:Static ObjectConverters.IsNull}" />
+                </MultiBinding>
+            </avalonia:MaterialIcon.IsVisible>
+        </avalonia:MaterialIcon>
+        <avalonia:MaterialIcon Grid.Column="2"
+                               Kind="AlertCircle"
+                               Margin="0 0 4 0"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                               IsVisible="{CompiledBinding BrokenText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                               ToolTip.Tip="{CompiledBinding BrokenText}" />
         <Button Classes="properties-button icon-button icon-button-small"
-                Grid.Column="2"
+                Grid.Column="3"
                 HorizontalAlignment="Right"
                 Flyout="{StaticResource ProfileMenuFlyout}"
                 Margin="0 0 2 0">
@@ -129,7 +160,7 @@
         </Button>
         <Button Classes="icon-button icon-button-small"
                 Command="{CompiledBinding ToggleSuspended}"
-                Grid.Column="3"
+                Grid.Column="4"
                 ToolTip.Tip="Suspend/resume profile">
             <Panel>
                 <avalonia:MaterialIcon Kind="EyeOff" IsVisible="{CompiledBinding ProfileConfiguration.IsSuspended}" />

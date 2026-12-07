@@ -1,5 +1,4 @@
 ﻿using System;
-using Artemis.Core;
 using Artemis.UI.Shared.Events;
 using Avalonia;
 using Avalonia.Controls;
@@ -9,10 +8,17 @@ using Avalonia.Media;
 namespace Artemis.UI.Shared;
 
 /// <summary>
-///     Visualizes an <see cref="ArtemisDevice" /> with optional per-LED colors
+///     Draws a selection box while the user drags with the left mouse button over the <see cref="InputElement" />.
 /// </summary>
+/// <remarks>
+///     Place it in the same panel as the content being selected, the rectangles it reports are in that panel's
+///     coordinates. It keeps the same thickness on screen at any zoom level.
+/// </remarks>
 public class SelectionRectangle : Control
 {
+    // How far the pointer moves before a press becomes a drag, in pixels on screen
+    private const double DragThreshold = 4;
+
     /// <summary>
     ///     Defines the <see cref="Background" /> property.
     /// </summary>
@@ -46,9 +52,9 @@ public class SelectionRectangle : Control
     /// <summary>
     ///     Defines the <see cref="ZoomRatio" /> property.
     /// </summary>
+    [Obsolete("The zoom is detected automatically, this property is ignored.")]
     public static readonly StyledProperty<double> ZoomRatioProperty =
         AvaloniaProperty.Register<SelectionRectangle, double>(nameof(ZoomRatio), 1);
-
 
     /// <summary>
     ///     Defines the read-only <see cref="IsSelecting" /> property.
@@ -57,26 +63,26 @@ public class SelectionRectangle : Control
 
     private Rect? _absoluteRect;
     private Point _absoluteStartPosition;
-
     private Rect? _displayRect;
     private bool _isSelecting;
+    private KeyModifiers _keyModifiers;
+    private Point _lastInputPosition;
     private Point _lastPosition;
     private InputElement? _oldInputElement;
+    private Point? _pressedAt;
     private Point _startPosition;
+
+    static SelectionRectangle()
+    {
+        AffectsRender<SelectionRectangle>(BackgroundProperty, BorderBrushProperty, BorderThicknessProperty, BorderRadiusProperty);
+    }
 
     /// <inheritdoc />
     public SelectionRectangle()
     {
-        AffectsRender<TextBlock>(BackgroundProperty, BorderBrushProperty, BorderThicknessProperty);
         IsHitTestVisible = false;
-        
         PropertyChanged += OnPropertyChanged;
-    }
-
-    private void OnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
-    {
-        if (e.Property == InputElementProperty)
-            SubscribeToInputElement();
+        PointerCaptureLost += OnPointerCaptureLost;
     }
 
     /// <summary>
@@ -98,7 +104,7 @@ public class SelectionRectangle : Control
     }
 
     /// <summary>
-    ///     Gets or sets the width of the control's border
+    ///     Gets or sets the width of the control's border, in pixels on screen.
     /// </summary>
     public double BorderThickness
     {
@@ -107,7 +113,7 @@ public class SelectionRectangle : Control
     }
 
     /// <summary>
-    ///     Gets or sets the radius of the control's border
+    ///     Gets or sets the radius of the control's border, in pixels on screen.
     /// </summary>
     public double BorderRadius
     {
@@ -125,8 +131,9 @@ public class SelectionRectangle : Control
     }
 
     /// <summary>
-    ///     Gets or sets the zoom ratio to counteract when drawing
+    ///     Gets or sets the zoom ratio to counteract when drawing.
     /// </summary>
+    [Obsolete("The zoom is detected automatically, this property is ignored.")]
     public double ZoomRatio
     {
         get => GetValue(ZoomRatioProperty);
@@ -153,9 +160,26 @@ public class SelectionRectangle : Control
     public event EventHandler<SelectionRectangleEventArgs>? SelectionFinished;
 
     /// <summary>
+    ///     Occurs when a selection ended without finishing, through <see cref="CancelSelection" /> or because another
+    ///     element took the pointer.
+    /// </summary>
+    public event EventHandler? SelectionCancelled;
+
+    /// <summary>
+    ///     Stops the current selection without finishing it.
+    /// </summary>
+    public void CancelSelection()
+    {
+        if (!IsSelecting)
+            return;
+
+        Reset();
+        SelectionCancelled?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
     ///     Invokes the <see cref="SelectionUpdated" /> event
     /// </summary>
-    /// <param name="e"></param>
     protected virtual void OnSelectionUpdated(SelectionRectangleEventArgs e)
     {
         SelectionUpdated?.Invoke(this, e);
@@ -164,94 +188,20 @@ public class SelectionRectangle : Control
     /// <summary>
     ///     Invokes the <see cref="SelectionFinished" /> event
     /// </summary>
-    /// <param name="e"></param>
     protected virtual void OnSelectionFinished(SelectionRectangleEventArgs e)
     {
         SelectionFinished?.Invoke(this, e);
     }
 
-    private void ParentOnPointerMoved(object? sender, PointerEventArgs e)
-    {
-        // Point moved seems to trigger when the element under the mouse changes?
-        // I'm not sure why this is needed but this check makes sure the position really hasn't changed.
-        Point position = e.GetCurrentPoint(null).Position;
-        if (position == _lastPosition)
-            return;
-
-        _lastPosition = position;
-
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-            return;
-
-        // Capture the pointer and initialize dragging the first time it moves 
-        if (!ReferenceEquals(e.Pointer.Captured, this))
-        {
-            e.Pointer.Capture(this);
-
-            _startPosition = e.GetPosition(Parent as Visual);
-            _absoluteStartPosition = e.GetPosition(VisualRoot as Visual);
-            _displayRect = null;
-        }
-
-        Point currentPosition = e.GetPosition(Parent as Visual);
-        Point absoluteCurrentPosition = e.GetPosition(VisualRoot as Visual);
-
-        _displayRect = new Rect(
-            new Point(Math.Min(_startPosition.X, currentPosition.X), Math.Min(_startPosition.Y, currentPosition.Y)),
-            new Point(Math.Max(_startPosition.X, currentPosition.X), Math.Max(_startPosition.Y, currentPosition.Y))
-        );
-        _absoluteRect = new Rect(
-            new Point(Math.Min(_absoluteStartPosition.X, absoluteCurrentPosition.X), Math.Min(_absoluteStartPosition.Y, absoluteCurrentPosition.Y)),
-            new Point(Math.Max(_absoluteStartPosition.X, absoluteCurrentPosition.X), Math.Max(_absoluteStartPosition.Y, absoluteCurrentPosition.Y))
-        );
-
-        OnSelectionUpdated(new SelectionRectangleEventArgs(_displayRect.Value, _absoluteRect.Value, e.KeyModifiers));
-        InvalidateVisual();
-        IsSelecting = true;
-    }
-
-    private void ParentOnPointerReleased(object? sender, PointerReleasedEventArgs e)
-    {
-        if (!ReferenceEquals(e.Pointer.Captured, this))
-            return;
-
-        e.Pointer.Capture(null);
-
-        if (_displayRect != null && _absoluteRect != null)
-        {
-            OnSelectionFinished(new SelectionRectangleEventArgs(_displayRect.Value, _absoluteRect.Value, e.KeyModifiers));
-            e.Handled = true;
-        }
-
-        _displayRect = null;
-        InvalidateVisual();
-        IsSelecting = false;
-    }
-
-    private void SubscribeToInputElement()
-    {
-        if (_oldInputElement != null)
-        {
-            _oldInputElement.PointerMoved -= ParentOnPointerMoved;
-            _oldInputElement.PointerReleased -= ParentOnPointerReleased;
-        }
-
-        _oldInputElement = InputElement;
-
-        if (InputElement != null)
-        {
-            InputElement.PointerMoved += ParentOnPointerMoved;
-            InputElement.PointerReleased += ParentOnPointerReleased;
-        }
-    }
-
-    #region Overrides of Visual
-
     /// <inheritdoc />
     public override void Render(DrawingContext drawingContext)
     {
-        if (_displayRect != null)
-            drawingContext.DrawRectangle(Background, new Pen(BorderBrush, BorderThickness / ZoomRatio), _displayRect.Value, BorderRadius / ZoomRatio, BorderRadius / ZoomRatio);
+        if (_displayRect == null)
+            return;
+
+        // Undo the zoom of the content this control sits in, so the border looks the same at any zoom level
+        double scale = GetScale();
+        drawingContext.DrawRectangle(Background, new Pen(BorderBrush, BorderThickness / scale), _displayRect.Value, BorderRadius / scale, BorderRadius / scale);
     }
 
     /// <inheritdoc />
@@ -264,15 +214,165 @@ public class SelectionRectangle : Control
     /// <inheritdoc />
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (_oldInputElement != null)
-        {
-            _oldInputElement.PointerMoved -= ParentOnPointerMoved;
-            _oldInputElement.PointerReleased -= ParentOnPointerReleased;
-            _oldInputElement = null;
-        }
-
+        UnsubscribeFromInputElement();
         base.OnDetachedFromVisualTree(e);
     }
 
-    #endregion
+    private void OnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == InputElementProperty)
+            SubscribeToInputElement();
+    }
+
+    private void InputElementOnPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        // A press something else handled, like dragging a device, doesn't start a selection here
+        _pressedAt = null;
+        if (e.Handled || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || !IsEffectivelyVisible || !IsEffectivelyEnabled)
+            return;
+
+        _pressedAt = e.GetPosition(InputElement);
+        _startPosition = e.GetPosition(Parent as Visual);
+        _absoluteStartPosition = e.GetPosition(VisualRoot as Visual);
+    }
+
+    private void InputElementOnPointerMoved(object? sender, PointerEventArgs e)
+    {
+        // Point moved seems to trigger when the element under the mouse changes?
+        // I'm not sure why this is needed but this check makes sure the position really hasn't changed.
+        Point position = e.GetCurrentPoint(null).Position;
+        if (position == _lastPosition)
+            return;
+
+        _lastPosition = position;
+
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
+
+        Point inputPosition = e.GetPosition(InputElement);
+        if (!ReferenceEquals(e.Pointer.Captured, this))
+        {
+            if (!IsEffectivelyVisible || !IsEffectivelyEnabled)
+                return;
+
+            if (_pressedAt != null)
+            {
+                Vector moved = inputPosition - _pressedAt.Value;
+                if (Math.Abs(moved.X) < DragThreshold && Math.Abs(moved.Y) < DragThreshold)
+                    return;
+            }
+            else
+            {
+                // The press was handled by something else, start where the pointer is now
+                _startPosition = e.GetPosition(Parent as Visual);
+                _absoluteStartPosition = e.GetPosition(VisualRoot as Visual);
+            }
+
+            e.Pointer.Capture(this);
+            _displayRect = null;
+            IsSelecting = true;
+        }
+
+        _lastInputPosition = inputPosition;
+        _keyModifiers = e.KeyModifiers;
+        UpdateRectangles();
+    }
+
+    private void InputElementOnPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        _pressedAt = null;
+        if (!ReferenceEquals(e.Pointer.Captured, this))
+            return;
+
+        _keyModifiers = e.KeyModifiers;
+        UpdateRectangles();
+        Rect? displayRect = _displayRect;
+        Rect? absoluteRect = _absoluteRect;
+
+        // Reset before releasing the pointer, so losing the capture doesn't count as a cancellation
+        Reset();
+        e.Pointer.Capture(null);
+
+        if (displayRect != null && absoluteRect != null)
+        {
+            OnSelectionFinished(new SelectionRectangleEventArgs(displayRect.Value, absoluteRect.Value, e.KeyModifiers));
+            e.Handled = true;
+        }
+    }
+
+    private void OnPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        CancelSelection();
+    }
+
+    private void UpdateRectangles()
+    {
+        if (InputElement == null)
+            return;
+
+        Point? currentPosition = InputElement.TranslatePoint(_lastInputPosition, Parent as Visual ?? this);
+        Point? absoluteCurrentPosition = InputElement.TranslatePoint(_lastInputPosition, VisualRoot as Visual ?? this);
+        if (currentPosition == null || absoluteCurrentPosition == null)
+            return;
+
+        Rect displayRect = new(
+            new Point(Math.Min(_startPosition.X, currentPosition.Value.X), Math.Min(_startPosition.Y, currentPosition.Value.Y)),
+            new Point(Math.Max(_startPosition.X, currentPosition.Value.X), Math.Max(_startPosition.Y, currentPosition.Value.Y))
+        );
+        if (displayRect == _displayRect)
+            return;
+
+        _displayRect = displayRect;
+        _absoluteRect = new Rect(
+            new Point(Math.Min(_absoluteStartPosition.X, absoluteCurrentPosition.Value.X), Math.Min(_absoluteStartPosition.Y, absoluteCurrentPosition.Value.Y)),
+            new Point(Math.Max(_absoluteStartPosition.X, absoluteCurrentPosition.Value.X), Math.Max(_absoluteStartPosition.Y, absoluteCurrentPosition.Value.Y))
+        );
+
+        OnSelectionUpdated(new SelectionRectangleEventArgs(_displayRect.Value, _absoluteRect.Value, _keyModifiers));
+        InvalidateVisual();
+    }
+
+    private double GetScale()
+    {
+        Matrix? matrix = VisualRoot is Visual root ? this.TransformToVisual(root) : null;
+        if (matrix == null)
+            return 1;
+
+        double scale = Math.Sqrt(matrix.Value.M11 * matrix.Value.M11 + matrix.Value.M12 * matrix.Value.M12);
+        return scale > 0 ? scale : 1;
+    }
+
+    private void Reset()
+    {
+        _pressedAt = null;
+        _displayRect = null;
+        _absoluteRect = null;
+        IsSelecting = false;
+        InvalidateVisual();
+    }
+
+    private void SubscribeToInputElement()
+    {
+        UnsubscribeFromInputElement();
+
+        _oldInputElement = InputElement;
+        if (_oldInputElement == null)
+            return;
+
+        // Handled presses and releases still reset the state of the previous press
+        _oldInputElement.AddHandler(PointerPressedEvent, InputElementOnPointerPressed, handledEventsToo: true);
+        _oldInputElement.PointerMoved += InputElementOnPointerMoved;
+        _oldInputElement.AddHandler(PointerReleasedEvent, InputElementOnPointerReleased, handledEventsToo: true);
+    }
+
+    private void UnsubscribeFromInputElement()
+    {
+        if (_oldInputElement == null)
+            return;
+
+        _oldInputElement.RemoveHandler(PointerPressedEvent, InputElementOnPointerPressed);
+        _oldInputElement.PointerMoved -= InputElementOnPointerMoved;
+        _oldInputElement.RemoveHandler(PointerReleasedEvent, InputElementOnPointerReleased);
+        _oldInputElement = null;
+    }
 }

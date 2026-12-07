@@ -1,0 +1,86 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:items="clr-namespace:Artemis.UI.Screens.ProfileEditor.ConfigurationPanels.Items"
+             xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="60"
+             x:Class="Artemis.UI.Screens.ProfileEditor.ConfigurationPanels.Items.ConfigurationZoneItemView"
+             x:DataType="items:ConfigurationZoneItemViewModel">
+    <UserControl.Styles>
+        <Style Selector=":is(Control).not-on-setup">
+            <Setter Property="Opacity" Value="0.55" />
+        </Style>
+        <Style Selector="Border#EditingBackground">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.15" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border#EditingBackground.editing">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+    </UserControl.Styles>
+    <Panel Background="Transparent">
+        <Border Name="EditingBackground"
+                Classes.editing="{CompiledBinding IsEditing}"
+                Margin="-8 0"
+                CornerRadius="4"
+                Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+            <Border Width="3" Height="20" CornerRadius="2" HorizontalAlignment="Left" Background="{CompiledBinding ColorBrush}" />
+        </Border>
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10" MinHeight="48">
+            <Border Grid.Column="0" Width="12" Height="12" CornerRadius="3" VerticalAlignment="Center" Background="{CompiledBinding ColorBrush}" Classes.not-on-setup="{CompiledBinding IsNotOnSetup}" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Classes.not-on-setup="{CompiledBinding IsNotOnSetup}">
+                <TextBlock Text="{CompiledBinding Item.Name}" TextWrapping="Wrap" />
+                <TextBlock Classes="subtitle" TextWrapping="Wrap" Text="Editing on the preview" IsVisible="{CompiledBinding IsEditing}" />
+                <Panel IsVisible="{CompiledBinding !IsEditing}">
+                    <TextBlock Classes="subtitle"
+                               TextWrapping="Wrap"
+                               Text="{CompiledBinding Item.Description}"
+                               IsVisible="{CompiledBinding Item.Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </Panel>
+            </StackPanel>
+            <Button Grid.Column="2"
+                    Classes="icon-button"
+                    VerticalAlignment="Center"
+                    ToolTip.Tip="Go back to the LEDs this profile suggests"
+                    Command="{CompiledBinding ResetToDefault}">
+                <!-- While painting the toolbar has Default for this -->
+                <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <CompiledBinding Path="IsChanged" />
+                        <CompiledBinding Path="!IsEditing" />
+                    </MultiBinding>
+                </Button.IsVisible>
+                <avalonia:MaterialIcon Kind="Restore" />
+            </Button>
+            <!-- Like the other settings, a control showing the current value, clicking it starts choosing LEDs on the preview -->
+            <Panel Grid.Column="3" VerticalAlignment="Center" Width="150">
+                <Button HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch"
+                        Command="{CompiledBinding Edit}"
+                        IsVisible="{CompiledBinding !IsEditing}"
+                        ToolTip.Tip="{CompiledBinding EditTip}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <avalonia:MaterialIcon Grid.Column="0" Kind="Brush" Foreground="{CompiledBinding ColorBrush}" />
+                        <TextBlock Grid.Column="1"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"
+                                   Text="{CompiledBinding Summary}"
+                                   Classes.not-on-setup="{CompiledBinding IsNotOnSetup}" />
+                        <avalonia:MaterialIcon Grid.Column="2" Kind="ChevronRight" Width="14" Height="14" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+                </Button>
+                <Button Classes="accent" HorizontalAlignment="Stretch" Command="{CompiledBinding Done}" IsVisible="{CompiledBinding IsEditing}" ToolTip.Tip="Done (Esc)">
+                    <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                        <avalonia:MaterialIcon Kind="Check" />
+                        <TextBlock>Done</TextBlock>
+                    </StackPanel>
+                </Button>
+            </Panel>
+        </Grid>
+    </Panel>
+</UserControl>

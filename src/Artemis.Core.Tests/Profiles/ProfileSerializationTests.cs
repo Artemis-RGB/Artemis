@@ -194,6 +194,50 @@ public class ProfileSerializationTests : RenderTestBase
         other.Save(reloaded).Layers.Single().LayerEffects.Single().ProviderId.ShouldBe(providerId);
     }
 
+    [Fact]
+    public void AnEmptyStoredLed_IsSkipped()
+    {
+        Profile profile = Harness.CreateProfile();
+        Harness.AddLayer<SolidColorTestBrush>(profile.GetRootFolder(), [Led(LedId.Keyboard_A)]);
+        ProfileEntity entity = Harness.Save(profile);
+        entity.Layers.Single().Leds.Insert(0, null!);
+
+        Profile reloaded = Harness.Load(entity);
+
+        reloaded.GetAllLayers().Single().Leds.Select(l => l.RgbLed.Id).ShouldBe([LedId.Keyboard_A]);
+    }
+
+    [Fact]
+    public void AnLedStoredTwice_IsSavedOnce()
+    {
+        Profile profile = Harness.CreateProfile();
+        Harness.AddLayer<SolidColorTestBrush>(profile.GetRootFolder(), [Led(LedId.Keyboard_A)]);
+        ProfileEntity entity = Harness.Save(profile);
+        LedEntity stored = entity.Layers.Single().Leds.Single();
+        entity.Layers.Single().Leds.Add(new LedEntity {LedName = stored.LedName, DeviceIdentifier = stored.DeviceIdentifier, PhysicalLayout = stored.PhysicalLayout});
+
+        Profile reloaded = Harness.Load(entity);
+
+        Harness.Save(reloaded).Layers.Single().Leds.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void TheLedsOfADeviceThatComesBack_AreSavedOnce()
+    {
+        Profile profile = Harness.CreateProfile();
+        Harness.AddLayer<SolidColorTestBrush>(profile.GetRootFolder(), [Led(LedId.Keyboard_A)]);
+        Harness.Save(profile);
+
+        // While the keyboard is gone its LED is kept as a missing LED, once it's back the layer has it again
+        Harness.RemoveDevice(Keyboard);
+        profile.PopulateLeds(Harness.Devices);
+        Harness.Save(profile);
+        Harness.AddDevice(TestLayouts.KeyboardAnsi);
+        profile.PopulateLeds(Harness.Devices);
+
+        Harness.Save(profile).Layers.Single().Leds.Count.ShouldBe(1);
+    }
+
     private Profile CreateComplexProfile()
     {
         Profile profile = Harness.CreateProfile();

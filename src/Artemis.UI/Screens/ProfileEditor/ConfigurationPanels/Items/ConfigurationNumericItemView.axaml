@@ -24,19 +24,24 @@
             <avalonia:MaterialIcon Kind="Restore" />
         </Button>
         <Panel Grid.Column="2" VerticalAlignment="Center">
-            <controls:NumberBox Width="150"
-                                Minimum="{CompiledBinding Item.Minimum, TargetNullValue={x:Static system:Double.MinValue}}"
-                                Maximum="{CompiledBinding Item.Maximum, TargetNullValue={x:Static system:Double.MaxValue}}">
-                <controls:NumberBox.IsVisible>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <StackPanel.IsVisible>
                     <MultiBinding Converter="{x:Static BoolConverters.And}">
                         <CompiledBinding Path="!HasDropdown" />
                         <CompiledBinding Path="!Item.Slider" />
                     </MultiBinding>
-                </controls:NumberBox.IsVisible>
-                <Interaction.Behaviors>
-                    <behaviors:LostFocusNumberBoxBindingBehavior Value="{CompiledBinding Item.Value}" />
-                </Interaction.Behaviors>
-            </controls:NumberBox>
+                </StackPanel.IsVisible>
+                <controls:NumberBox Width="150"
+                                    SmallChange="{CompiledBinding Item.Step, TargetNullValue=1}"
+                                    Minimum="{CompiledBinding Item.Minimum, TargetNullValue={x:Static system:Double.MinValue}}"
+                                    Maximum="{CompiledBinding Item.Maximum, TargetNullValue={x:Static system:Double.MaxValue}}">
+                    <Interaction.Behaviors>
+                        <behaviors:LostFocusNumberBoxBindingBehavior Value="{CompiledBinding Item.Value}" />
+                    </Interaction.Behaviors>
+                </controls:NumberBox>
+                <TextBlock Classes="subtitle" VerticalAlignment="Center" Text="{CompiledBinding UnitText}"
+                           IsVisible="{CompiledBinding UnitText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <StackPanel.IsVisible>
                     <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -46,9 +51,11 @@
                 </StackPanel.IsVisible>
                 <Slider Minimum="{CompiledBinding Item.Minimum, TargetNullValue=0}"
                         Maximum="{CompiledBinding Item.Maximum, TargetNullValue=100}"
+                        TickFrequency="{CompiledBinding Item.Step, TargetNullValue=0}"
+                        IsSnapToTickEnabled="{CompiledBinding Item.Step, Converter={x:Static ObjectConverters.IsNotNull}}"
                         Width="150"
                         Value="{CompiledBinding Item.Value, Mode=TwoWay}" />
-                <TextBlock Classes="subtitle" MinWidth="32" TextAlignment="Right" VerticalAlignment="Center" FontFamily="{StaticResource RobotoMono}"
+                <TextBlock Classes="subtitle" MinWidth="40" TextAlignment="Right" VerticalAlignment="Center" FontFamily="{StaticResource RobotoMono}"
                            Text="{CompiledBinding ValueText}" />
             </StackPanel>
             <ComboBox ItemsSource="{CompiledBinding Item.DropdownValues}"

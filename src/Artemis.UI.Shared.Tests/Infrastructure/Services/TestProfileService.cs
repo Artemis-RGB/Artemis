@@ -31,6 +31,11 @@ public class TestProfileService : IProfileService
     /// </summary>
     public Exception? SaveException { get; set; }
 
+    /// <summary>
+    ///     Gets or sets an exception <see cref="ActivateProfile" /> should throw, like a profile that fails to load
+    /// </summary>
+    public Exception? ActivateException { get; set; }
+
     public ReadOnlyCollection<ProfileCategory> ProfileCategories { get; } = new([]);
     public ProfileConfiguration? FocusProfile { get; set; }
 
@@ -51,6 +56,8 @@ public class TestProfileService : IProfileService
     {
         // Like ProfileService, a profile that is already active is returned as-is
         ActivatedProfiles.Add(profileConfiguration);
+        if (ActivateException != null)
+            throw ActivateException;
         return profileConfiguration.Profile ?? throw new InvalidOperationException("Test profile configurations come with a profile");
     }
 

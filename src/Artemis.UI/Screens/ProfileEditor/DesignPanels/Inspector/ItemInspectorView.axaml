@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:inspector="clr-namespace:Artemis.UI.Screens.ProfileEditor.DesignPanels.Inspector"
+             xmlns:designPanels="clr-namespace:Artemis.UI.Screens.ProfileEditor.DesignPanels"
              xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              mc:Ignorable="d" d:DesignWidth="340" d:DesignHeight="600"
              x:Class="Artemis.UI.Screens.ProfileEditor.DesignPanels.Inspector.ItemInspectorView"
@@ -23,12 +24,6 @@
                     </TextBlock>
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
-                    <Button Classes="icon-button" ToolTip.Tip="Move up" Command="{CompiledBinding MoveUp}">
-                        <avalonia:MaterialIcon Kind="ArrowUp" />
-                    </Button>
-                    <Button Classes="icon-button" ToolTip.Tip="Move down" Command="{CompiledBinding MoveDown}">
-                        <avalonia:MaterialIcon Kind="ArrowDown" />
-                    </Button>
                     <Button Classes="icon-button" ToolTip.Tip="Duplicate" Command="{CompiledBinding Duplicate}">
                         <avalonia:MaterialIcon Kind="ContentDuplicate" />
                     </Button>
@@ -54,11 +49,15 @@
 
             <Border Classes="card-separator" Margin="0" IsVisible="{CompiledBinding IsInputItem}" />
 
-            <ContentControl Content="{CompiledBinding Body}" />
+            <ContentControl Content="{CompiledBinding Dependency}" IsVisible="{CompiledBinding IsInputItem}" />
 
             <Border Classes="card-separator" Margin="0" IsVisible="{CompiledBinding IsInputItem}" />
 
-            <StackPanel Spacing="6" IsVisible="{CompiledBinding IsInputItem}">
+            <ContentControl Content="{CompiledBinding Body}" />
+
+            <Border Classes="card-separator" Margin="0" IsVisible="{CompiledBinding IsReadableInNodes}" />
+
+            <StackPanel Spacing="6" IsVisible="{CompiledBinding IsReadableInNodes}">
                 <TextBlock Classes="subtitle">In node scripts</TextBlock>
                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
                     <Run Text="Add a" />
@@ -67,6 +66,23 @@
                     <Run Text="{CompiledBinding InputItem.Name}" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                     <Run Text="to use this value." />
                 </TextBlock>
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" Margin="0 4 0 0" IsVisible="{CompiledBinding IsUnused}">
+                    <avalonia:MaterialIcon Grid.Column="0" Kind="AlertOutline" VerticalAlignment="Top" Margin="0 2 0 0" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                    <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}">Nothing reads this setting yet, so changing it does nothing.</TextBlock>
+                </Grid>
+                <StackPanel Spacing="2" Margin="0 4 0 0" IsVisible="{CompiledBinding !IsUnused}">
+                    <TextBlock Classes="subtitle" FontSize="12">Used in</TextBlock>
+                    <ItemsControl ItemsSource="{CompiledBinding Usages}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="designPanels:SettingUsageViewModel">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" MinHeight="26">
+                                    <avalonia:MaterialIcon Grid.Column="0" Kind="{CompiledBinding Icon}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" Text="{CompiledBinding Text}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
             </StackPanel>
         </StackPanel>
     </Border>

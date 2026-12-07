@@ -1,8 +1,12 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using Artemis.Core;
 using Artemis.UI.Screens.ProfileEditor.DesignPanels.Items;
 using Artemis.UI.Shared;
 using Material.Icons;
+using ReactiveUI;
 
 namespace Artemis.UI.Screens.ProfileEditor.DesignPanels.Inspector;
 
@@ -29,9 +33,40 @@ public class ItemInspectorViewModel : ActivatableViewModelBase
             ConfigurationNumericItem numberItem => (new ConfigurationNumericItemDesignViewModel(numberItem), "Number", MaterialIconKind.Numeric),
             ConfigurationSKColorItem colorItem => (new ConfigurationSKColorItemDesignViewModel(colorItem), "Color", MaterialIconKind.PaletteOutline),
             ConfigurationColorGradientItem colorGradientItem => (new ConfigurationColorGradientItemDesignViewModel(colorGradientItem), "Gradient", MaterialIconKind.GradientHorizontal),
+            ConfigurationZoneItem zoneItem => (new ConfigurationZoneItemDesignViewModel(zoneItem, section.ProfileConfiguration, designer.PreviewViewModel, designer.AssignLayerToZone), "Zone", MaterialIconKind.SelectGroup),
             _ => throw new ArgumentException($"Unknown configuration item type: {item.GetType()}")
         };
+
+        Usages = InputItem != null && IsReadableInNodes ? SettingUsages.Describe(section.ProfileConfiguration, InputItem) : [];
+
+        if (InputItem != null)
+        {
+            ConfigurationInputItem inputItem = InputItem;
+            Dependency = new DependencyPickerViewModel(
+                section.ProfileConfiguration.ConfigurationInputItems.Where(i => i != inputItem),
+                () => inputItem.DependsOnId,
+                () => inputItem.DependsOnValue,
+                (id, value) =>
+                {
+                    inputItem.DependsOnId = id;
+                    inputItem.DependsOnValue = value;
+                },
+                "Users still see this setting, dimmed until it applies."
+            );
+        }
     }
+
+    /// <summary>
+    ///     Gets the picker for the setting this setting depends on, <see langword="null" /> for a text block.
+    /// </summary>
+    public DependencyPickerViewModel? Dependency { get; }
+
+    /// <summary>
+    ///     Gets the places node scripts read the value of this setting.
+    /// </summary>
+    public IReadOnlyList<SettingUsageViewModel> Usages { get; }
+
+    public bool IsUnused => IsReadableInNodes && Usages.Count == 0;
 
     public IConfigurationItem Item { get; }
     public ConfigurationSection Section { get; }
@@ -42,27 +77,22 @@ public class ItemInspectorViewModel : ActivatableViewModelBase
     public ConfigurationInputItem? InputItem { get; }
 
     public bool IsInputItem => InputItem != null;
+
+    /// <summary>
+    ///     Gets a value indicating whether node scripts can read the value of the item, everything but zones and text blocks.
+    /// </summary>
+    public bool IsReadableInNodes => InputItem is not null and not ConfigurationZoneItem;
     public ConfigurationItemDesignViewModel Body { get; }
     public string TypeName { get; }
     public MaterialIconKind Icon { get; }
-
-    public void MoveUp()
-    {
-        _designer.MoveItem(Item, -1);
-    }
-
-    public void MoveDown()
-    {
-        _designer.MoveItem(Item, 1);
-    }
 
     public void Duplicate()
     {
         _designer.DuplicateItem(Item);
     }
 
-    public void Remove()
+    public async Task Remove()
     {
-        _designer.RemoveItem(Item);
+        await _designer.RemoveItem(Item);
     }
 }

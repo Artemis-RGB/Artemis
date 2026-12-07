@@ -80,6 +80,9 @@
                                         <MenuItem Header="Gradient" Command="{CompiledBinding AddGradient}">
                                             <MenuItem.Icon><avalonia:MaterialIcon Kind="GradientHorizontal" /></MenuItem.Icon>
                                         </MenuItem>
+                                        <MenuItem Header="Zone" Command="{CompiledBinding AddZone}">
+                                            <MenuItem.Icon><avalonia:MaterialIcon Kind="SelectGroup" /></MenuItem.Icon>
+                                        </MenuItem>
                                         <Separator />
                                         <MenuItem Header="Text block" Command="{CompiledBinding AddTextBlock}">
                                             <MenuItem.Icon><avalonia:MaterialIcon Kind="TextBoxOutline" /></MenuItem.Icon>
@@ -106,7 +109,7 @@
                             </TextBlock>
                         </StackPanel>
                         <ScrollViewer Grid.Row="2" IsVisible="{CompiledBinding !!ProfileConfiguration.ConfigurationSections.Count}">
-                            <ItemsControl ItemsSource="{CompiledBinding Sections}" Margin="16">
+                            <ItemsControl ItemsSource="{CompiledBinding Sections}" Margin="16" ClipToBounds="False">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <StackPanel Spacing="16" />

@@ -9,14 +9,6 @@
              ClipToBounds="False">
     <Grid>
         <shared:SelectionRectangle InputElement="{CompiledBinding $parent[paz:ZoomBorder]}"
-                                   BorderBrush="{DynamicResource SystemAccentColor}"
-                                   BorderRadius="8"
-                                   BorderThickness="1"
-                                   SelectionFinished="SelectionRectangle_OnSelectionFinished"
-                                   ZoomRatio="{CompiledBinding $parent[ZoomBorder].ZoomX}">
-            <shared:SelectionRectangle.Background>
-                <SolidColorBrush Color="{DynamicResource SystemAccentColorLight1}" Opacity="0.2" />
-            </shared:SelectionRectangle.Background>
-        </shared:SelectionRectangle>
+                                   SelectionFinished="SelectionRectangle_OnSelectionFinished" />
     </Grid>
 </UserControl>

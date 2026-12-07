@@ -38,6 +38,7 @@ public abstract partial class TreeItemViewModel : ActivatableViewModelBase
     [Notify] private bool _isExpanded;
     [Notify] private bool _isFlyoutOpen;
     [Notify] private ProfileElement? _profileElement;
+    [Notify] private IReadOnlyList<LayerZoneOptionViewModel> _zoneOptions = [];
 
     protected TreeItemViewModel(TreeItemViewModel? parent,
         ProfileElement? profileElement,
@@ -80,7 +81,13 @@ public abstract partial class TreeItemViewModel : ActivatableViewModelBase
         });
 
         this.WhenAnyValue(vm => vm.IsFlyoutOpen).ObserveOn(AvaloniaScheduler.Instance).Subscribe(UpdateCanPaste);
+        this.WhenAnyValue(vm => vm.IsFlyoutOpen).Where(open => open).Subscribe(_ => UpdateZoneOptions());
     }
+
+    /// <summary>
+    ///     Gets a value indicating whether the item is a layer.
+    /// </summary>
+    public bool IsLayer => ProfileElement is Layer;
 
     public ReactiveCommand<Unit, bool> AbsorbCommand { get; }
 
@@ -98,6 +105,23 @@ public abstract partial class TreeItemViewModel : ActivatableViewModelBase
     public ReactiveCommand<Unit, Unit> Copy { get; }
     public ReactiveCommand<Unit, Unit> Paste { get; }
     public ReactiveCommand<Unit, Unit> Delete { get; }
+
+    private void UpdateZoneOptions()
+    {
+        if (ProfileElement is not Layer layer)
+            return;
+
+        List<ConfigurationZoneItem> zones = layer.Profile.Configuration.ConfigurationZoneItems.ToList();
+        if (zones.Count == 0)
+        {
+            ZoneOptions = [new LayerZoneOptionViewModel("No zones yet, add one on the Settings tab", layer, null, ProfileEditorService, false)];
+            return;
+        }
+
+        List<LayerZoneOptionViewModel> options = [new("Own LEDs", layer, null, ProfileEditorService)];
+        options.AddRange(zones.Select(z => new LayerZoneOptionViewModel(z.Name, layer, z, ProfileEditorService)));
+        ZoneOptions = options;
+    }
     public abstract bool SupportsChildren { get; }
 
     public async Task ShowBrokenStateExceptions()

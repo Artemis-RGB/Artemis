@@ -52,22 +52,26 @@ public class KeyboardSectionAdaptionHint : CorePropertyChanged, IAdaptionHint
     /// <inheritdoc />
     public void Apply(Layer layer, List<ArtemisDevice> devices)
     {
-        if (Section == KeyboardSection.Movement)
-        {
-            ApplyMovement(layer, devices);
-            return;
-        }
-
-        // Only keyboards should have the LEDs we care about
-        foreach (ArtemisDevice keyboard in devices.Where(d => d.DeviceType == RGBDeviceType.Keyboard))
-        {
-            List<LedId> ledIds = RegionLedIds[Section];
-            layer.AddLeds(keyboard.Leds.Where(l => ledIds.Contains(l.RgbLed.Id)));
-        }
+        layer.AddLeds(GetLeds(devices));
     }
 
-    private void ApplyMovement(Layer layer, List<ArtemisDevice> devices)
+    /// <inheritdoc />
+    public IEnumerable<ArtemisLed> GetLeds(List<ArtemisDevice> devices)
     {
+        if (Section == KeyboardSection.Movement)
+            return GetMovementLeds(devices);
+
+        // Only keyboards should have the LEDs we care about
+        List<LedId> ledIds = RegionLedIds[Section];
+        return devices.Where(d => d.DeviceType == RGBDeviceType.Keyboard)
+            .SelectMany(keyboard => keyboard.Leds.Where(l => ledIds.Contains(l.RgbLed.Id)))
+            .ToList();
+    }
+
+    private static List<ArtemisLed> GetMovementLeds(List<ArtemisDevice> devices)
+    {
+        List<ArtemisLed> leds = [];
+
         // Only keyboards should have the LEDs we care about
         foreach (ArtemisDevice keyboard in devices.Where(d => d.DeviceType == RGBDeviceType.Keyboard))
         {
@@ -80,10 +84,12 @@ public class KeyboardSectionAdaptionHint : CorePropertyChanged, IAdaptionHint
             bool isAzerty = aLed.Rectangle.MidX < qLed.Rectangle.MidX;
 
             if (isAzerty)
-                layer.AddLeds(keyboard.Leds.Where(l => l.RgbLed.Id is LedId.Keyboard_Z or LedId.Keyboard_Q or LedId.Keyboard_S or LedId.Keyboard_D));
+                leds.AddRange(keyboard.Leds.Where(l => l.RgbLed.Id is LedId.Keyboard_Z or LedId.Keyboard_Q or LedId.Keyboard_S or LedId.Keyboard_D));
             else
-                layer.AddLeds(keyboard.Leds.Where(l => l.RgbLed.Id is LedId.Keyboard_W or LedId.Keyboard_A or LedId.Keyboard_S or LedId.Keyboard_D));
+                leds.AddRange(keyboard.Leds.Where(l => l.RgbLed.Id is LedId.Keyboard_W or LedId.Keyboard_A or LedId.Keyboard_S or LedId.Keyboard_D));
         }
+
+        return leds;
     }
 
     /// <inheritdoc />
