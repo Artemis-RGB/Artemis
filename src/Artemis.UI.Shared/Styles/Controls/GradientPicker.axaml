@@ -37,8 +37,7 @@
                 <StackPanel Margin="16" Spacing="14">
                     <!-- Gradient preview with the stop track below it -->
                     <Panel Margin="10 0" Height="66">
-                        <Border Name="Gradient"
-                                Height="40"
+                        <Border Height="40"
                                 VerticalAlignment="Top"
                                 CornerRadius="6"
                                 ClipToBounds="True"

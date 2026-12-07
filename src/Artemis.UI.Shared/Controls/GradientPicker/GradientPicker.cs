@@ -13,10 +13,9 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
-using FluentAvalonia.UI.Controls;
+using Avalonia.VisualTree;
 using ReactiveUI;
 using SkiaSharp;
-using Button = Avalonia.Controls.Button;
 
 namespace Artemis.UI.Shared.Controls.GradientPicker;
 
@@ -50,7 +49,7 @@ public class GradientPicker : TemplatedControl
         AvaloniaProperty.Register<GradientPicker, IColorGradientStorageProvider?>(nameof(StorageProvider));
 
     /// <summary>
-    ///     Gets or sets the color of the selected stop as HSV, which the color spectrum and sliders edit.
+    ///     Gets or sets the color of the selected stop as HSV.
     /// </summary>
     public static readonly StyledProperty<HsvColor> SelectedHsvColorProperty =
         AvaloniaProperty.Register<GradientPicker, HsvColor>(nameof(SelectedHsvColor), defaultBindingMode: BindingMode.TwoWay);
@@ -146,7 +145,7 @@ public class GradientPicker : TemplatedControl
     }
 
     /// <summary>
-    ///     Gets or sets the color of the selected stop as HSV, which the color spectrum and sliders edit.
+    ///     Gets or sets the color of the selected stop as HSV.
     /// </summary>
     public HsvColor SelectedHsvColor
     {
@@ -393,17 +392,18 @@ public class GradientPicker : TemplatedControl
 
     private void AddStopOnClick(object? sender, RoutedEventArgs e)
     {
-        List<ColorGradientStop> stops = EditingColorGradient.OrderBy(s => s.Position).ToList();
+        // The space before the first stop and after the last one count as gaps too
+        List<float> bounds = [0f, ..EditingColorGradient.Select(s => s.Position).Order(), 1f];
         float position = 0.5f;
         float largestGap = 0;
-        for (int i = 1; i < stops.Count; i++)
+        for (int i = 1; i < bounds.Count; i++)
         {
-            float gap = stops[i].Position - stops[i - 1].Position;
+            float gap = bounds[i] - bounds[i - 1];
             if (gap <= largestGap)
                 continue;
 
             largestGap = gap;
-            position = stops[i - 1].Position + gap / 2;
+            position = bounds[i - 1] + gap / 2;
         }
 
         AddStopAt(MathF.Round(position, 3, MidpointRounding.AwayFromZero));
@@ -419,6 +419,10 @@ public class GradientPicker : TemplatedControl
     {
         if (e.Key is Key.LeftShift or Key.RightShift)
             _shiftDown = false;
+
+        // Delete while typing in the hex or position box edits the text, not the gradient
+        if (e.Source is Visual source && source.FindAncestorOfType<TextBox>(true) != null)
+            return;
 
         if (e.Key != Key.Delete || SelectedColorStop == null || EditingColorGradient.Count <= 2)
             return;
@@ -438,6 +442,10 @@ public class GradientPicker : TemplatedControl
             return;
 
         EditingColorGradient.ToggleSeamless();
+
+        // Turning seamless off removes the last stop, which may have been the selected one
+        if (SelectedColorStop == null || !EditingColorGradient.Any(s => ReferenceEquals(s, SelectedColorStop)))
+            SelectedColorStop = EditingColorGradient.LastOrDefault();
     }
 
     private void FlipStopsOnClick(object? sender, RoutedEventArgs e)

@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using Avalonia.Data;
 using Avalonia.Data.Converters;
 
 namespace Artemis.UI.Shared.Converters;
@@ -30,6 +31,10 @@ public class NormalizedToPercentageConverter : IValueConverter
             decimal m => (double) m,
             _ => 0.0
         };
+
+        // An emptied number box reports NaN, leave the value as it was
+        if (!double.IsFinite(percentage))
+            return BindingOperations.DoNothing;
 
         double normalized = Math.Clamp(percentage / 100.0, 0, 1);
         if (targetType == typeof(float) || targetType == typeof(float?))

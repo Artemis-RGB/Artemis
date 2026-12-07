@@ -33,7 +33,7 @@ internal class GradientPickerColorStop : TemplatedControl
         AvaloniaProperty.Register<GradientPickerColorStop, Control?>(nameof(PositionReference));
 
     /// <summary>
-    ///     Gets the linear gradient brush representing the color gradient.
+    ///     Gets a value indicating whether this color stop is the selected stop of its gradient picker.
     /// </summary>
     public static readonly DirectProperty<GradientPickerColorStop, bool> IsSelectedProperty =
         AvaloniaProperty.RegisterDirect<GradientPickerColorStop, bool>(nameof(IsSelected), g => g.IsSelected);
@@ -71,7 +71,7 @@ internal class GradientPickerColorStop : TemplatedControl
     }
 
     /// <summary>
-    ///     Gets the linear gradient brush representing the color gradient.
+    ///     Gets a value indicating whether this color stop is the selected stop of its gradient picker.
     /// </summary>
     public bool IsSelected
     {
