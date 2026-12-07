@@ -15,7 +15,6 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ReactiveUI;
-using SkiaSharp;
 
 namespace Artemis.UI.Shared.Controls.GradientPicker;
 
@@ -49,12 +48,6 @@ public class GradientPicker : TemplatedControl
         AvaloniaProperty.Register<GradientPicker, IColorGradientStorageProvider?>(nameof(StorageProvider));
 
     /// <summary>
-    ///     Gets or sets the color of the selected stop as HSV.
-    /// </summary>
-    public static readonly StyledProperty<HsvColor> SelectedHsvColorProperty =
-        AvaloniaProperty.Register<GradientPicker, HsvColor>(nameof(SelectedHsvColor), defaultBindingMode: BindingMode.TwoWay);
-
-    /// <summary>
     ///     Gets the linear gradient brush representing the color gradient.
     /// </summary>
     public static readonly DirectProperty<GradientPicker, LinearGradientBrush> LinearGradientBrushProperty =
@@ -82,7 +75,6 @@ public class GradientPicker : TemplatedControl
     private Button? _spreadStops;
     private Control? _stopGhost;
     private Border? _stopTrack;
-    private bool _syncingHsvColor;
     private Button? _toggleSeamless;
     private ColorGradient _colorGradient = null!;
 
@@ -142,15 +134,6 @@ public class GradientPicker : TemplatedControl
     {
         get => GetValue(StorageProviderProperty);
         set => SetValue(StorageProviderProperty, value);
-    }
-
-    /// <summary>
-    ///     Gets or sets the color of the selected stop as HSV.
-    /// </summary>
-    public HsvColor SelectedHsvColor
-    {
-        get => GetValue(SelectedHsvColorProperty);
-        set => SetValue(SelectedHsvColorProperty, value);
     }
 
     /// <summary>
@@ -292,51 +275,21 @@ public class GradientPicker : TemplatedControl
     {
         UpdateGradient();
         ApplyToProperty();
-        UpdateSelectedHsvColor();
     }
 
     private void OnSelectedColorStopChanged(ColorGradientStop? previous)
     {
         // The stop list drops its selection when re-sorting moves the selected stop, select that stop again
-        if (SelectedColorStop == null && previous != null && EditingColorGradient.Any(s => ReferenceEquals(s, previous)))
+        if (SelectedColorStop != null || previous == null || !EditingColorGradient.Any(s => ReferenceEquals(s, previous)))
+            return;
+
+        Dispatcher.UIThread.Post(() =>
         {
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (SelectedColorStop == null && EditingColorGradient.Any(s => ReferenceEquals(s, previous)))
-                    SelectedColorStop = previous;
-            });
-            return;
-        }
-
-        UpdateSelectedHsvColor();
+            if (SelectedColorStop == null && EditingColorGradient.Any(s => ReferenceEquals(s, previous)))
+                SelectedColorStop = previous;
+        });
     }
 
-    private void UpdateSelectedHsvColor()
-    {
-        if (SelectedColorStop == null || _syncingHsvColor)
-            return;
-
-        // Keep the current HSV value when it already gives this color, so hue and saturation survive black, white and gray
-        SKColor color = SelectedColorStop.Color;
-        Color current = SelectedHsvColor.ToRgb();
-        if (current.A == color.Alpha && current.R == color.Red && current.G == color.Green && current.B == color.Blue)
-            return;
-
-        _syncingHsvColor = true;
-        SelectedHsvColor = Color.FromArgb(color.Alpha, color.Red, color.Green, color.Blue).ToHsv();
-        _syncingHsvColor = false;
-    }
-
-    private void ApplySelectedHsvColor()
-    {
-        if (SelectedColorStop == null || _syncingHsvColor)
-            return;
-
-        Color color = SelectedHsvColor.ToRgb();
-        _syncingHsvColor = true;
-        SelectedColorStop.Color = new SKColor(color.R, color.G, color.B, color.A);
-        _syncingHsvColor = false;
-    }
 
     private void UpdateGradient()
     {
@@ -476,7 +429,5 @@ public class GradientPicker : TemplatedControl
             ApplyToField();
         else if (e.Property == SelectedColorStopProperty)
             OnSelectedColorStopChanged(e.OldValue as ColorGradientStop);
-        else if (e.Property == SelectedHsvColorProperty)
-            ApplySelectedHsvColor();
     }
 }
