@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 
 namespace Artemis.UI.Shared.Controls.GradientPicker;
 
@@ -47,16 +48,7 @@ internal class GradientPickerColorStop : TemplatedControl
     public GradientPicker? GradientPicker
     {
         get => GetValue(GradientPickerProperty);
-        set
-        {
-            if (GradientPicker != null)
-                GradientPicker.PropertyChanged -= GradientPickerOnPropertyChanged;
-            SetValue(GradientPickerProperty, value);
-            if (GradientPicker != null)
-                GradientPicker.PropertyChanged += GradientPickerOnPropertyChanged;
-
-            IsSelected = ReferenceEquals(GradientPicker?.SelectedColorStop, ColorStop);
-        }
+        set => SetValue(GradientPickerProperty, value);
     }
 
     /// <summary>
@@ -96,8 +88,33 @@ internal class GradientPickerColorStop : TemplatedControl
 
     private void GradientPickerOnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (GradientPicker != null && e.Property == GradientPicker.SelectedColorStopProperty)
-            IsSelected = GradientPicker.SelectedColorStop == ColorStop;
+        if (e.Property == GradientPicker.SelectedColorStopProperty)
+            UpdateIsSelected();
+    }
+
+    private void UpdateIsSelected()
+    {
+        IsSelected = ColorStop != null && ReferenceEquals(GradientPicker?.SelectedColorStop, ColorStop);
+    }
+
+    /// <inheritdoc />
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == GradientPickerProperty)
+        {
+            // Only follow the picker while attached, OnAttachedToVisualTree subscribes again
+            if (change.OldValue is GradientPicker oldPicker)
+                oldPicker.PropertyChanged -= GradientPickerOnPropertyChanged;
+            if (change.NewValue is GradientPicker newPicker && this.IsAttachedToVisualTree())
+                newPicker.PropertyChanged += GradientPickerOnPropertyChanged;
+            UpdateIsSelected();
+        }
+        else if (change.Property == ColorStopProperty)
+        {
+            UpdateIsSelected();
+        }
     }
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -158,6 +175,7 @@ internal class GradientPickerColorStop : TemplatedControl
     {
         if (GradientPicker != null)
             GradientPicker.PropertyChanged += GradientPickerOnPropertyChanged;
+        UpdateIsSelected();
 
         if (PositionReference != null)
         {

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Linq;
 using System.Windows.Input;
@@ -11,8 +12,10 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Threading;
 using FluentAvalonia.UI.Controls;
 using ReactiveUI;
+using SkiaSharp;
 using Button = Avalonia.Controls.Button;
 
 namespace Artemis.UI.Shared.Controls.GradientPicker;
@@ -47,6 +50,12 @@ public class GradientPicker : TemplatedControl
         AvaloniaProperty.Register<GradientPicker, IColorGradientStorageProvider?>(nameof(StorageProvider));
 
     /// <summary>
+    ///     Gets or sets the color of the selected stop as HSV, which the color spectrum and sliders edit.
+    /// </summary>
+    public static readonly StyledProperty<HsvColor> SelectedHsvColorProperty =
+        AvaloniaProperty.Register<GradientPicker, HsvColor>(nameof(SelectedHsvColor), defaultBindingMode: BindingMode.TwoWay);
+
+    /// <summary>
     ///     Gets the linear gradient brush representing the color gradient.
     /// </summary>
     public static readonly DirectProperty<GradientPicker, LinearGradientBrush> LinearGradientBrushProperty =
@@ -65,12 +74,16 @@ public class GradientPicker : TemplatedControl
         AvaloniaProperty.RegisterDirect<GradientPicker, ColorGradient>(nameof(EditingColorGradient), g => g.EditingColorGradient);
 
     private readonly ICommand _deleteStop;
+    private Button? _addStop;
     private Button? _flipStops;
-    private Border? _gradient;
+    private ItemsControl? _gradientStops;
     private Button? _randomize;
     private Button? _rotateStops;
     private bool _shiftDown;
     private Button? _spreadStops;
+    private Control? _stopGhost;
+    private Border? _stopTrack;
+    private bool _syncingHsvColor;
     private Button? _toggleSeamless;
     private ColorGradient _colorGradient = null!;
 
@@ -133,6 +146,15 @@ public class GradientPicker : TemplatedControl
     }
 
     /// <summary>
+    ///     Gets or sets the color of the selected stop as HSV, which the color spectrum and sliders edit.
+    /// </summary>
+    public HsvColor SelectedHsvColor
+    {
+        get => GetValue(SelectedHsvColorProperty);
+        set => SetValue(SelectedHsvColorProperty, value);
+    }
+
+    /// <summary>
     ///     Gets the linear gradient brush representing the color gradient.
     /// </summary>
     public LinearGradientBrush LinearGradientBrush { get; } = new();
@@ -158,8 +180,14 @@ public class GradientPicker : TemplatedControl
     /// <inheritdoc />
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
-        if (_gradient != null)
-            _gradient.PointerPressed -= GradientOnPointerPressed;
+        if (_stopTrack != null)
+        {
+            _stopTrack.PointerPressed -= StopTrackOnPointerPressed;
+            _stopTrack.PointerMoved -= StopTrackOnPointerMoved;
+            _stopTrack.PointerExited -= StopTrackOnPointerExited;
+        }
+        if (_addStop != null)
+            _addStop.Click -= AddStopOnClick;
         if (_spreadStops != null)
             _spreadStops.Click -= SpreadStopsOnClick;
         if (_toggleSeamless != null)
@@ -171,15 +199,24 @@ public class GradientPicker : TemplatedControl
         if (_randomize != null)
             _randomize.Click -= RandomizeOnClick;
 
-        _gradient = e.NameScope.Find<Border>("Gradient");
+        _stopTrack = e.NameScope.Find<Border>("StopTrack");
+        _stopGhost = e.NameScope.Find<Control>("StopGhost");
+        _gradientStops = e.NameScope.Find<ItemsControl>("GradientStops");
+        _addStop = e.NameScope.Find<Button>("AddStop");
         _spreadStops = e.NameScope.Find<Button>("SpreadStops");
         _toggleSeamless = e.NameScope.Find<Button>("ToggleSeamless");
         _flipStops = e.NameScope.Find<Button>("FlipStops");
         _rotateStops = e.NameScope.Find<Button>("RotateStops");
         _randomize = e.NameScope.Find<Button>("Randomize");
         
-        if (_gradient != null)
-            _gradient.PointerPressed += GradientOnPointerPressed;
+        if (_stopTrack != null)
+        {
+            _stopTrack.PointerPressed += StopTrackOnPointerPressed;
+            _stopTrack.PointerMoved += StopTrackOnPointerMoved;
+            _stopTrack.PointerExited += StopTrackOnPointerExited;
+        }
+        if (_addStop != null)
+            _addStop.Click += AddStopOnClick;
         if (_spreadStops != null)
             _spreadStops.Click += SpreadStopsOnClick;
         if (_toggleSeamless != null)
@@ -256,6 +293,50 @@ public class GradientPicker : TemplatedControl
     {
         UpdateGradient();
         ApplyToProperty();
+        UpdateSelectedHsvColor();
+    }
+
+    private void OnSelectedColorStopChanged(ColorGradientStop? previous)
+    {
+        // The stop list drops its selection when re-sorting moves the selected stop, select that stop again
+        if (SelectedColorStop == null && previous != null && EditingColorGradient.Any(s => ReferenceEquals(s, previous)))
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (SelectedColorStop == null && EditingColorGradient.Any(s => ReferenceEquals(s, previous)))
+                    SelectedColorStop = previous;
+            });
+            return;
+        }
+
+        UpdateSelectedHsvColor();
+    }
+
+    private void UpdateSelectedHsvColor()
+    {
+        if (SelectedColorStop == null || _syncingHsvColor)
+            return;
+
+        // Keep the current HSV value when it already gives this color, so hue and saturation survive black, white and gray
+        SKColor color = SelectedColorStop.Color;
+        Color current = SelectedHsvColor.ToRgb();
+        if (current.A == color.Alpha && current.R == color.Red && current.G == color.Green && current.B == color.Blue)
+            return;
+
+        _syncingHsvColor = true;
+        SelectedHsvColor = Color.FromArgb(color.Alpha, color.Red, color.Green, color.Blue).ToHsv();
+        _syncingHsvColor = false;
+    }
+
+    private void ApplySelectedHsvColor()
+    {
+        if (SelectedColorStop == null || _syncingHsvColor)
+            return;
+
+        Color color = SelectedHsvColor.ToRgb();
+        _syncingHsvColor = true;
+        SelectedColorStop.Color = new SKColor(color.R, color.G, color.B, color.A);
+        _syncingHsvColor = false;
     }
 
     private void UpdateGradient()
@@ -268,16 +349,64 @@ public class GradientPicker : TemplatedControl
         LinearGradientBrush.GradientStops = collection;
     }
 
-    private void GradientOnPointerPressed(object? sender, PointerPressedEventArgs e)
+    private float? GetTrackPosition(PointerEventArgs e)
     {
-        if (_gradient == null)
-            return;
+        if (_gradientStops == null || _gradientStops.Bounds.Width <= 0)
+            return null;
 
-        float position = (float) (e.GetPosition(_gradient).X / _gradient.Bounds.Width);
+        double position = e.GetPosition(_gradientStops).X / _gradientStops.Bounds.Width;
+        return MathF.Round((float) Math.Clamp(position, 0, 1), 3, MidpointRounding.AwayFromZero);
+    }
 
+    private void AddStopAt(float position)
+    {
         ColorGradientStop newStop = new(EditingColorGradient.GetColor(position), position);
         EditingColorGradient.Add(newStop);
         SelectedColorStop = newStop;
+    }
+
+    private void StopTrackOnPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || GetTrackPosition(e) is not { } position)
+            return;
+
+        AddStopAt(position);
+        if (_stopGhost != null)
+            _stopGhost.IsVisible = false;
+        e.Handled = true;
+    }
+
+    private void StopTrackOnPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_stopGhost == null || _gradientStops == null || GetTrackPosition(e) is not { } position)
+            return;
+
+        Canvas.SetLeft(_stopGhost, position * _gradientStops.Bounds.Width);
+        _stopGhost.IsVisible = true;
+    }
+
+    private void StopTrackOnPointerExited(object? sender, PointerEventArgs e)
+    {
+        if (_stopGhost != null)
+            _stopGhost.IsVisible = false;
+    }
+
+    private void AddStopOnClick(object? sender, RoutedEventArgs e)
+    {
+        List<ColorGradientStop> stops = EditingColorGradient.OrderBy(s => s.Position).ToList();
+        float position = 0.5f;
+        float largestGap = 0;
+        for (int i = 1; i < stops.Count; i++)
+        {
+            float gap = stops[i].Position - stops[i - 1].Position;
+            if (gap <= largestGap)
+                continue;
+
+            largestGap = gap;
+            position = stops[i - 1].Position + gap / 2;
+        }
+
+        AddStopAt(MathF.Round(position, 3, MidpointRounding.AwayFromZero));
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
@@ -305,7 +434,7 @@ public class GradientPicker : TemplatedControl
 
     private void ToggleSeamlessOnClick(object? sender, RoutedEventArgs e)
     {
-        if (SelectedColorStop == null || EditingColorGradient.Count < 2)
+        if (EditingColorGradient.Count < 2)
             return;
 
         EditingColorGradient.ToggleSeamless();
@@ -313,7 +442,7 @@ public class GradientPicker : TemplatedControl
 
     private void FlipStopsOnClick(object? sender, RoutedEventArgs e)
     {
-        if (SelectedColorStop == null || EditingColorGradient.Count < 2)
+        if (EditingColorGradient.Count < 2)
             return;
 
         EditingColorGradient.FlipStops();
@@ -321,7 +450,7 @@ public class GradientPicker : TemplatedControl
 
     private void RotateStopsOnClick(object? sender, RoutedEventArgs e)
     {
-        if (SelectedColorStop == null || EditingColorGradient.Count < 2)
+        if (EditingColorGradient.Count < 2)
             return;
 
         EditingColorGradient.RotateStops(_shiftDown);
@@ -337,5 +466,9 @@ public class GradientPicker : TemplatedControl
     {
         if (e.Property == ColorGradientProperty)
             ApplyToField();
+        else if (e.Property == SelectedColorStopProperty)
+            OnSelectedColorStopChanged(e.OldValue as ColorGradientStop);
+        else if (e.Property == SelectedHsvColorProperty)
+            ApplySelectedHsvColor();
     }
 }

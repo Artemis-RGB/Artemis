@@ -3,9 +3,11 @@
         xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         xmlns:core="clr-namespace:Artemis.Core;assembly=Artemis.Core"
         xmlns:fluent="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia"
+        xmlns:primitives="clr-namespace:Avalonia.Controls.Primitives;assembly=Avalonia.Controls.ColorPicker"
         xmlns:converters="clr-namespace:Artemis.UI.Shared.Converters"
         xmlns:gradientPicker="clr-namespace:Artemis.UI.Shared.Controls.GradientPicker"
-        xmlns:behaviors="clr-namespace:Artemis.UI.Shared.Behaviors">
+        xmlns:behaviors="clr-namespace:Artemis.UI.Shared.Behaviors"
+        xmlns:attached="clr-namespace:Artemis.UI.Shared.AttachedProperties">
     <Styles.Resources>
         <VisualBrush x:Key="LightCheckerboardBrush" TileMode="Tile" Stretch="Uniform" DestinationRect="3,0,10,10">
             <VisualBrush.Visual>
@@ -22,248 +24,269 @@
         <gradientPicker:GradientPicker />
     </Design.PreviewWith>
 
-    <Style Selector="gradientPicker|GradientPickerColorStop /template/ Border.stop-handle">
-        <Setter Property="CornerRadius" Value="18" />
-        <Setter Property="Width" Value="18" />
-        <Setter Property="Height" Value="60" />
-        <Setter Property="Margin" Value="-9 -10 0 0"></Setter>
-        <Setter Property="BorderThickness" Value="2" />
-        <Setter Property="BorderBrush" Value="{DynamicResource ToolTipBorderBrush}" />
-        <Setter Property="Cursor" Value="Hand" />
-    </Style>
-    <Style Selector="gradientPicker|GradientPickerColorStop /template/ Border.stop-handle > Border">
-        <Setter Property="CornerRadius" Value="18" />
-        <Setter Property="BorderThickness" Value="3" />
-        <Setter Property="BorderBrush" Value="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}" />
-        <Setter Property="Background" Value="{DynamicResource LightCheckerboardBrush}" />
-    </Style>
-    <Style Selector="gradientPicker|GradientPickerColorStop /template/ Border.stop-handle > Border > Border">
-        <Setter Property="CornerRadius" Value="18" />
-        <Setter Property="BorderThickness" Value="2" />
-        <Setter Property="Margin" Value="-1" />
-        <Setter Property="BorderBrush" Value="{DynamicResource SolidBackgroundFillColorSecondaryBrush}" />
-    </Style>
-
-    <Style Selector="gradientPicker|GradientPickerColorStop:selected /template/ Border.stop-handle > Border">
-        <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColorLight2}" />
-    </Style>
-
-    <Style Selector="gradientPicker|GradientPicker Border#Gradient">
-        <Setter Property="Height" Value="40" />
-        <Setter Property="CornerRadius" Value="4" />
-    </Style>
-    <Style Selector="gradientPicker|GradientPicker Border#Gradient Border">
-        <Setter Property="CornerRadius" Value="4" />
-    </Style>
-
-    <Style Selector="gradientPicker|GradientPicker Border.stop-position">
-        <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Width" Value="40" />
-        <Setter Property="Height" Value="30" />
-        <Setter Property="Margin" Value="-20 -15 0 0" />
-        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
-    </Style>
-
-    <Style Selector="gradientPicker|GradientPicker Border.stop-position TextBlock">
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="HorizontalAlignment" Value="Center" />
-    </Style>
-
     <Style Selector="gradientPicker|GradientPicker">
         <Style.Resources>
-            <converters:SKColorToColorConverter x:Key="SKColorToColorConverter" />
             <converters:SKColorToBrushConverter x:Key="SKColorToBrushConverter" />
             <converters:SKColorToStringConverter x:Key="SKColorToStringConverter" />
             <converters:WidthNormalizedConverter x:Key="WidthNormalizedConverter" />
+            <converters:NormalizedToPercentageConverter x:Key="NormalizedToPercentageConverter" />
         </Style.Resources>
         <Setter Property="Focusable" Value="True" />
         <Setter Property="Template">
             <ControlTemplate>
-                <Grid RowDefinitions="Auto,Auto,*" ColumnDefinitions="Auto,255" Margin="20">
-                    <Border Name="Gradient"
-                            Grid.Row="0"
-                            Grid.ColumnSpan="2"
-                            Background="{DynamicResource LightCheckerboardBrush}"
-                            Margin="5 0">
-                        <Border Background="{TemplateBinding LinearGradientBrush}">
-                            <ItemsControl Name="GradientStops" ItemsSource="{TemplateBinding EditingColorGradient}" ClipToBounds="False">
-                                <ItemsControl.Styles>
-                                    <Style Selector="ItemsControl#GradientStops > ContentPresenter">
-                                        <Setter Property="Canvas.Left">
-                                            <Setter.Value>
-                                                <MultiBinding Converter="{StaticResource WidthNormalizedConverter}">
-                                                    <Binding Path="Position" />
-                                                    <Binding Path="Bounds.Width" ElementName="Gradient" />
-                                                </MultiBinding>
-                                            </Setter.Value>
-                                        </Setter>
-                                    </Style>
-                                </ItemsControl.Styles>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="core:ColorGradientStop">
-                                        <gradientPicker:GradientPickerColorStop ColorStop="{CompiledBinding}"
-                                                                                PositionReference="{CompiledBinding $parent[Border]}"
-                                                                                Classes="gradient-handle"
-                                                                                GradientPicker="{CompiledBinding $parent[gradientPicker:GradientPicker]}">
-                                        </gradientPicker:GradientPickerColorStop>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <Canvas />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
+                <StackPanel Margin="16" Spacing="14">
+                    <!-- Gradient preview with the stop track below it -->
+                    <Panel Margin="10 0" Height="66">
+                        <Border Name="Gradient"
+                                Height="40"
+                                VerticalAlignment="Top"
+                                CornerRadius="6"
+                                ClipToBounds="True"
+                                Background="{DynamicResource LightCheckerboardBrush}">
+                            <Border Background="{TemplateBinding LinearGradientBrush}"
+                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6" />
                         </Border>
-                    </Border>
 
-                    <Border Grid.Row="1"
-                            Grid.Column="0"
-                            Grid.ColumnSpan="2"
-                            BorderBrush="{DynamicResource ButtonBorderBrush}"
-                            BorderThickness="0 0 0 1"
-                            Margin="-20 30"
-                            Height="2"
-                            VerticalAlignment="Center">
-                    </Border>
+                        <Border Name="StopTrack"
+                                Margin="-10 46 -10 0"
+                                Padding="10 0"
+                                Height="20"
+                                VerticalAlignment="Top"
+                                Background="Transparent"
+                                Cursor="Hand"
+                                ToolTip.Tip="Click to add a stop">
+                            <Border Height="6" CornerRadius="3" VerticalAlignment="Center" Background="{DynamicResource ControlStrongStrokeColorDisabledBrush}" />
+                        </Border>
 
-                    <ItemsControl Name="GradientPositions"
-                                  Grid.Row="1"
-                                  Grid.Column="0"
-                                  Grid.ColumnSpan="2"
-                                  VerticalAlignment="Center"
-                                  ItemsSource="{TemplateBinding EditingColorGradient}"
-                                  ClipToBounds="False"
-                                  Margin="5 0">
-                        <ItemsControl.Styles>
-                            <Style Selector="ContentPresenter">
-                                <Setter Property="Canvas.Left">
-                                    <Setter.Value>
-                                        <MultiBinding Converter="{StaticResource WidthNormalizedConverter}">
-                                            <Binding Path="Position" />
-                                            <Binding Path="#GradientPositions.Bounds.Width" />
-                                        </MultiBinding>
-                                    </Setter.Value>
-                                </Setter>
-                            </Style>
-                        </ItemsControl.Styles>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="core:ColorGradientStop">
-                                <Border Classes="stop-position">
-                                    <TextBlock Text="{CompiledBinding Position}"></TextBlock>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <Canvas />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
+                        <Canvas Margin="0 46 0 0" Height="20" VerticalAlignment="Top" IsHitTestVisible="False">
+                            <Panel Name="StopGhost" Width="18" Height="18" Canvas.Top="1" Margin="-9 0 0 0" IsVisible="False">
+                                <Ellipse Stroke="{DynamicResource TextFillColorSecondaryBrush}" StrokeThickness="1" StrokeDashArray="2,2" />
+                                <TextBlock Text="+" FontSize="13" Margin="0 -2 0 0" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </Panel>
+                        </Canvas>
 
-                    <Border Grid.Row="2"
-                            Grid.Column="0"
-                            BorderBrush="{DynamicResource ButtonBorderBrush}"
-                            BorderThickness="0 0 1 0"
-                            Padding="0 0 10 0">
-                        <ColorView Name="ColorPicker"
-                                   ColorSpectrumShape="Ring"
-                                   HexInputAlphaPosition="Leading"
-                                   IsVisible="{TemplateBinding SelectedColorStop, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                   IsColorPaletteVisible="{CompiledBinding !IsCompact, RelativeSource={RelativeSource TemplatedParent}}"
-                                   IsColorComponentsVisible="{CompiledBinding !IsCompact, RelativeSource={RelativeSource TemplatedParent}}"
-                                   Color="{CompiledBinding SelectedColorStop.Color, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource SKColorToColorConverter}, Mode=TwoWay}" />
-                    </Border>
-
-                    <Grid Grid.Row="2" Grid.Column="1" RowDefinitions="*,Auto">
-                        <ListBox Name="GradientColors"
-                                 Grid.Row="0"
-                                 MaxHeight="280"
-                                 ItemsSource="{TemplateBinding EditingColorGradient}"
-                                 SelectedItem="{TemplateBinding SelectedColorStop, Mode=TwoWay}"
-                                 Padding="10 0 15 0">
-                            <ListBox.ItemTemplate>
+                        <ItemsControl Name="GradientStops"
+                                      Margin="0 46 0 0"
+                                      Height="20"
+                                      VerticalAlignment="Top"
+                                      ItemsSource="{TemplateBinding EditingColorGradient}"
+                                      ClipToBounds="False">
+                            <ItemsControl.Styles>
+                                <Style Selector="ItemsControl#GradientStops > ContentPresenter">
+                                    <Setter Property="Canvas.Left">
+                                        <Setter.Value>
+                                            <MultiBinding Converter="{StaticResource WidthNormalizedConverter}">
+                                                <Binding Path="Position" />
+                                                <Binding Path="Bounds.Width" ElementName="GradientStops" />
+                                            </MultiBinding>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ItemsControl.Styles>
+                            <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="core:ColorGradientStop">
-                                    <Grid VerticalAlignment="Center"
-                                          ColumnDefinitions="34,*,Auto,Auto"
-                                          Margin="-5 0"
-                                          Classes="stop-list-item">
-                                        <Border Grid.Column="0" Width="28" Height="28" CornerRadius="4" HorizontalAlignment="Left"
-                                                BorderThickness="3"
-                                                BorderBrush="{DynamicResource ButtonBorderBrush}"
-                                                ClipToBounds="True"
-                                                Background="{DynamicResource LightCheckerboardBrush}">
-                                            <Border CornerRadius="4" Margin="-2" Background="{CompiledBinding Color, Converter={StaticResource SKColorToBrushConverter}}" />
-                                        </Border>
-                                        <TextBox Grid.Column="1" Text="{CompiledBinding Color, Converter={StaticResource SKColorToStringConverter}}" />
-                                        <NumericUpDown Grid.Column="2" FormatString="F3" ShowButtonSpinner="False" Margin="5 0" Minimum="0" Maximum="1" Increment="0.01">
-                                            <Interaction.Behaviors>
-                                                <behaviors:LostFocusNumericUpDownBindingBehavior Value="{CompiledBinding Position}" />
-                                            </Interaction.Behaviors>
-                                        </NumericUpDown>
-                                        <Button Name="DeleteButton"
-                                                Grid.Column="3"
-                                                Classes="icon-button"
-                                                Command="{CompiledBinding $parent[gradientPicker:GradientPicker].DeleteStop}"
-                                                CommandParameter="{CompiledBinding}">
-                                            <avalonia:MaterialIcon Kind="Close" />
-                                        </Button>
-                                    </Grid>
+                                    <gradientPicker:GradientPickerColorStop ColorStop="{CompiledBinding}"
+                                                                            PositionReference="{CompiledBinding $parent[ItemsControl]}"
+                                                                            Classes="gradient-handle"
+                                                                            GradientPicker="{CompiledBinding $parent[gradientPicker:GradientPicker]}" />
                                 </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
+                            </ItemsControl.ItemTemplate>
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Canvas />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </Panel>
 
-                        <Border Grid.Row="1"
-                                Margin="10 5 0 0"
-                                Padding="0 5 0 0"
-                                BorderBrush="{DynamicResource ButtonBorderBrush}"
-                                BorderThickness="0 1 0 0">
-                            <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right">
-                                <Button Name="SpreadStops" Classes="icon-button operation-button" ToolTip.Tip="Spread the color stops equally across the gradient.">
-                                    <avalonia:MaterialIcon Kind="ArrowLeftRight" />
-                                </Button>
-                                <Button Name="ToggleSeamless" Classes="icon-button operation-button"
-                                        ToolTip.Tip="Toggle the gradient being seamless by starting and ending with the same color.">
-                                    <avalonia:MaterialIcon Kind="SineWave" />
-                                </Button>
-                                <Button Name="FlipStops" Classes="icon-button operation-button" ToolTip.Tip="Flip the stops of the gradient.">
-                                    <avalonia:MaterialIcon Kind="FlipHorizontal" />
-                                </Button>
-                                <Button Name="RotateStops" Classes="icon-button operation-button">
-                                    <ToolTip.Tip>
-                                        <StackPanel>
-                                            <TextBlock>Rotates the stops of the gradient.</TextBlock>
-                                            <TextBlock>Hold shift to change direction.</TextBlock>
-                                        </StackPanel>
-                                    </ToolTip.Tip>
-                                    <avalonia:MaterialIcon Kind="AxisZRotateCounterclockwise" />
-                                </Button>
-                                <Button Name="Randomize" Classes="icon-button operation-button" ToolTip.Tip="Randomize the gradient.">
-                                    <avalonia:MaterialIcon Kind="ShuffleVariant" />
-                                </Button>
-                            </StackPanel>
-                        </Border>
+                    <Border Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+
+                    <Grid ColumnDefinitions="Auto,*">
+                        <!-- Color of the selected stop -->
+                        <StackPanel Grid.Column="0"
+                                    Orientation="Horizontal"
+                                    Spacing="16"
+                                    Margin="0 22 16 0"
+                                    VerticalAlignment="Top"
+                                    IsEnabled="{TemplateBinding SelectedColorStop, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <primitives:ColorSpectrum Name="ColorSpectrum"
+                                                      Width="200"
+                                                      Height="200"
+                                                      Shape="Ring"
+                                                      Components="HueSaturation"
+                                                      HsvColor="{Binding SelectedHsvColor, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
+                            <primitives:ColorSlider Height="200"
+                                                    Orientation="Vertical"
+                                                    ColorModel="Hsva"
+                                                    IsAlphaVisible="False"
+                                                    IsPerceptive="True"
+                                                    ColorComponent="{Binding ThirdComponent, ElementName=ColorSpectrum}"
+                                                    HsvColor="{Binding HsvColor, ElementName=ColorSpectrum, Mode=TwoWay}"
+                                                    ToolTip.Tip="Brightness" />
+                            <primitives:ColorSlider Height="200"
+                                                    Orientation="Vertical"
+                                                    ColorModel="Hsva"
+                                                    ColorComponent="Alpha"
+                                                    HsvColor="{Binding HsvColor, ElementName=ColorSpectrum, Mode=TwoWay}"
+                                                    ToolTip.Tip="Opacity" />
+                        </StackPanel>
+
+                        <!-- Every stop, the selected one editable in place -->
+                        <Grid Grid.Column="1"
+                              RowDefinitions="Auto,*"
+                              MinWidth="320"
+                              IsVisible="{CompiledBinding !IsCompact, RelativeSource={RelativeSource TemplatedParent}}">
+                            <TextBlock Grid.Row="0" Text="Stops" FontSize="12" Margin="0 0 0 6" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <ListBox Name="GradientColors"
+                                     Grid.Row="1"
+                                     Classes="gradient-stops"
+                                     MaxHeight="244"
+                                     ItemsSource="{TemplateBinding EditingColorGradient}"
+                                     SelectedItem="{TemplateBinding SelectedColorStop, Mode=TwoWay}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate DataType="core:ColorGradientStop">
+                                        <Panel Height="36">
+                                            <Grid ColumnDefinitions="Auto,*,Auto"
+                                                  VerticalAlignment="Center"
+                                                  IsVisible="{CompiledBinding !$parent[ListBoxItem].IsSelected}">
+                                                <Border Grid.Column="0" Width="20" Height="20" CornerRadius="4" ClipToBounds="True" Background="{DynamicResource LightCheckerboardBrush}">
+                                                    <Border Background="{CompiledBinding Color, Converter={StaticResource SKColorToBrushConverter}}" />
+                                                </Border>
+                                                <TextBlock Grid.Column="1"
+                                                           Margin="10 0"
+                                                           VerticalAlignment="Center"
+                                                           FontFamily="{DynamicResource RobotoMono}"
+                                                           FontSize="13"
+                                                           Text="{CompiledBinding Color, Converter={StaticResource SKColorToStringConverter}}" />
+                                                <TextBlock Grid.Column="2"
+                                                           Margin="0 0 8 0"
+                                                           VerticalAlignment="Center"
+                                                           FontSize="13"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                           Text="{CompiledBinding Position, Converter={StaticResource NormalizedToPercentageConverter}, StringFormat={}{0:0.#}%}" />
+                                            </Grid>
+                                            <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto"
+                                                  VerticalAlignment="Center"
+                                                  IsVisible="{CompiledBinding $parent[ListBoxItem].IsSelected}">
+                                                <Border Grid.Column="0" Width="20" Height="20" CornerRadius="4" ClipToBounds="True" Background="{DynamicResource LightCheckerboardBrush}">
+                                                    <Border Background="{CompiledBinding Color, Converter={StaticResource SKColorToBrushConverter}}" />
+                                                </Border>
+                                                <TextBox Grid.Column="1"
+                                                         Classes="condensed"
+                                                         Width="112"
+                                                         Height="28"
+                                                         VerticalAlignment="Center"
+                                                         Margin="8 0"
+                                                         VerticalContentAlignment="Center"
+                                                         FontFamily="{DynamicResource RobotoMono}">
+                                                    <Interaction.Behaviors>
+                                                        <behaviors:LostFocusTextBoxBindingBehavior Text="{CompiledBinding Color, Converter={StaticResource SKColorToStringConverter}}" />
+                                                    </Interaction.Behaviors>
+                                                </TextBox>
+                                                <fluent:NumberBox Grid.Column="2"
+                                                                  Classes="condensed"
+                                                                  Width="84"
+                                                                  Height="28"
+                                                                  VerticalAlignment="Center"
+                                                                  Minimum="0"
+                                                                  Maximum="100"
+                                                                  attached:NumberBoxAssist.SuffixText="%"
+                                                                  Value="{CompiledBinding Position, Converter={StaticResource NormalizedToPercentageConverter}, Mode=TwoWay}" />
+                                                <Button Grid.Column="4"
+                                                        Classes="icon-button"
+                                                        ToolTip.Tip="Remove stop"
+                                                        Command="{CompiledBinding $parent[gradientPicker:GradientPicker].DeleteStop}"
+                                                        CommandParameter="{CompiledBinding}">
+                                                    <avalonia:MaterialIcon Kind="TrashCanOutline" />
+                                                </Button>
+                                            </Grid>
+                                        </Panel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
                     </Grid>
-                </Grid>
+
+                    <Border Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0"
+                                   VerticalAlignment="Center"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Text="Click the track to add a stop, drag a stop to move it" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                            <Button Name="AddStop" Classes="icon-button" ToolTip.Tip="Add a stop in the largest gap">
+                                <avalonia:MaterialIcon Kind="Plus" />
+                            </Button>
+                            <Button Name="SpreadStops" Classes="icon-button" ToolTip.Tip="Spread the stops evenly">
+                                <avalonia:MaterialIcon Kind="ArrowExpandHorizontal" />
+                            </Button>
+                            <Button Name="FlipStops" Classes="icon-button" ToolTip.Tip="Flip the gradient">
+                                <avalonia:MaterialIcon Kind="SwapHorizontal" />
+                            </Button>
+                            <Button Name="RotateStops" Classes="icon-button">
+                                <ToolTip.Tip>
+                                    <StackPanel>
+                                        <TextBlock>Rotate the colors along the stops.</TextBlock>
+                                        <TextBlock>Hold shift to change direction.</TextBlock>
+                                    </StackPanel>
+                                </ToolTip.Tip>
+                                <avalonia:MaterialIcon Kind="RotateRight" />
+                            </Button>
+                            <Button Name="ToggleSeamless" Classes="icon-button" ToolTip.Tip="Make the gradient seamless by starting and ending with the same color">
+                                <avalonia:MaterialIcon Kind="AllInclusive" />
+                            </Button>
+                            <Button Name="Randomize" Classes="icon-button" ToolTip.Tip="Randomize the gradient">
+                                <avalonia:MaterialIcon Kind="DiceMultiple" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
             </ControlTemplate>
         </Setter>
+    </Style>
+
+    <Style Selector="gradientPicker|GradientPicker ListBox.gradient-stops ListBoxItem">
+        <Setter Property="Padding" Value="12 0 4 0" />
+        <Setter Property="MinHeight" Value="36" />
     </Style>
 
     <Style Selector="gradientPicker|GradientPickerColorStop.gradient-handle">
         <Style.Resources>
             <converters:SKColorToBrushConverter x:Key="SKColorToBrushConverter" />
         </Style.Resources>
-        <Setter Property="ClipToBounds" Value="False"></Setter>
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <ControlTemplate>
-                <Border Classes="stop-handle">
-                    <Border>
+                <Border Name="Ring"
+                        Width="18"
+                        Height="18"
+                        Margin="-9 1 0 0"
+                        Padding="2"
+                        CornerRadius="9"
+                        BorderThickness="1"
+                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
+                    <Border CornerRadius="7" ClipToBounds="True" Background="{DynamicResource LightCheckerboardBrush}">
                         <Border Background="{Binding Color, Converter={StaticResource SKColorToBrushConverter}}" />
                     </Border>
                 </Border>
             </ControlTemplate>
         </Setter>
+    </Style>
+    <Style Selector="gradientPicker|GradientPickerColorStop.gradient-handle:selected /template/ Border#Ring">
+        <Setter Property="Width" Value="22" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="Margin" Value="-11 -1 0 0" />
+        <Setter Property="CornerRadius" Value="11" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+    </Style>
+    <Style Selector="gradientPicker|GradientPickerColorStop.gradient-handle:selected /template/ Border#Ring > Border">
+        <Setter Property="CornerRadius" Value="8" />
     </Style>
 </Styles>
