@@ -1,0 +1,104 @@
+﻿<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Design.PreviewWith>
+        <Border Padding="20" Width="600" Height="600">
+            <StackPanel Spacing="20">
+                <Grid Height="24" ColumnDefinitions="*" Width="200">
+                    <TextBox Classes="condensed"
+                             Text="#FFFF0000"
+                             Padding="2 2 30 2" />
+                    <ColorPicker Classes="contained-color-picker-button" Color="Red" />
+                </Grid>
+                <ColorPicker Color="Firebrick" />
+            </StackPanel>
+        </Border>
+    </Design.PreviewWith>
+
+    <!-- A button filled with the color and a small chevron, opening a color view in a flyout -->
+    <Style Selector="ColorPicker">
+        <Setter Property="ColorSpectrumShape" Value="Ring" />
+        <Setter Property="HexInputAlphaPosition" Value="Leading" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Button Name="PART_FlyoutButton"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Stretch"
+                        Padding="{TemplateBinding Padding}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Border Background="{DynamicResource ColorControlCheckeredBackgroundBrush}"
+                                CornerRadius="2" />
+                        <Border BorderBrush="{DynamicResource ColorPickerButtonOutline}"
+                                BorderThickness="1"
+                                Background="{TemplateBinding Color, Converter={StaticResource ColorBrushConv}}"
+                                CornerRadius="2" />
+                        <TextBlock Grid.Column="1"
+                                   Text="&#xE70D;"
+                                   FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource ComboBoxDropDownGlyphForeground}"
+                                   VerticalAlignment="Center"
+                                   Margin="6 0 2 0" />
+                    </Grid>
+                    <Button.Flyout>
+                        <Flyout Placement="Top" FlyoutPresenterClasses="color-picker-presenter">
+                            <ColorView HsvColor="{Binding HsvColor, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                       HexInputAlphaPosition="{TemplateBinding HexInputAlphaPosition}"
+                                       ColorSpectrumShape="{TemplateBinding ColorSpectrumShape}" />
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <!-- A color swatch that fits inside a text box, opening a color view in a flyout -->
+    <Style Selector="ColorPicker.contained-color-picker-button">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="4 0" />
+        <Setter Property="Width" Value="NaN" />
+        <Setter Property="Height" Value="NaN" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Button Name="PART_FlyoutButton"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch"
+                        MinHeight="0"
+                        MinWidth="0"
+                        Padding="0">
+                    <Border BorderBrush="{DynamicResource ColorPickerButtonOutline}"
+                            BorderThickness="1"
+                            MinWidth="18"
+                            MinHeight="18"
+                            Background="{TemplateBinding Color, Converter={StaticResource ColorBrushConv}}"
+                            CornerRadius="{TemplateBinding CornerRadius}" />
+                    <Button.Flyout>
+                        <Flyout Placement="Right" FlyoutPresenterClasses="color-picker-presenter">
+                            <ColorView HsvColor="{Binding HsvColor, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                       HexInputAlphaPosition="{TemplateBinding HexInputAlphaPosition}"
+                                       ColorSpectrumShape="{TemplateBinding ColorSpectrumShape}" />
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <Style Selector="FlyoutPresenter.color-picker-presenter">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MaxWidth" Value="1200" />
+        <Setter Property="MaxHeight" Value="1200" />
+    </Style>
+
+</Styles>

@@ -188,10 +188,9 @@
                                     HorizontalAlignment="Center"/>
                                 <CheckBox Grid.Column="1"  IsChecked="{CompiledBinding DisplayOnDevices}" Content="Preview specific color" VerticalAlignment="Center" HorizontalAlignment="Right" />
                                 
-                                <controls:ColorPickerButton Grid.Column="2"
-                                    VerticalAlignment="Center"
-                                    Color="{CompiledBinding CurrentColor, Converter={StaticResource SKColorToColorConverter}}"
-                                    ShowAcceptDismissButtons="False" />
+                                <ColorPicker Grid.Column="2"
+                                             VerticalAlignment="Center"
+                                             Color="{CompiledBinding CurrentColor, Converter={StaticResource SKColorToColorConverter}}" />
                             </Grid>
                         </StackPanel>
                     </Border>

@@ -21,7 +21,6 @@ using Artemis.UI.Shared.Services.Builders;
 using Avalonia.Threading;
 using DryIoc;
 using DynamicData;
-using FluentAvalonia.Interop;
 using ReactiveUI;
 using Serilog.Events;
 
@@ -102,8 +101,8 @@ public class GeneralTabViewModel : RoutableScreen
     public ReactiveCommand<Unit, Unit> ShowDataFolder { get; }
 
     public bool IsAutoRunSupported => _autoRunProvider != null;
-    public bool IsWindows11 => OSVersionHelper.IsWindows11();
-    public bool IsWindows => OSVersionHelper.IsWindows();
+    public bool IsWindows11 => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
+    public bool IsWindows => OperatingSystem.IsWindows();
 
     public ObservableCollection<LayerBrushDescriptor> LayerBrushDescriptors { get; }
     public ObservableCollection<string> GraphicsContexts { get; }
