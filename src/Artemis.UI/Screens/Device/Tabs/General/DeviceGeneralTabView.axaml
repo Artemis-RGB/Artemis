@@ -98,37 +98,50 @@
                             <TextBlock TextWrapping="Wrap" Text="The device can be rotated and scaled on the surface with the values below." />
                             <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="*,*,*,*">
                                 <TextBlock Grid.Row="0" Grid.Column="0" VerticalAlignment="Center">X-coordinate</TextBlock>
-                                <NumericUpDown Grid.Row="0"
-                                               Grid.Column="1"
-                                               Margin="10 5"
-                                               VerticalAlignment="Center"
-                                               Value="{CompiledBinding X}" />
+                                <controls:NumberBox Grid.Row="0"
+                                                  Grid.Column="1"
+                                                  Margin="10 5"
+                                                  Width="110"
+                                                  VerticalAlignment="Center"
+                                                  Theme="{DynamicResource CompactNumberBoxStyle}"
+                                                  SpinButtonPlacementMode="Inline"
+                                                  Value="{CompiledBinding X}" />
                                 <TextBlock Grid.Row="0" Grid.Column="2" VerticalAlignment="Center">mm</TextBlock>
 
                                 <TextBlock Grid.Row="1" Grid.Column="0" VerticalAlignment="Center">Y-coordinate</TextBlock>
-                                <NumericUpDown Grid.Row="1"
-                                               Grid.Column="1"
-                                               Margin="10 5"
-                                               VerticalAlignment="Center"
-                                               Value="{CompiledBinding Y}" />
+                                <controls:NumberBox Grid.Row="1"
+                                                  Grid.Column="1"
+                                                  Margin="10 5"
+                                                  Width="110"
+                                                  VerticalAlignment="Center"
+                                                  Theme="{DynamicResource CompactNumberBoxStyle}"
+                                                  SpinButtonPlacementMode="Inline"
+                                                  Value="{CompiledBinding Y}" />
                                 <TextBlock Grid.Row="1" Grid.Column="2" VerticalAlignment="Center">mm</TextBlock>
 
                                 <TextBlock Grid.Row="2" Grid.Column="0" VerticalAlignment="Center">Scale</TextBlock>
-                                <NumericUpDown Grid.Row="2"
-                                               Grid.Column="1"
-                                               Margin="10 5"
-                                               VerticalAlignment="Center"
-                                               Increment="0.1"
-                                               FormatString="F1"
-                                               Value="{CompiledBinding Scale}" />
+                                <controls:NumberBox Grid.Row="2"
+                                                  Grid.Column="1"
+                                                  Margin="10 5"
+                                                  Width="110"
+                                                  VerticalAlignment="Center"
+                                                  Theme="{DynamicResource CompactNumberBoxStyle}"
+                                                  SpinButtonPlacementMode="Inline"
+                                                  SmallChange="0.1"
+                                                  LargeChange="1"
+                                                  SimpleNumberFormat="F1"
+                                                  Value="{CompiledBinding Scale}" />
                                 <TextBlock Grid.Row="2" Grid.Column="2" VerticalAlignment="Center">times</TextBlock>
 
                                 <TextBlock Grid.Row="3" Grid.Column="0" VerticalAlignment="Center">Rotation</TextBlock>
-                                <NumericUpDown Grid.Row="3"
-                                               Grid.Column="1"
-                                               Margin="10 5"
-                                               VerticalAlignment="Center"
-                                               Value="{CompiledBinding Rotation}" />
+                                <controls:NumberBox Grid.Row="3"
+                                                  Grid.Column="1"
+                                                  Margin="10 5"
+                                                  Width="110"
+                                                  VerticalAlignment="Center"
+                                                  Theme="{DynamicResource CompactNumberBoxStyle}"
+                                                  SpinButtonPlacementMode="Inline"
+                                                  Value="{CompiledBinding Rotation}" />
                                 <TextBlock Grid.Row="3" Grid.Column="2" VerticalAlignment="Center">deg</TextBlock>
                             </Grid>
                         </StackPanel>
