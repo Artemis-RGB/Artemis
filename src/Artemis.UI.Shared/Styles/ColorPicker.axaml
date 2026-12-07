@@ -29,13 +29,16 @@
                         HorizontalContentAlignment="Stretch"
                         VerticalContentAlignment="Stretch">
                     <Grid ColumnDefinitions="*,Auto">
-                        <Border Background="{DynamicResource ColorControlCheckeredBackgroundBrush}"
+                        <Border Name="SwatchBackground"
+                                Background="{DynamicResource ColorControlCheckeredBackgroundBrush}"
                                 CornerRadius="2" />
-                        <Border BorderBrush="{DynamicResource ColorPickerButtonOutline}"
+                        <Border Name="Swatch"
+                                BorderBrush="{DynamicResource ColorPickerButtonOutline}"
                                 BorderThickness="1"
                                 Background="{TemplateBinding Color, Converter={StaticResource ColorBrushConv}}"
                                 CornerRadius="2" />
-                        <TextBlock Grid.Column="1"
+                        <TextBlock Name="Chevron"
+                                   Grid.Column="1"
                                    Text="&#xE70D;"
                                    FontFamily="{StaticResource SymbolThemeFontFamily}"
                                    FontSize="12"
@@ -55,7 +58,7 @@
         </Setter>
     </Style>
 
-    <!-- A color swatch that fits inside a text box, opening a color view in a flyout -->
+    <!-- Only the color swatch, to fit inside a text box -->
     <Style Selector="ColorPicker.contained-color-picker-button">
         <Setter Property="Padding" Value="0" />
         <Setter Property="Margin" Value="4 0" />
@@ -66,33 +69,21 @@
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="HorizontalAlignment" Value="Right" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Template">
-            <ControlTemplate>
-                <Button Name="PART_FlyoutButton"
-                        CornerRadius="{TemplateBinding CornerRadius}"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        HorizontalContentAlignment="Stretch"
-                        VerticalContentAlignment="Stretch"
-                        MinHeight="0"
-                        MinWidth="0"
-                        Padding="0">
-                    <Border BorderBrush="{DynamicResource ColorPickerButtonOutline}"
-                            BorderThickness="1"
-                            MinWidth="18"
-                            MinHeight="18"
-                            Background="{TemplateBinding Color, Converter={StaticResource ColorBrushConv}}"
-                            CornerRadius="{TemplateBinding CornerRadius}" />
-                    <Button.Flyout>
-                        <Flyout Placement="Right" FlyoutPresenterClasses="color-picker-presenter">
-                            <ColorView HsvColor="{Binding HsvColor, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
-                                       HexInputAlphaPosition="{TemplateBinding HexInputAlphaPosition}"
-                                       ColorSpectrumShape="{TemplateBinding ColorSpectrumShape}" />
-                        </Flyout>
-                    </Button.Flyout>
-                </Button>
-            </ControlTemplate>
-        </Setter>
+
+        <Style Selector="^ /template/ Button#PART_FlyoutButton">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+        </Style>
+        <Style Selector="^ /template/ Border#Swatch, ^ /template/ Border#SwatchBackground">
+            <Setter Property="MinWidth" Value="18" />
+            <Setter Property="MinHeight" Value="18" />
+            <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+        </Style>
+        <Style Selector="^ /template/ TextBlock#Chevron">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
     </Style>
 
     <Style Selector="FlyoutPresenter.color-picker-presenter">

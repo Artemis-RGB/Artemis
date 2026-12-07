@@ -24,6 +24,8 @@ public partial class SKColorPropertyInputView : ReactiveUserControl<SKColorPrope
 
         // Preview color changes while the flyout is open and apply them as one change when it closes
         _flyout = e.NameScope.Find<Button>("PART_FlyoutButton")?.Flyout;
+        if (_flyout is PopupFlyoutBase popupFlyout)
+            popupFlyout.Placement = PlacementMode.Right;
         if (_flyout != null)
         {
             _flyout.Opened += FlyoutOnOpened;
