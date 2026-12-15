@@ -1,4 +1,5 @@
-﻿using System.Linq;
+﻿using System;
+using System.Linq;
 using RGB.NET.Core;
 using SkiaSharp;
 
@@ -16,7 +17,9 @@ public class ArtemisLed : CorePropertyChanged
     {
         RgbLed = led;
         Device = device;
-        Layout = device.Layout?.Leds.FirstOrDefault(l => l.RgbLayout.Id == led.Id.ToString());
+        // RGB.NET applies layout LEDs to device LEDs ignoring the case of their ids, find them the same way
+        string ledId = led.Id.ToString();
+        Layout = device.Layout?.Leds.FirstOrDefault(l => string.Equals(l.RgbLayout.Id, ledId, StringComparison.OrdinalIgnoreCase));
         Layout?.ApplyCustomLedData(Device);
 
         CalculateRectangles();
