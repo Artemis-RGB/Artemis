@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.Loader;
 using System.Threading;
 using System.Threading.Tasks;
 using Artemis.Core.DeviceProviders;
@@ -24,6 +25,8 @@ namespace Artemis.Core.Services;
 /// </summary>
 internal class PluginManagementService : IPluginManagementService
 {
+    private static readonly HashSet<AssemblyLoadContext> SharedAssemblyResolverContexts = [];
+
     private readonly IDeviceRepository _deviceRepository;
     private readonly IContainer _container;
     private readonly ILogger _logger;
@@ -42,6 +45,31 @@ internal class PluginManagementService : IPluginManagementService
         _deviceRepository = deviceRepository;
         _pluginInfos = [];
         _plugins = [];
+    }
+
+    /// <summary>
+    ///     Registers <see cref="ResolveLoadedAssemblyIgnoringVersion" /> on the given load context, once per context. Plugins share the
+    ///     default context, so registering it for every plugin would add another handler with every plugin that loads.
+    /// </summary>
+    /// <returns><see langword="true" /> if the resolver was registered; <see langword="false" /> if it already was.</returns>
+    internal static bool RegisterSharedAssemblyResolver(AssemblyLoadContext context)
+    {
+        lock (SharedAssemblyResolverContexts)
+        {
+            if (!SharedAssemblyResolverContexts.Add(context))
+                return false;
+        }
+
+        context.Resolving += ResolveLoadedAssemblyIgnoringVersion;
+        return true;
+    }
+
+    /// <summary>
+    ///     When resolving failed, uses an assembly that is already loaded into the context, ignoring its version.
+    /// </summary>
+    internal static Assembly? ResolveLoadedAssemblyIgnoringVersion(AssemblyLoadContext context, AssemblyName assemblyName)
+    {
+        return context.Assemblies.FirstOrDefault(a => a.GetName().Name == assemblyName.Name);
     }
 
     public List<DirectoryInfo> AdditionalPluginDirectories { get; } = [];
@@ -308,8 +336,7 @@ internal class PluginManagementService : IPluginManagementService
             configure.LoadInMemory = true;
             configure.PreferSharedTypes = true;
 
-            // Resolving failed, try a loaded assembly but ignoring the version
-            configure.DefaultContext.Resolving += (context, assemblyName) => context.Assemblies.FirstOrDefault(a => a.GetName().Name == assemblyName.Name);
+            RegisterSharedAssemblyResolver(configure.DefaultContext);
         });
 
         try
