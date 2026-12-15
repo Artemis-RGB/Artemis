@@ -63,7 +63,7 @@ public class PluginEntryInstallationHandler : IEntryInstallationHandler
         using ZipArchive archive = new(stream);
         archive.ExtractToDirectory(releaseDirectory.FullName);
 
-        PluginInfo pluginInfo = CoreJson.Deserialize<PluginInfo>(await File.ReadAllTextAsync(Path.Combine(releaseDirectory.FullName, "plugin.json"), cancellationToken))!;
+        PluginInfo pluginInfo = _pluginManagementService.ReadPluginInfo(releaseDirectory);
         installedEntry.SetMetadata("PluginId", pluginInfo.Guid);
 
         // If the plugin management service isn't loaded yet (happens while migrating from built-in plugins) we're done here

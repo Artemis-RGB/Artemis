@@ -53,6 +53,14 @@ public interface IPluginManagementService : IArtemisService, IDisposable
     Plugin? LoadPlugin(DirectoryInfo directory);
 
     /// <summary>
+    ///     Reads the plugin.json of the plugin located in the provided <paramref name="directory" /> and checks whether its
+    ///     assemblies were built for this version of Artemis, without loading the plugin.
+    /// </summary>
+    /// <param name="directory">The directory where the plugin is located</param>
+    /// <returns>The plugin's info, check <see cref="PluginInfo.IncompatibilityReason" /> to find out whether it can be loaded.</returns>
+    PluginInfo ReadPluginInfo(DirectoryInfo directory);
+
+    /// <summary>
     ///     Enables the provided <paramref name="plugin" />
     /// </summary>
     /// <param name="plugin">The plugin to enable</param>

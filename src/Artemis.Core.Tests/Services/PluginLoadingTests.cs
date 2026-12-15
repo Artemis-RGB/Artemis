@@ -1,4 +1,5 @@
 using Artemis.Core.Services;
+using Artemis.Core.Tests.Infrastructure.Plugins;
 using Artemis.Core.Tests.Infrastructure.Services;
 
 namespace Artemis.Core.Tests.Services;
@@ -10,6 +11,7 @@ namespace Artemis.Core.Tests.Services;
 public class PluginLoadingTests : IDisposable
 {
     private static PluginPlatform OtherPlatform => OperatingSystem.IsWindows() ? PluginPlatform.Linux : PluginPlatform.Windows;
+    private static PluginPlatform CurrentPlatform => OperatingSystem.IsWindows() ? PluginPlatform.Windows : PluginPlatform.Linux;
 
     private readonly ServiceHarness _services = new();
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("Artemis.Core.Tests-");
@@ -40,6 +42,36 @@ public class PluginLoadingTests : IDisposable
         pluginManagementService.LoadPlugin(_directory);
 
         pluginManagementService.GetAllPluginInfo().ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public void LoadPlugin_OfAPluginBuiltForRgbNet3_ListsItWithTheReason()
+    {
+        IPluginManagementService pluginManagementService = _services.Resolve<IPluginManagementService>();
+        PluginInfo written = WritePluginInfo(CurrentPlatform);
+        File.WriteAllBytes(Path.Combine(_directory.FullName, written.Main), TestAssemblyBuilder.Referencing(("RGB.NET.Core", new Version(0, 0, 1, 0))));
+
+        Plugin? plugin = pluginManagementService.LoadPlugin(_directory);
+
+        plugin.ShouldBeNull();
+        PluginInfo listed = pluginManagementService.GetAllPluginInfo().ShouldHaveSingleItem();
+        listed.Guid.ShouldBe(written.Guid);
+        listed.IsCompatible.ShouldBeFalse();
+        listed.IncompatibilityReason.ShouldBe("This plugin was built for an older version of Artemis: Incompatible.dll uses an older version of RGB.NET.Core");
+    }
+
+    [Fact]
+    public void ReadPluginInfo_ChecksTheAssemblies()
+    {
+        IPluginManagementService pluginManagementService = _services.Resolve<IPluginManagementService>();
+        PluginInfo written = WritePluginInfo(CurrentPlatform);
+        File.WriteAllBytes(Path.Combine(_directory.FullName, "HPPH.dll"), TestAssemblyBuilder.Build("HPPH", "1.0.0"));
+
+        PluginInfo read = pluginManagementService.ReadPluginInfo(_directory);
+
+        read.Guid.ShouldBe(written.Guid);
+        read.IncompatibilityReason.ShouldBe("This plugin was built for an older version of Artemis: it comes with HPPH 1.0.0, which Artemis can't use");
+        pluginManagementService.GetAllPluginInfo().ShouldBeEmpty();
     }
 
     public void Dispose()

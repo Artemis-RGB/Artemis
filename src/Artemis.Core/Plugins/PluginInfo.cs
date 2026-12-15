@@ -155,6 +155,12 @@ public class PluginInfo : IPrerequisitesSubject
     [JsonIgnore]
     public Exception? LoadException { get; internal set; }
 
+    /// <summary>
+    ///     Gets or sets the reason the plugin's assemblies can't be used, if they were built against libraries Artemis replaced.
+    /// </summary>
+    [JsonIgnore]
+    internal string? AssemblyIncompatibilityReason { get; set; }
+
     [JsonIgnore]
     internal string PreferredPluginDirectory => $"{Main.Split(".dll")[0].Replace("/", "").Replace("\\", "")}-{Guid.ToString().Substring(0, 8)}";
 
@@ -171,7 +177,8 @@ public class PluginInfo : IPrerequisitesSubject
     }
 
     /// <summary>
-    ///     Gets the reason this plugin is incompatible with the current operating system or the given Artemis version.
+    ///     Gets the reason this plugin is incompatible with the current operating system, the given Artemis version or the
+    ///     libraries this version of Artemis comes with.
     /// </summary>
     /// <param name="currentVersion">The Artemis version to check against, usually <see cref="Constants.CurrentVersion" />.</param>
     /// <returns>The reason, or <see langword="null" /> if the plugin is compatible.</returns>
@@ -181,7 +188,7 @@ public class PluginInfo : IPrerequisitesSubject
             return $"This plugin only supports the following operating system(s): {Platforms}";
         if (!VersionUtilities.MeetsMinimumVersion(currentVersion, MinimumVersion))
             return $"This plugin requires Artemis v{MinimumVersion} or later";
-        return null;
+        return AssemblyIncompatibilityReason;
     }
 
     /// <summary>

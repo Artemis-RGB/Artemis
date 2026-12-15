@@ -281,13 +281,8 @@ internal class PluginManagementService : IPluginManagementService
     {
         _logger.Verbose("Loading plugin from {directory}", directory.FullName);
 
-        // Load the metadata
-        string metadataFile = Path.Combine(directory.FullName, "plugin.json");
-        if (!File.Exists(metadataFile))
-            _logger.Warning(new ArtemisPluginException("Couldn't find the plugins metadata file at " + metadataFile), "Plugin exception");
-
         // PluginInfo contains the ID which we need to move on
-        PluginInfo pluginInfo = CoreJson.Deserialize<PluginInfo>(File.ReadAllText(metadataFile))!;
+        PluginInfo pluginInfo = ReadPluginInfo(directory);
 
         if (pluginInfo.Guid == Constants.CorePluginInfo.Guid)
             throw new ArtemisPluginException($"Plugin {pluginInfo} cannot use reserved GUID {pluginInfo.Guid}");
@@ -578,6 +573,18 @@ internal class PluginManagementService : IPluginManagementService
         }
     }
 
+    public PluginInfo ReadPluginInfo(DirectoryInfo directory)
+    {
+        // Load the metadata
+        string metadataFile = Path.Combine(directory.FullName, "plugin.json");
+        if (!File.Exists(metadataFile))
+            _logger.Warning(new ArtemisPluginException("Couldn't find the plugins metadata file at " + metadataFile), "Plugin exception");
+
+        PluginInfo pluginInfo = CoreJson.Deserialize<PluginInfo>(File.ReadAllText(metadataFile))!;
+        pluginInfo.AssemblyIncompatibilityReason = PluginAssemblyCheck.GetIncompatibilityReason(directory);
+        return pluginInfo;
+    }
+
     public Plugin? ImportPlugin(string fileName)
     {
         DirectoryInfo pluginDirectory = new(Constants.PluginsFolder);
@@ -592,6 +599,8 @@ internal class PluginManagementService : IPluginManagementService
         PluginInfo pluginInfo = CoreJson.Deserialize<PluginInfo>(reader.ReadToEnd())!;
         if (!pluginInfo.Main.EndsWith(".dll"))
             throw new ArtemisPluginException("Main entry in plugin.json must point to a .dll file");
+        string metaDataDirectory = metaDataFileEntry.FullName.Replace(metaDataFileEntry.Name, "");
+        pluginInfo.AssemblyIncompatibilityReason = PluginAssemblyCheck.GetIncompatibilityReason(archive, metaDataDirectory);
         // Checked before the version that's installed is removed
         if (pluginInfo.IncompatibilityReason is { } incompatibilityReason)
             throw new ArtemisPluginIncompatibleException(pluginInfo, incompatibilityReason);
@@ -614,7 +623,6 @@ internal class PluginManagementService : IPluginManagementService
         // Extract everything in the same archive directory to the unique plugin directory
         DirectoryInfo directoryInfo = new(Path.Combine(pluginDirectory.FullName, targetDirectory));
         Utilities.CreateAccessibleDirectory(directoryInfo.FullName);
-        string metaDataDirectory = metaDataFileEntry.FullName.Replace(metaDataFileEntry.Name, "");
         foreach (ZipArchiveEntry zipArchiveEntry in archive.Entries)
         {
             if (zipArchiveEntry.FullName.StartsWith(metaDataDirectory) && !zipArchiveEntry.FullName.EndsWith("/"))

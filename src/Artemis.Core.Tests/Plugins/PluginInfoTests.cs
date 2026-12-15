@@ -29,6 +29,15 @@ public class PluginInfoTests
     }
 
     [Fact]
+    public void GetIncompatibilityReason_NamesOutdatedAssembliesWhenEverythingElseMatches()
+    {
+        PluginInfo info = new() {Name = "Test", MinimumVersion = new Version(1, 2026, 1215, 1), AssemblyIncompatibilityReason = "Outdated"};
+
+        info.GetIncompatibilityReason("1.2026.1215.1").ShouldBe("Outdated");
+        info.GetIncompatibilityReason("1.2026.1214.1").ShouldBe("This plugin requires Artemis v1.2026.1215.1 or later");
+    }
+
+    [Fact]
     public void IncompatibilityReason_ChecksTheRunningArtemis()
     {
         PluginInfo compatible = new() {Name = "Test"};
