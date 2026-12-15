@@ -70,6 +70,34 @@ public class TextureSamplingTests : RenderTestBase
     }
 
     [Fact]
+    public void TranslucentCanvasPixels_AreSentAsTheirStraightColor()
+    {
+        // Only blend modes like Clear or Src can leave translucent pixels on the canvas, LEDs get their color without the
+        // alpha already multiplied in
+        using RenderFrame frame = Harness.Render(canvas => canvas.Clear(new SKColor(255, 128, 0, 128)));
+        SaveOutput(frame);
+
+        frame.GetColor(Keyboard, LedId.Keyboard_A).ShouldBeColor(new SKColor(255, 128, 0, 128));
+    }
+
+    [Fact]
+    public void LedPartlyCoveredByTransparentPixels_KeepsItsColorAtLowerAlpha()
+    {
+        // A is 9 canvas pixels wide at the default render scale, 4 of them are red and the rest transparent. The transparent
+        // pixels lower the alpha but don't darken the red
+        SKRect a = Led(LedId.Keyboard_A).AbsoluteRectangle;
+
+        using RenderFrame frame = Harness.Render(canvas =>
+        {
+            canvas.Clear(SKColors.Transparent);
+            Fill(canvas, new SKRect(a.Left, a.Top, a.Left + 8, a.Bottom), SKColors.Red);
+        });
+        SaveOutput(frame);
+
+        frame.GetColor(Keyboard, LedId.Keyboard_A).ShouldBeColor(new SKColor(255, 0, 0, 255 * 4 / 9));
+    }
+
+    [Fact]
     public void LedRectangles_AreSnappedToWholeCanvasPixels()
     {
         // At the default render scale of 0.5 a canvas pixel covers two surface units, LED rectangles are snapped to even

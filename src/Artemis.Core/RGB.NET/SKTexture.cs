@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Artemis.Core.SkiaSharp;
 using HPPH;
 using RGB.NET.Core;
@@ -20,12 +21,25 @@ public sealed class SKTexture : ITexture, IDisposable
         RenderScale = scale;
         Size = new Size(width, height);
 
-        ImageInfo = new SKImageInfo(width, height);
-        Surface = graphicsContext == null
-            ? SKSurface.Create(ImageInfo)
-            : SKSurface.Create(graphicsContext.GraphicsContext, true, ImageInfo);
+        // The pixels LEDs are sampled from. Software rendering draws straight into them, a GPU surface is read back into them
+        // after every frame. The array is pinned for its lifetime so Skia can hold on to its address
+        _pixelInfo = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        _pixels = GC.AllocateArray<byte>(_pixelInfo.RowBytes * height, pinned: true);
+        _pixelsAddress = Marshal.UnsafeAddrOfPinnedArrayElement(_pixels, 0);
+
+        if (graphicsContext == null)
+        {
+            ImageInfo = _pixelInfo;
+            Surface = SKSurface.Create(ImageInfo, _pixelsAddress, _pixelInfo.RowBytes);
+            _isRaster = true;
+        }
+        else
+        {
+            ImageInfo = new SKImageInfo(width, height);
+            Surface = SKSurface.Create(graphicsContext.GraphicsContext, true, ImageInfo);
+        }
+
         Canvas = Surface.Canvas;
-        _readback = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul));
 
         List<SKRectI> rectangles = [];
         foreach (ArtemisDevice artemisDevice in devices)
@@ -54,22 +68,34 @@ public sealed class SKTexture : ITexture, IDisposable
         if (!_hasPixels) return Color.Transparent;
 
         int index = _ledIndices[renderTarget.Led];
-        return _sampler.Sample(_readback.GetPixelSpan(), _readback.Width, _readback.Height, _readback.RowBytes, index).ToColor();
+        ColorBGRA color = _sampler.Sample(_pixels, _pixelInfo.Width, _pixelInfo.Height, _pixelInfo.RowBytes, index);
+        return Unpremultiply(color).ToColor();
     }
 
-    /// <inheritdoc />
-    ~SKTexture()
+    /// <summary>
+    ///     Turns an average of premultiplied pixels back into a straight color, as RGB.NET 3 expects. For opaque pixels, which
+    ///     is all of them unless a blend mode cleared part of the canvas, both are the same.
+    /// </summary>
+    internal static ColorBGRA Unpremultiply(ColorBGRA color)
     {
-        Dispose();
+        if (color.A == byte.MaxValue)
+            return color;
+        if (color.A == 0)
+            return default;
+
+        return new ColorBGRA(Unpremultiply(color.B, color.A), Unpremultiply(color.G, color.A), Unpremultiply(color.R, color.A), color.A);
+    }
+
+    private static byte Unpremultiply(byte value, byte alpha)
+    {
+        return (byte) Math.Min(byte.MaxValue, (value * byte.MaxValue + alpha / 2) / alpha);
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
         _hasPixels = false;
-        _readback.Dispose();
         Surface.Dispose();
-        GC.SuppressFinalize(this);
     }
 
     #region Methods
@@ -84,14 +110,18 @@ public sealed class SKTexture : ITexture, IDisposable
 
     internal void CopyPixelData()
     {
-        _hasPixels = Surface.ReadPixels(_readback.Info, _readback.GetPixels(), _readback.RowBytes, 0, 0);
+        // A software surface draws into the pixels directly
+        _hasPixels = _isRaster || Surface.ReadPixels(_pixelInfo, _pixelsAddress, _pixelInfo.RowBytes, 0, 0);
     }
 
     #endregion
 
     #region Properties & Fields
 
-    private readonly SKBitmap _readback;
+    private readonly SKImageInfo _pixelInfo;
+    private readonly byte[] _pixels;
+    private readonly IntPtr _pixelsAddress;
+    private readonly bool _isRaster;
     private bool _hasPixels;
     private readonly Dictionary<Led, int> _ledIndices = [];
     private readonly LedColorSampler _sampler;
