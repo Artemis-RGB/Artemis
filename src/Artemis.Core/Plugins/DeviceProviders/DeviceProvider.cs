@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -24,6 +25,36 @@ public abstract class DeviceProvider : PluginFeature
     ///     is disabled
     /// </summary>
     public IRGBDeviceProvider? RgbDeviceProvider { get; private set; }
+
+    /// <summary>
+    ///     Gets the state of the RGB.NET provider, <see cref="ProviderState.Stopped" /> while the feature is disabled.
+    ///     <para>
+    ///         A provider that couldn't connect when it started, for example because a vendor service isn't running, stays
+    ///         enabled as <see cref="ProviderState.Unavailable" /> while RGB.NET keeps trying to connect.
+    ///     </para>
+    /// </summary>
+    public ProviderState State => RgbDeviceProvider?.State ?? ProviderState.Stopped;
+
+    /// <summary>
+    ///     Gets the problem that keeps the RGB.NET provider from being <see cref="ProviderState.Ready" />, if any.
+    /// </summary>
+    public ProviderProblem? Problem => RgbDeviceProvider?.Problem;
+
+    /// <summary>
+    ///     Gets the problems the RGB.NET provider reported the last time it started, kept after the feature is disabled. A
+    ///     problem that keeps the provider from working at all, a missing SDK, denied access or an invalid configuration,
+    ///     fails enabling the feature.
+    /// </summary>
+    public IReadOnlyList<ProviderProblem> StartProblems { get; internal set; } = [];
+
+    /// <summary>
+    ///     Occurs when the <see cref="State" /> of the RGB.NET provider changes.
+    ///     <para>
+    ///         Raised on an RGB.NET thread. Handlers must be quick and must not wait for the device provider, post to the UI
+    ///         thread to update a view.
+    ///     </para>
+    /// </summary>
+    public event EventHandler<ProviderStateChangedEventArgs>? StateChanged;
 
     /// <summary>
     ///     A boolean indicating whether this device provider detects the physical layout of connected keyboards.
@@ -164,6 +195,7 @@ public abstract class DeviceProvider : PluginFeature
         );
 
         IRGBDeviceProvider rgbDeviceProvider = CreateRgbDeviceProvider(context);
+        rgbDeviceProvider.StateChanged += RgbDeviceProviderOnStateChanged;
         RgbDeviceProvider = rgbDeviceProvider;
         try
         {
@@ -203,9 +235,21 @@ public abstract class DeviceProvider : PluginFeature
                ?? throw new ArtemisPluginException(Plugin, "Device providers can only be enabled with Artemis' own device service");
     }
 
-    private static void DisposeRgbDeviceProvider(IRGBDeviceProvider rgbDeviceProvider)
+    private void DisposeRgbDeviceProvider(IRGBDeviceProvider rgbDeviceProvider)
     {
-        // On the thread pool, so a caller on the UI thread can't deadlock the wait
-        Task.Run(() => rgbDeviceProvider.DisposeAsync().AsTask()).GetAwaiter().GetResult();
+        try
+        {
+            // On the thread pool, so a caller on the UI thread can't deadlock the wait
+            Task.Run(() => rgbDeviceProvider.DisposeAsync().AsTask()).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            rgbDeviceProvider.StateChanged -= RgbDeviceProviderOnStateChanged;
+        }
+    }
+
+    private void RgbDeviceProviderOnStateChanged(object? sender, ProviderStateChangedEventArgs e)
+    {
+        StateChanged?.Invoke(this, e);
     }
 }

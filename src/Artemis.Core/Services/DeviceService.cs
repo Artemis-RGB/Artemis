@@ -79,19 +79,27 @@ internal class DeviceService : IDeviceService
 
             _logger.Verbose("[AddDeviceProvider] Starting device provider");
             ProviderStartResult startResult = StartDeviceProvider(rgbDeviceProvider);
-            if (startResult.State != ProviderState.Ready)
+            deviceProvider.StartProblems = startResult.Problems;
+            if (startResult.Problems.Any(FailsDeviceProvider))
             {
                 StopDeviceProvider(rgbDeviceProvider);
                 throw CreateStartException(startResult);
             }
 
-            // Problems that didn't keep the provider from starting, like a single device that failed to load
+            // Problems that didn't keep the provider from starting, like a single device that failed to load or a service
+            // that isn't running yet
             foreach (ProviderProblem problem in startResult.Problems)
                 _logger.Warning(problem.Exception, "Device provider {deviceProvider} reported a problem: {problem}", deviceProvider.GetType().Name, problem.Message);
 
             _logger.Verbose("[AddDeviceProvider] Attaching devices of device provider");
 
-            if (!rgbDeviceProvider.Devices.Any())
+            if (startResult.State != ProviderState.Ready)
+            {
+                _logger.Warning("Device provider {deviceProvider} isn't available yet ({state}), RGB.NET keeps trying to connect", deviceProvider.GetType().Name, startResult.State);
+                if (!rgbDeviceProvider.Devices.Any())
+                    return;
+            }
+            else if (!rgbDeviceProvider.Devices.Any())
             {
                 _logger.Warning("Device provider {deviceProvider} has no devices", deviceProvider.GetType().Name);
                 return;
@@ -363,6 +371,16 @@ internal class DeviceService : IDeviceService
         {
             _logger.Warning(e, "Failed to stop device provider {deviceProvider}", rgbDeviceProvider.Name);
         }
+    }
+
+    /// <summary>
+    ///     Gets whether a problem the RGB.NET provider reported when starting fails enabling the device provider. Only problems
+    ///     of the provider itself that retrying can't fix do: a missing SDK, denied access or an invalid configuration. For
+    ///     anything else, like a vendor service that isn't running, the feature stays enabled while RGB.NET keeps trying.
+    /// </summary>
+    internal static bool FailsDeviceProvider(ProviderProblem problem)
+    {
+        return problem.Device == null && problem.Kind is ProviderProblemKind.SdkNotFound or ProviderProblemKind.AccessDenied or ProviderProblemKind.InvalidConfiguration;
     }
 
     private static ArtemisPluginException CreateStartException(ProviderStartResult startResult)

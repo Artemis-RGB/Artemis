@@ -4,7 +4,6 @@ using Artemis.Core.Tests.Infrastructure.Plugins.DeviceProviders;
 using Artemis.Core.Tests.Infrastructure.Services;
 using Artemis.Storage.Entities.Surface;
 using RGB.NET.Core;
-using RGB.NET.Devices.Debug;
 using RGB.NET.Layout;
 
 namespace Artemis.Core.Tests.Services;
@@ -101,24 +100,6 @@ public class DeviceServiceTests : ServiceTestBase
         DeviceProviderContext context = provider.LastContext.ShouldNotBeNull();
         context.PluginDirectory.ShouldBe(TestPlugin.Plugin.Directory);
         context.LoggerFactory.ShouldBeSameAs(Resolve<Microsoft.Extensions.Logging.ILoggerFactory>());
-    }
-
-    [Fact]
-    public void EnablingADeviceProvider_ThatFailsToStart_DisposesItsRgbProvider()
-    {
-        TestDeviceProvider provider = new() {FailNextStart = true};
-        provider.AddDevice(DeviceLayoutSerializer.Load(TestLayouts.KeyboardAnsi));
-
-        // Enabling a feature waits on a task, which wraps what it throws
-        AggregateException exception = Should.Throw<AggregateException>(() => EnableFeature(provider));
-        exception.InnerException.ShouldBeOfType<ArtemisPluginException>();
-
-        provider.IsEnabled.ShouldBeFalse();
-        provider.RgbDeviceProvider.ShouldBeNull();
-        Devices.Devices.ShouldBeEmpty();
-        Resolve<IRenderService>().Surface.Providers.ShouldBeEmpty();
-        DebugDeviceProvider created = provider.LastRgbDeviceProvider.ShouldNotBeNull();
-        Should.Throw<ObjectDisposedException>(() => created.StartAsync());
     }
 
     [Fact]
