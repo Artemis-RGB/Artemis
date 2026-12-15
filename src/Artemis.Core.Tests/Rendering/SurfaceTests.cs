@@ -31,6 +31,28 @@ public class SurfaceTests : RenderTestBase
     }
 
     [Fact]
+    public void SurfaceNotStartingAtTheOrigin_TextureReachesItsRightAndBottomEdges()
+    {
+        Keyboard.X = 200;
+        Keyboard.Y = 300;
+        ArtemisLed rightmost = Keyboard.Leds.MaxBy(l => l.AbsoluteRectangle.Right)!;
+        ArtemisLed lowest = Keyboard.Leds.MaxBy(l => l.AbsoluteRectangle.Bottom)!;
+
+        using RenderFrame frame = Harness.Render(canvas =>
+        {
+            Fill(canvas, rightmost.AbsoluteRectangle, SKColors.Red);
+            Fill(canvas, lowest.AbsoluteRectangle, SKColors.Blue);
+        });
+        SaveOutput(frame);
+
+        // The texture still starts at the origin, so it covers the offset plus the device
+        frame.Canvas.Width.ShouldBeGreaterThanOrEqualTo((int) (rightmost.AbsoluteRectangle.Right * RenderHarness.DefaultRenderScale));
+        frame.Canvas.Height.ShouldBeGreaterThanOrEqualTo((int) (lowest.AbsoluteRectangle.Bottom * RenderHarness.DefaultRenderScale));
+        frame.LedColors[rightmost].ShouldBeColor(SKColors.Red);
+        frame.LedColors[lowest].ShouldBeColor(SKColors.Blue);
+    }
+
+    [Fact]
     public void MovingADeviceBeyondTheSurface_ResizesTheTexture()
     {
         SKRect originalA = Led(LedId.Keyboard_A).AbsoluteRectangle;

@@ -163,10 +163,13 @@ internal sealed class SurfaceManager : IDisposable
 
     private (int Width, int Height) GetTextureSize()
     {
-        float evenWidth = Surface.Boundary.Size.Width;
+        // The canvas starts at the surface origin and reaches the right and bottom edges of the devices. RGB.NET 3 always
+        // puts the boundary at the origin, RGB.NET 4 puts it where the devices start, adding both covers either
+        Rectangle boundary = Surface.Boundary;
+        float evenWidth = boundary.Location.X + boundary.Size.Width;
         if (evenWidth % 2 != 0)
             evenWidth++;
-        float evenHeight = Surface.Boundary.Size.Height;
+        float evenHeight = boundary.Location.Y + boundary.Size.Height;
         if (evenHeight % 2 != 0)
             evenHeight++;
 
