@@ -24,8 +24,7 @@ public class ArtemisDevice : CorePropertyChanged
 
     internal ArtemisDevice(IRGBDevice rgbDevice, DeviceProvider deviceProvider)
     {
-        rgbDevice.EnsureValidDimensions();
-        _originalLeds = new List<OriginalLed>(rgbDevice.Select(l => new OriginalLed(l)));
+        _originalLeds = new List<OriginalLed>(rgbDevice.Leds.Select(l => new OriginalLed(l)));
         _originalSize = rgbDevice.Size;
 
         RgbDevice = rgbDevice;
@@ -61,8 +60,7 @@ public class ArtemisDevice : CorePropertyChanged
 
     internal ArtemisDevice(IRGBDevice rgbDevice, DeviceProvider deviceProvider, DeviceEntity deviceEntity)
     {
-        rgbDevice.EnsureValidDimensions();
-        _originalLeds = new List<OriginalLed>(rgbDevice.Select(l => new OriginalLed(l)));
+        _originalLeds = new List<OriginalLed>(rgbDevice.Leds.Select(l => new OriginalLed(l)));
         _originalSize = rgbDevice.Size;
 
         RgbDevice = rgbDevice;
@@ -461,14 +459,22 @@ public class ArtemisDevice : CorePropertyChanged
         if (Layout == null)
             return;
 
-        RgbDevice.DeviceInfo.LayoutMetadata = null;
-        RgbDevice.Size = _originalSize;
         Layout = null;
 
-        while (RgbDevice.Any())
-            RgbDevice.RemoveLed(RgbDevice.First().Id);
-        foreach (OriginalLed originalLed in _originalLeds)
-            RgbDevice.AddLed(originalLed.Id, originalLed.Location, originalLed.Size, originalLed.CustomData);
+        // Put the LEDs back as the device provider created them, the hardware keys are kept by the device per LED id
+        RgbDevice.ConfigureLeds(builder =>
+        {
+            foreach (Led led in builder.Leds.ToList())
+                builder.Remove(led.Id);
+            foreach (OriginalLed originalLed in _originalLeds)
+            {
+                Led led = builder.Add(originalLed.Id, originalLed.Location, originalLed.Size);
+                builder.Place(led, originalLed.Location, originalLed.Size, originalLed.Shape, originalLed.ShapeData);
+            }
+
+            builder.SetDeviceSize(_originalSize);
+            builder.SetMetadata(null);
+        });
     }
 
     internal void Save()
@@ -531,7 +537,7 @@ public class ArtemisDevice : CorePropertyChanged
 
     private void CreateArtemisLeds(bool loadInputMappings)
     {
-        Leds = RgbDevice.Select(l => new ArtemisLed(l, this)).ToList().AsReadOnly();
+        Leds = RgbDevice.Leds.Select(l => new ArtemisLed(l, this)).ToList().AsReadOnly();
         LedIds = new ReadOnlyDictionary<LedId, ArtemisLed>(Leds.ToDictionary(l => l.RgbLed.Id, l => l));
 
         if (loadInputMappings)
@@ -566,8 +572,8 @@ public class ArtemisDevice : CorePropertyChanged
             PhysicalLayout = (KeyboardLayoutType) keyboardInfo.Layout;
         else
             PhysicalLayout = (KeyboardLayoutType) DeviceEntity.PhysicalLayout;
-        if (DeviceProvider.CanDetectLogicalLayout && RgbDevice is IKeyboard keyboard)
-            LogicalLayout = DeviceProvider.GetLogicalLayout(keyboard);
+        if (DeviceProvider.CanDetectLogicalLayout)
+            LogicalLayout = DeviceProvider.GetLogicalLayout(RgbDevice);
         else
             LogicalLayout = DeviceEntity.LogicalLayout;
     }

@@ -93,8 +93,8 @@ public abstract class DeviceProvider : PluginFeature
     ///         Note: Only called when <see cref="CanDetectLogicalLayout" /> is <see langword="true" />.
     ///     </para>
     /// </summary>
-    /// <param name="keyboard">The device to detect the layout for, always a keyboard</param>
-    public virtual string GetLogicalLayout(IKeyboard keyboard)
+    /// <param name="keyboard">The device to detect the layout for, always a device of the type <see cref="RGBDeviceType.Keyboard" /></param>
+    public virtual string GetLogicalLayout(IRGBDevice keyboard)
     {
         throw new NotImplementedException("Device provider does not support detecting logical layouts (don't call base.GetLogicalLayout())");
     }

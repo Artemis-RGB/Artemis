@@ -67,57 +67,60 @@ public class ArtemisLayout
     /// </summary>
     public void ApplyToDevice(IRGBDevice device, bool createMissingLeds = false, bool removeExcessiveLeds = false)
     {
-        device.Size = new Size(MathF.Round(RgbLayout.Width), MathF.Round(RgbLayout.Height));
-        device.DeviceInfo.LayoutMetadata = RgbLayout.CustomData;
+        Size deviceSize = new(MathF.Round(RgbLayout.Width), MathF.Round(RgbLayout.Height));
 
-        HashSet<LedId> ledIds = [];
-        foreach (ILedLayout layoutLed in RgbLayout.Leds)
+        // All changes go through one configuration, so the device never renders a half-applied layout
+        device.ConfigureLeds(builder =>
         {
-            if (Enum.TryParse(layoutLed.Id, true, out LedId ledId))
+            builder.SetDeviceSize(deviceSize);
+            builder.SetMetadata(RgbLayout.CustomData);
+
+            HashSet<LedId> ledIds = [];
+            foreach (LedLayout layoutLed in RgbLayout.Leds)
             {
+                if (layoutLed.LedId is not { } ledId)
+                    continue;
+
                 ledIds.Add(ledId);
 
-                Led? led = device[ledId];
+                Led? led = builder[ledId];
                 if (led == null && createMissingLeds)
-                    led = device.AddLed(ledId, new Point(), new Size());
+                    led = builder.Add(ledId, new Point(), new Size());
 
                 if (led != null)
                 {
-                    led.Location = new Point(layoutLed.X, layoutLed.Y);
-                    led.Size = new Size(layoutLed.Width, layoutLed.Height);
-                    led.Shape = layoutLed.Shape;
-                    led.ShapeData = layoutLed.ShapeData;
-                    led.LayoutMetadata = layoutLed.CustomData;
+                    builder.Place(led, new Point(layoutLed.X, layoutLed.Y), new Size(layoutLed.Width, layoutLed.Height), layoutLed.Shape, layoutLed.ShapeData);
+                    builder.SetMetadata(led, layoutLed.CustomData);
                 }
             }
-        }
 
-        if (removeExcessiveLeds)
-        {
-            List<LedId> ledsToRemove = device.Select(led => led.Id).Where(id => !ledIds.Contains(id)).ToList();
-            foreach (LedId led in ledsToRemove)
-                device.RemoveLed(led);
-        }
+            if (removeExcessiveLeds)
+            {
+                List<LedId> ledsToRemove = builder.Leds.Select(led => led.Id).Where(id => !ledIds.Contains(id)).ToList();
+                foreach (LedId led in ledsToRemove)
+                    builder.Remove(led);
+            }
 
-        List<Led> deviceLeds = device.ToList();
-        foreach (Led led in deviceLeds)
-        {
-            float x = led.Location.X;
-            float y = led.Location.Y;
+            List<Led> deviceLeds = builder.Leds.ToList();
+            foreach (Led led in deviceLeds)
+            {
+                float x = led.Location.X;
+                float y = led.Location.Y;
 
-            // Try to move the LED if it falls outside the boundaries of the layout
-            if (led.Location.X + led.Size.Width > device.Size.Width)
-                x -= led.Location.X + led.Size.Width - device.Size.Width;
+                // Try to move the LED if it falls outside the boundaries of the layout
+                if (led.Location.X + led.Size.Width > deviceSize.Width)
+                    x -= led.Location.X + led.Size.Width - deviceSize.Width;
 
-            if (led.Location.Y + led.Size.Height > device.Size.Height)
-                y -= led.Location.Y + led.Size.Height - device.Size.Height;
+                if (led.Location.Y + led.Size.Height > deviceSize.Height)
+                    y -= led.Location.Y + led.Size.Height - deviceSize.Height;
 
-            // If not possible because it's too large we'll have to drop it to avoid rendering issues
-            if (x < 0 || y < 0)
-                device.RemoveLed(led.Id);
-            else
-                led.Location = new Point(x, y);
-        }
+                // If not possible because it's too large we'll have to drop it to avoid rendering issues
+                if (x < 0 || y < 0)
+                    builder.Remove(led.Id);
+                else
+                    builder.Place(led, new Point(x, y), led.Size);
+            }
+        });
     }
 
     internal static ArtemisLayout? GetDefaultLayout(ArtemisDevice device)
@@ -173,8 +176,7 @@ public class ArtemisLayout
 
     private void LoadLayout()
     {
-        DeviceLayout? deviceLayout = DeviceLayout.Load(FilePath, typeof(LayoutCustomDeviceData), typeof(LayoutCustomLedData));
-        if (deviceLayout != null)
+        if (DeviceLayoutSerializer.TryLoad(FilePath, out DeviceLayout? deviceLayout, out _))
         {
             RgbLayout = deviceLayout;
             IsValid = true;
@@ -188,7 +190,7 @@ public class ArtemisLayout
         if (IsValid)
             Leds.AddRange(RgbLayout.Leds.Select(l => new ArtemisLedLayout(this, l)));
 
-        LayoutCustomDeviceData = (LayoutCustomDeviceData?) RgbLayout.CustomData ?? new LayoutCustomDeviceData();
+        LayoutCustomDeviceData = LayoutCustomDataReader.ReadDeviceData(RgbLayout.CustomData);
         ApplyCustomDeviceData();
     }
 

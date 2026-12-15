@@ -9,6 +9,7 @@ using Artemis.Core.Services.Models;
 using Artemis.Storage.Entities.Surface;
 using Artemis.Storage.Repositories.Interfaces;
 using RGB.NET.Core;
+using RGB.NET.Rendering;
 using Serilog;
 
 namespace Artemis.Core.Services;
@@ -72,25 +73,19 @@ internal class DeviceService : IDeviceService
                 OnDeviceRemoved(new DeviceEventArgs(device));
             }
 
-            List<Exception> providerExceptions = [];
-
-            void DeviceProviderOnException(object? sender, ExceptionEventArgs e)
+            _logger.Verbose("[AddDeviceProvider] Starting device provider");
+            ProviderStartResult startResult = StartDeviceProvider(rgbDeviceProvider);
+            if (startResult.State != ProviderState.Ready)
             {
-                if (e.IsCritical)
-                    providerExceptions.Add(e.Exception);
-                else
-                    _logger.Warning(e.Exception, "Device provider {deviceProvider} threw non-critical exception", deviceProvider.GetType().Name);
+                StopDeviceProvider(rgbDeviceProvider);
+                throw CreateStartException(startResult);
             }
 
-            _logger.Verbose("[AddDeviceProvider] Initializing device provider");
-            rgbDeviceProvider.Exception += DeviceProviderOnException;
-            rgbDeviceProvider.Initialize();
+            // Problems that didn't keep the provider from starting, like a single device that failed to load
+            foreach (ProviderProblem problem in startResult.Problems)
+                _logger.Warning(problem.Exception, "Device provider {deviceProvider} reported a problem: {problem}", deviceProvider.GetType().Name, problem.Message);
+
             _logger.Verbose("[AddDeviceProvider] Attaching devices of device provider");
-            rgbDeviceProvider.Exception -= DeviceProviderOnException;
-            if (providerExceptions.Count == 1)
-                throw new ArtemisPluginException("RGB.NET threw exception: " + providerExceptions.First().Message, providerExceptions.First());
-            if (providerExceptions.Count > 1)
-                throw new ArtemisPluginException("RGB.NET threw multiple exceptions", new AggregateException(providerExceptions));
 
             if (!rgbDeviceProvider.Devices.Any())
             {
@@ -148,6 +143,9 @@ internal class DeviceService : IDeviceService
                 OnDeviceRemoved(new DeviceEventArgs(artemisDevice));
 
             UpdateLeds();
+
+            _logger.Verbose("[RemoveDeviceProvider] Stopping device provider");
+            StopDeviceProvider(deviceProvider.RgbDeviceProvider);
         }
         catch (Exception e)
         {
@@ -322,6 +320,58 @@ internal class DeviceService : IDeviceService
         }
     }
 
+    private ProviderStartResult StartDeviceProvider(IRGBDeviceProvider rgbDeviceProvider)
+    {
+        RGBSurface surface = _renderService.Value.Surface;
+        if (surface.Providers.Contains(rgbDeviceProvider))
+            surface.RemoveProvider(rgbDeviceProvider);
+
+        // The surface starts the provider and detaches devices the provider removes. Artemis attaches the devices itself
+        // once it knows which are enabled, and stops the provider itself when it's removed.
+        try
+        {
+            return surface.AddProvider(rgbDeviceProvider, options =>
+            {
+                options.AttachDevices = false;
+                options.OwnsProvider = false;
+            });
+        }
+        catch
+        {
+            StopDeviceProvider(rgbDeviceProvider);
+            throw;
+        }
+    }
+
+    private void StopDeviceProvider(IRGBDeviceProvider rgbDeviceProvider)
+    {
+        try
+        {
+            _renderService.Value.Surface.RemoveProvider(rgbDeviceProvider);
+            // On the thread pool, so a caller on the UI thread can't deadlock the wait
+            Task.Run(() => rgbDeviceProvider.StopAsync()).GetAwaiter().GetResult();
+        }
+        catch (Exception e)
+        {
+            _logger.Warning(e, "Failed to stop device provider {deviceProvider}", rgbDeviceProvider.Name);
+        }
+    }
+
+    private static ArtemisPluginException CreateStartException(ProviderStartResult startResult)
+    {
+        if (startResult.Problems.IsEmpty)
+            return new ArtemisPluginException($"RGB.NET provider failed to start, its state is {startResult.State}");
+
+        string message = "RGB.NET provider failed to start: " + string.Join(", ", startResult.Problems.Select(p => p.Message));
+        List<Exception> exceptions = startResult.Problems.Where(p => p.Exception != null).Select(p => p.Exception!).ToList();
+        return exceptions.Count switch
+        {
+            0 => new ArtemisPluginException(message),
+            1 => new ArtemisPluginException(message, exceptions[0]),
+            _ => new ArtemisPluginException(message, new AggregateException(exceptions))
+        };
+    }
+
     private ArtemisDevice GetArtemisDevice(IRGBDevice rgbDevice)
     {
         string deviceIdentifier = rgbDevice.GetDeviceIdentifier();
@@ -350,7 +400,7 @@ internal class DeviceService : IDeviceService
         // Create a LED group way at the top
         ListLedGroup ledGroup = new(surface, device.Leds.Select(l => l.RgbLed))
         {
-            Brush = new SolidColorBrush(new Color(255, 255, 255)),
+            Brush = new SolidColorBrush(Color.FromRgb(255, 255, 255)),
             ZIndex = 999
         };
 

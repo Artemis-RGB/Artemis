@@ -4,15 +4,14 @@ using System.Runtime.InteropServices;
 using Artemis.Core.SkiaSharp;
 using HPPH;
 using RGB.NET.Core;
-using RGB.NET.Presets.Extensions;
 using SkiaSharp;
 
 namespace Artemis.Core;
 
 /// <summary>
-///     Represents a SkiaSharp-based RGB.NET PixelTexture
+///     Represents the SkiaSharp canvas Artemis renders to and the LED colors are sampled from
 /// </summary>
-public sealed class SKTexture : ITexture, IDisposable
+public sealed class SKTexture : IDisposable
 {
     #region Constructors
 
@@ -46,33 +45,25 @@ public sealed class SKTexture : ITexture, IDisposable
 
     #endregion
 
-    internal Color GetColorAtRenderTarget(in RenderTarget renderTarget)
-    {
-        if (!_hasPixels) return Color.Transparent;
-
-        LedSamples leds = _leds;
-        int index = leds.Indices[renderTarget.Led];
-        ColorBGRA color = leds.Sampler.Sample(_pixels, _pixelInfo.Width, _pixelInfo.Height, _pixelInfo.RowBytes, index);
-        return Unpremultiply(color).ToColor();
-    }
-
     /// <summary>
-    ///     Turns an average of premultiplied pixels back into a straight color, as RGB.NET 3 expects. For opaque pixels, which
-    ///     is all of them unless a blend mode cleared part of the canvas, both are the same.
+    ///     Samples the colors of the given LEDs of one device into <paramref name="colors" />, in the same order. LEDs this
+    ///     texture doesn't know are left as they are.
     /// </summary>
-    internal static ColorBGRA Unpremultiply(ColorBGRA color)
+    internal void Sample(LedCollection leds, Span<Color> colors)
     {
-        if (color.A == byte.MaxValue)
-            return color;
-        if (color.A == 0)
-            return default;
+        if (!_hasPixels) return;
 
-        return new ColorBGRA(Unpremultiply(color.B, color.A), Unpremultiply(color.G, color.A), Unpremultiply(color.R, color.A), color.A);
-    }
+        LedSamples samples = _leds;
+        for (int i = 0; i < leds.Count; i++)
+        {
+            if (!samples.Indices.TryGetValue(leds[i], out int index))
+                continue;
 
-    private static byte Unpremultiply(byte value, byte alpha)
-    {
-        return (byte) Math.Min(byte.MaxValue, (value * byte.MaxValue + alpha / 2) / alpha);
+            // The pixels are premultiplied, so their average is the canvas composited over black. It's handed over as opaque,
+            // otherwise RGB.NET would apply the alpha a second time.
+            ColorBGRA color = samples.Sampler.Sample(_pixels, _pixelInfo.Width, _pixelInfo.Height, _pixelInfo.RowBytes, index);
+            colors[i] = Color.FromArgb(byte.MaxValue, color.R, color.G, color.B);
+        }
     }
 
     /// <inheritdoc />
@@ -143,12 +134,10 @@ public sealed class SKTexture : ITexture, IDisposable
     // Indices and sampler are replaced together so a frame never mixes LEDs of two device states
     private sealed record LedSamples(Dictionary<Led, int> Indices, LedColorSampler Sampler);
 
-    /// <inheritdoc />
+    /// <summary>
+    ///     Gets the size of the texture in pixels
+    /// </summary>
     public Size Size { get; }
-    /// <inheritdoc />
-    public Color this[Point point] => Color.Transparent;
-    /// <inheritdoc />
-    public Color this[Rectangle rectangle] => Color.Transparent;
 
     /// <summary>
     ///     Gets the SKBitmap backing this texture

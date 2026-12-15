@@ -31,7 +31,12 @@ internal class RenderService : IRenderService, IRenderer, IDisposable
     private DateTime _lastFrameRateSample;
     private bool _initialized;
 
-    public RenderService(ILogger logger, ISettingsService settingsService, IDeviceService deviceService, CoreRenderer coreRenderer, LazyEnumerable<IGraphicsContextProvider> graphicsContextProviders)
+    public RenderService(ILogger logger,
+        ISettingsService settingsService,
+        IDeviceService deviceService,
+        CoreRenderer coreRenderer,
+        LazyEnumerable<IGraphicsContextProvider> graphicsContextProviders,
+        Microsoft.Extensions.Logging.ILoggerFactory loggerFactory)
     {
         _frameStopWatch = new Stopwatch();
         _logger = logger;
@@ -48,7 +53,7 @@ internal class RenderService : IRenderService, IRenderer, IDisposable
 
         Utilities.ShutdownRequested += UtilitiesOnShutdownRequested;
         ApplyRenderScaleMultiplier();
-        _surfaceManager = new SurfaceManager(this, GraphicsContext, _targetFrameRateSetting.Value, (float) _renderScaleSetting.Value);
+        _surfaceManager = new SurfaceManager(this, GraphicsContext, _targetFrameRateSetting.Value, (float) _renderScaleSetting.Value, loggerFactory);
     }
 
     /// <inheritdoc />

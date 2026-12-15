@@ -1,4 +1,5 @@
-﻿using RGB.NET.Core;
+﻿using System;
+using RGB.NET.Core;
 
 namespace Artemis.Core;
 
@@ -11,8 +12,12 @@ internal class ScaleColorCorrection : IColorCorrection
         _device = device;
     }
 
-    public void ApplyTo(ref Color color)
+    public void Apply(in ColorCorrectionContext context, Span<Color> colors)
     {
-        color = color.MultiplyRGB(_device.RedScale, _device.GreenScale, _device.BlueScale);
+        float red = _device.RedScale;
+        float green = _device.GreenScale;
+        float blue = _device.BlueScale;
+        for (int i = 0; i < colors.Length; i++)
+            colors[i] = colors[i].MultiplyRgb(red, green, blue);
     }
 }

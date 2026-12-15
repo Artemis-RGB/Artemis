@@ -11,11 +11,11 @@ namespace Artemis.Core;
 /// </summary>
 public class ArtemisLedLayout
 {
-    internal ArtemisLedLayout(ArtemisLayout deviceLayout, ILedLayout led)
+    internal ArtemisLedLayout(ArtemisLayout deviceLayout, LedLayout led)
     {
         DeviceLayout = deviceLayout;
         RgbLayout = led;
-        LayoutCustomLedData = (LayoutCustomLedData?) led.CustomData ?? new LayoutCustomLedData();
+        LayoutCustomLedData = LayoutCustomDataReader.ReadLedData(led.CustomData);
 
         // Default to the first logical layout for images
         LayoutCustomLedDataLogicalLayout? defaultLogicalLayout = LayoutCustomLedData.LogicalLayouts?.FirstOrDefault();
@@ -31,7 +31,7 @@ public class ArtemisLedLayout
     /// <summary>
     ///     Gets the RGB.NET LED Layout of this LED layout
     /// </summary>
-    public ILedLayout RgbLayout { get; }
+    public LedLayout RgbLayout { get; }
 
     /// <summary>
     ///     Gets the name of the logical layout this LED belongs to

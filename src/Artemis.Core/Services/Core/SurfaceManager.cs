@@ -2,38 +2,38 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Artemis.Core.SkiaSharp;
+using Microsoft.Extensions.Logging;
 using RGB.NET.Core;
 using SkiaSharp;
 
 namespace Artemis.Core.Services.Core;
 
 /// <summary>
-/// An engine drivers an update loop for a set of devices using a graphics context
+/// An engine drivers an update loop for a set of devices using a graphics context. Every frame it renders the canvas and
+/// samples the colors of the attached devices from it.
 /// </summary>
-internal sealed class SurfaceManager : IDisposable
+internal sealed class SurfaceManager : ISurfaceRenderer, IDisposable
 {
     private readonly IRenderer _renderer;
     private readonly TimerUpdateTrigger _updateTrigger;
     private readonly List<ArtemisDevice> _devices = [];
-    private readonly SKTextureBrush _textureBrush = new(null) {CalculationMode = RenderMode.Absolute};
 
-    private ListLedGroup? _surfaceLedGroup;
     private SKTexture? _texture;
     private volatile bool _ledsChanged;
 
-    public SurfaceManager(IRenderer renderer, IManagedGraphicsContext? graphicsContext, int targetFrameRate, float renderScale)
+    public SurfaceManager(IRenderer renderer, IManagedGraphicsContext? graphicsContext, int targetFrameRate, float renderScale, ILoggerFactory? loggerFactory = null)
     {
         _renderer = renderer;
-        _updateTrigger = new TimerUpdateTrigger(false) {UpdateFrequency = 1.0 / targetFrameRate};
+        _updateTrigger = TimerUpdateTrigger.FromRate(targetFrameRate, loggerFactory: loggerFactory);
 
         GraphicsContext = graphicsContext;
         TargetFrameRate = targetFrameRate;
         RenderScale = renderScale;
-        Surface = new RGBSurface();
-        Surface.Updating += SurfaceOnUpdating;
-        Surface.RegisterUpdateTrigger(_updateTrigger);
+        Surface = new RGBSurface(loggerFactory: loggerFactory);
+        Surface.AddRenderer(this);
 
-        SetPaused(true);
+        // The trigger is only added to the surface once rendering is unpaused, adding it starts it
+        IsPaused = true;
     }
 
     public IManagedGraphicsContext? GraphicsContext { get; private set; }
@@ -60,8 +60,14 @@ internal sealed class SurfaceManager : IDisposable
 
         if (!newDevices.Any())
             return;
-        
-        Surface.Attach(newDevices);
+
+        // A device its provider already removed can't be attached anymore, the provider is on its way out
+        foreach (IRGBDevice device in newDevices)
+        {
+            if (device.Surface == null && device.ConnectionState != DeviceConnectionState.Removed)
+                Surface.Attach(device);
+        }
+
         _ledsChanged = true;
     }
 
@@ -82,8 +88,9 @@ internal sealed class SurfaceManager : IDisposable
 
         if (!removedDevices.Any())
             return;
-        
-        Surface.Detach(removedDevices);
+
+        foreach (IRGBDevice device in removedDevices)
+            Surface.Detach(device);
         _ledsChanged = true;
     }
 
@@ -94,6 +101,8 @@ internal sealed class SurfaceManager : IDisposable
 
         if (paused)
             _updateTrigger.Stop();
+        else if (!Surface.UpdateTriggers.Contains(_updateTrigger))
+            Surface.AddUpdateTrigger(_updateTrigger);
         else
             _updateTrigger.Start();
 
@@ -104,7 +113,7 @@ internal sealed class SurfaceManager : IDisposable
     public void UpdateTargetFrameRate(int targetFrameRate)
     {
         TargetFrameRate = targetFrameRate;
-        _updateTrigger.UpdateFrequency = 1.0 / TargetFrameRate;
+        _updateTrigger.Interval = TimeSpan.FromSeconds(1.0 / TargetFrameRate);
     }
 
     public void UpdateRenderScale(float renderScale)
@@ -123,7 +132,7 @@ internal sealed class SurfaceManager : IDisposable
     public void Dispose()
     {
         SetPaused(true);
-        Surface.UnregisterUpdateTrigger(_updateTrigger);
+        Surface.RemoveUpdateTrigger(_updateTrigger);
 
         _updateTrigger.Dispose();
         _texture?.Dispose();
@@ -149,13 +158,9 @@ internal sealed class SurfaceManager : IDisposable
                 texture?.Dispose();
                 texture = new SKTexture(GraphicsContext, width, height, RenderScale, _devices);
                 _texture = texture;
-                _textureBrush.Texture = texture;
             }
             else
                 texture.UpdateLeds(_devices);
-
-            _surfaceLedGroup?.Detach();
-            _surfaceLedGroup = new ListLedGroup(Surface, _devices.SelectMany(d => d.Leds).Select(l => l.RgbLed)) {Brush = _textureBrush};
         }
 
         return texture;
@@ -178,7 +183,11 @@ internal sealed class SurfaceManager : IDisposable
         return (width, height);
     }
 
-    private void SurfaceOnUpdating(UpdatingEventArgs args)
+    /// <inheritdoc />
+    int ISurfaceRenderer.Order => 0;
+
+    /// <inheritdoc />
+    void ISurfaceRenderer.Render(in FrameContext context)
     {
         SKTexture texture = GetTexture();
 
@@ -195,13 +204,19 @@ internal sealed class SurfaceManager : IDisposable
 
         try
         {
-            _renderer.Render(canvas, args.DeltaTime);
+            _renderer.Render(canvas, context.Time.Delta.TotalSeconds);
         }
         finally
         {
             canvas.RestoreToCount(-1);
             canvas.Flush();
             texture.CopyPixelData();
+        }
+
+        foreach (IRGBDevice device in context.Devices)
+        {
+            Span<Color> colors = context.GetColors(device, out LedCollection leds);
+            texture.Sample(leds, colors);
         }
 
         try
