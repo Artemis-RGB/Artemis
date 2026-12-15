@@ -31,31 +31,11 @@ public sealed class SKTexture : ITexture, IDisposable
         {
             // Sample the same render-grid-aligned rectangle that layers use to clip and draw the LED
             foreach (ArtemisLed artemisLed in artemisDevice.Leds)
-                _ledRects[artemisLed.RgbLed] = CreateSampleRect(artemisLed.AbsoluteRectangle, scale, width, height);
+                _ledRects[artemisLed.RgbLed] = LedSampleRectangle.Create(artemisLed.AbsoluteRectangle, scale, width, height);
         }
     }
 
     #endregion
-
-    private static SKRectI CreateSampleRect(SKRect boundary, float scale, int width, int height)
-    {
-        (int left, int right) = ScaleSpan(boundary.Left, boundary.Width, scale, width);
-        (int top, int bottom) = ScaleSpan(boundary.Top, boundary.Height, scale, height);
-        return new SKRectI(left, top, right, bottom);
-    }
-
-    private static (int Start, int End) ScaleSpan(float location, float size, float scale, int max)
-    {
-        float start = location * scale;
-        float end = (location + size) * scale;
-        if (end <= 0 || start >= max)
-            return (0, 0);
-
-        // Always sample at least one pixel
-        int startPixel = Math.Clamp(start.RoundToInt(), 0, max - 1);
-        int endPixel = Math.Clamp(end.RoundToInt(), startPixel + 1, max);
-        return (startPixel, endPixel);
-    }
 
     internal Color GetColorAtRenderTarget(in RenderTarget renderTarget)
     {
