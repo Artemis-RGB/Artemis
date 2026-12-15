@@ -134,10 +134,10 @@ public class DeviceVisualizer : Control
             int index = 0;
             foreach (ArtemisLed led in Device.Leds)
             {
-                if (_previousState[index] != led.RgbLed.Color)
+                if (_previousState[index] != led.RgbLed.Output)
                     difference = true;
 
-                _previousState[index] = led.RgbLed.Color;
+                _previousState[index] = led.RgbLed.Output;
                 index++;
             }
 

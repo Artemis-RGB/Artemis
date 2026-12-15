@@ -34,9 +34,11 @@ internal class DeviceVisualizerLed
         if (DisplayGeometry == null)
             return;
 
-        byte r = Led.RgbLed.Color.GetR();
-        byte g = Led.RgbLed.Color.GetG();
-        byte b = Led.RgbLed.Color.GetB();
+        // The color last sent to the device. RGB.NET 4 clears the requested color after every frame.
+        RGB.NET.Core.Color color = Led.RgbLed.Output;
+        byte r = color.R8;
+        byte g = color.G8;
+        byte b = color.B8;
         _fillBrush.Color = new Color(100, r, g, b);
         _penBrush.Color = new Color(255, r, g, b);
 
