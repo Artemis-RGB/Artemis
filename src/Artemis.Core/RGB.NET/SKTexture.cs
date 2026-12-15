@@ -46,19 +46,29 @@ public sealed class SKTexture : IDisposable
     #endregion
 
     /// <summary>
-    ///     Samples the colors of the given LEDs of one device into <paramref name="colors" />, in the same order. LEDs this
-    ///     texture doesn't know are left as they are.
+    ///     Samples the colors of the given LEDs of one device into <paramref name="colors" />, in the same order, and puts the
+    ///     Artemis LED of each into <paramref name="artemisLeds" />. LEDs this texture doesn't know keep their color and get
+    ///     <see langword="null" />.
     /// </summary>
-    internal void Sample(LedCollection leds, Span<Color> colors)
+    internal void Sample(LedCollection leds, Span<Color> colors, Span<ArtemisLed?> artemisLeds)
     {
-        if (!_hasPixels) return;
-
         LedSamples samples = _leds;
+        if (!_hasPixels)
+        {
+            artemisLeds.Clear();
+            return;
+        }
+
         RefImage<ColorBGRA> image = RefImage<ColorBGRA>.Wrap(_pixels, _pixelInfo.Width, _pixelInfo.Height, _pixelInfo.RowBytes);
         for (int i = 0; i < leds.Count; i++)
         {
             if (samples.Indices.TryGetValue(leds[i], out int index))
+            {
                 colors[i] = samples.Sampler.Sample(image, index);
+                artemisLeds[i] = samples.ArtemisLeds[index];
+            }
+            else
+                artemisLeds[i] = null;
         }
     }
 
@@ -91,6 +101,7 @@ public sealed class SKTexture : IDisposable
     {
         Dictionary<Led, int> indices = [];
         List<SKRectI> rectangles = [];
+        List<ArtemisLed> artemisLeds = [];
         foreach (ArtemisDevice artemisDevice in devices)
         {
             // Sample the same render-grid-aligned rectangle that layers use to clip and draw the LED
@@ -98,16 +109,20 @@ public sealed class SKTexture : IDisposable
             {
                 SKRectI rectangle = LedSampleRectangle.Create(artemisLed.AbsoluteRectangle, RenderScale, _pixelInfo.Width, _pixelInfo.Height);
                 if (indices.TryGetValue(artemisLed.RgbLed, out int index))
+                {
                     rectangles[index] = rectangle;
+                    artemisLeds[index] = artemisLed;
+                }
                 else
                 {
                     indices[artemisLed.RgbLed] = rectangles.Count;
                     rectangles.Add(rectangle);
+                    artemisLeds.Add(artemisLed);
                 }
             }
         }
 
-        return new LedSamples(indices, new LedColorSampler(rectangles.ToArray()));
+        return new LedSamples(indices, new LedColorSampler(rectangles.ToArray()), artemisLeds.ToArray());
     }
 
     internal void CopyPixelData()
@@ -127,8 +142,8 @@ public sealed class SKTexture : IDisposable
     private bool _hasPixels;
     private LedSamples _leds;
 
-    // Indices and sampler are replaced together so a frame never mixes LEDs of two device states
-    private sealed record LedSamples(Dictionary<Led, int> Indices, LedColorSampler Sampler);
+    // Replaced together so a frame never mixes LEDs of two device states
+    private sealed record LedSamples(Dictionary<Led, int> Indices, LedColorSampler Sampler, ArtemisLed[] ArtemisLeds);
 
     /// <summary>
     ///     Gets the size of the texture in pixels

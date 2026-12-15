@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading;
 using Artemis.Core.DeviceProviders;
 using Artemis.Core.Providers;
 using Artemis.Core.Services;
@@ -20,6 +21,7 @@ public class ArtemisDevice : CorePropertyChanged
     private readonly List<OriginalLed> _originalLeds;
     private readonly Size _originalSize;
     private SKPath? _path;
+    private long _renderedFrames;
     private SKRect _rectangle;
 
     internal ArtemisDevice(IRGBDevice rgbDevice, DeviceProvider deviceProvider)
@@ -131,6 +133,12 @@ public class ArtemisDevice : CorePropertyChanged
     ///     Gets a read only collection containing the LEDs of this device
     /// </summary>
     public ReadOnlyCollection<ArtemisLed> Leds { get; private set; }
+
+    /// <summary>
+    ///     Gets the number of frames that gave the LEDs of this device a new <see cref="ArtemisLed.RenderedColor" />. Compare it
+    ///     with an earlier value to find out whether anything was rendered since, for example to redraw a preview.
+    /// </summary>
+    public long RenderedFrames => Interlocked.Read(ref _renderedFrames);
 
     /// <summary>
     ///     Gets a dictionary containing all the LEDs of this device with their corresponding RGB.NET <see cref="LedId" /> as
@@ -444,6 +452,11 @@ public class ArtemisDevice : CorePropertyChanged
         CreateArtemisLeds(true);
         // Calculate render properties with the new layout
         CalculateRenderProperties();
+    }
+
+    internal void OnColorsRendered()
+    {
+        Interlocked.Increment(ref _renderedFrames);
     }
 
     /// <summary>

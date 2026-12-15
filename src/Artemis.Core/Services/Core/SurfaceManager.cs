@@ -19,6 +19,9 @@ internal sealed class SurfaceManager : ISurfaceRenderer, IDisposable
     private readonly List<ArtemisDevice> _devices = [];
     private readonly RenderOverlays _overlays = new();
 
+    // The Artemis LED of each LED of the device being sampled, only used on the render thread
+    private ArtemisLed?[] _artemisLeds = [];
+
     private SKTexture? _texture;
     private volatile bool _ledsChanged;
 
@@ -225,8 +228,13 @@ internal sealed class SurfaceManager : ISurfaceRenderer, IDisposable
         foreach (IRGBDevice device in context.Devices)
         {
             Span<Color> colors = context.GetColors(device, out LedCollection leds);
-            texture.Sample(leds, colors);
+            if (_artemisLeds.Length < leds.Count)
+                _artemisLeds = new ArtemisLed?[leds.Count];
+            Span<ArtemisLed?> artemisLeds = _artemisLeds.AsSpan(0, leds.Count);
+
+            texture.Sample(leds, colors, artemisLeds);
             _overlays.Apply(device, leds, colors);
+            StoreRenderedColors(colors, artemisLeds);
         }
 
         try
@@ -237,6 +245,28 @@ internal sealed class SurfaceManager : ISurfaceRenderer, IDisposable
         {
             // ignored
         }
+    }
+
+    /// <summary>
+    ///     Keeps the colors for previews, before RGB.NET applies the device's calibration
+    /// </summary>
+    private static void StoreRenderedColors(ReadOnlySpan<Color> colors, Span<ArtemisLed?> artemisLeds)
+    {
+        ArtemisDevice? device = null;
+        for (int i = 0; i < artemisLeds.Length; i++)
+        {
+            ArtemisLed? artemisLed = artemisLeds[i];
+            if (artemisLed == null)
+                continue;
+
+            Color color = colors[i];
+            artemisLed.RenderedColor = new SKColor(color.R8, color.G8, color.B8, color.A8);
+            device ??= artemisLed.Device;
+        }
+
+        device?.OnColorsRendered();
+        // Don't keep LEDs of removed devices alive
+        artemisLeds.Clear();
     }
 
     private void ArtemisDeviceOnDeviceUpdated(object? sender, EventArgs e)

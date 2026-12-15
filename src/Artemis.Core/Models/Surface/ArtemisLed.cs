@@ -58,6 +58,18 @@ public class ArtemisLed : CorePropertyChanged
     /// </summary>
     public ArtemisLedLayout? Layout { get; internal set; }
 
+    /// <summary>
+    ///     Gets the color this LED got in the last rendered frame, including overlays but before the device's calibration
+    ///     (<see cref="ArtemisDevice.RedScale" />, <see cref="ArtemisDevice.GreenScale" /> and <see cref="ArtemisDevice.BlueScale" />).
+    ///     Use it to preview the LED.
+    /// </summary>
+    /// <remarks>
+    ///     It's set on the render thread every frame and doesn't raise <see cref="CorePropertyChanged.PropertyChanged" />, see
+    ///     <see cref="ArtemisDevice.RenderedFrames" /> to find out whether it changed. LEDs that aren't rendered keep their last
+    ///     color.
+    /// </remarks>
+    public SKColor RenderedColor { get; internal set; }
+
     /// <inheritdoc />
     public override string ToString()
     {
