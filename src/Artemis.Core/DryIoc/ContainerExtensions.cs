@@ -41,6 +41,7 @@ public static class ContainerExtensions
         container.Register(Made.Of(_ => ServiceInfo.Of<IPluginSettingsFactory>(), f => f.CreatePluginSettings(Arg.Index<Type>(0)), r => r.Parent.ImplementationType));
         container.Register<IArtemisLoggerFactory, ArtemisLoggerFactory>(Reuse.Singleton);
         container.Register(Made.Of(_ => ServiceInfo.Of<IArtemisLoggerFactory>(), f => f.CreateLogger(Arg.Index<Type>(0)), r => r.Parent.ImplementationType));
+        container.RegisterDelegate<IArtemisLoggerFactory, Microsoft.Extensions.Logging.ILoggerFactory>(f => f.CreateMicrosoftLoggerFactory(), Reuse.Singleton);
     }
 
     /// <summary>

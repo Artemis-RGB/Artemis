@@ -3,14 +3,15 @@ using System.IO;
 using Serilog;
 using Serilog.Core;
 using Serilog.Events;
+using Serilog.Extensions.Logging;
 
 namespace Artemis.Core.DryIoc.Factories;
 
 internal class ArtemisLoggerFactory : IArtemisLoggerFactory
 {
-    internal static readonly LoggingLevelSwitch LoggingLevelSwitch = new(LogEventLevel.Verbose);
+    internal static readonly ArtemisLoggingLevels Levels = new();
 
-    internal static readonly ILogger Logger = new LoggerConfiguration()
+    internal static readonly ILogger Logger = Levels.Apply(new LoggerConfiguration())
         .Enrich.FromLogContext()
         .WriteTo.File(Path.Combine(Constants.LogsFolder, "Artemis log-.log"),
             fileSizeLimitBytes: 5 * 1024 * 1024,
@@ -23,13 +24,18 @@ internal class ArtemisLoggerFactory : IArtemisLoggerFactory
         .WriteTo.Debug()
 #endif
         .WriteTo.Sink<ArtemisSink>()
-        .MinimumLevel.ControlledBy(LoggingLevelSwitch)
         .CreateLogger();
 
     /// <inheritdoc />
     public ILogger CreateLogger(Type type)
     {
         return Logger.ForContext(type);
+    }
+
+    /// <inheritdoc />
+    public Microsoft.Extensions.Logging.ILoggerFactory CreateMicrosoftLoggerFactory()
+    {
+        return new SerilogLoggerFactory(Logger);
     }
 }
 
@@ -45,4 +51,9 @@ internal class ArtemisSink : ILogEventSink
 internal interface IArtemisLoggerFactory
 {
     ILogger CreateLogger(Type type);
+
+    /// <summary>
+    ///     Creates a Microsoft.Extensions.Logging logger factory that writes to the same logger, for libraries such as RGB.NET
+    /// </summary>
+    Microsoft.Extensions.Logging.ILoggerFactory CreateMicrosoftLoggerFactory();
 }
