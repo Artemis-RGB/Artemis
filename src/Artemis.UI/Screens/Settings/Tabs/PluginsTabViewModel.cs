@@ -110,6 +110,10 @@ public partial class PluginsTabViewModel : RoutableScreen
                 .WithSeverity(NotificationSeverity.Success)
                 .Show();
         }
+        catch (ArtemisPluginIncompatibleException e)
+        {
+            await _windowService.ShowConfirmContentDialog("Failed to import plugin", $"{e.PluginInfo.Name} can't be used here. {e.Message}.", "Close", null);
+        }
         catch (Exception e)
         {
             await _windowService.ShowConfirmContentDialog("Failed to import plugin", "Make sure the selected ZIP file is a valid Artemis plugin.\r\n" + e.Message, "Close", null);

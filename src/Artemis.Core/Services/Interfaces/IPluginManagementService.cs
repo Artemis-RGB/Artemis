@@ -46,6 +46,10 @@ public interface IPluginManagementService : IArtemisService, IDisposable
     ///     Loads the plugin located in the provided <paramref name="directory" />
     /// </summary>
     /// <param name="directory">The directory where the plugin is located</param>
+    /// <returns>
+    ///     The loaded plugin, or <see langword="null" /> if it isn't compatible. Its <see cref="PluginInfo" /> is then still
+    ///     listed by <see cref="GetAllPluginInfo" />, with the <see cref="PluginInfo.IncompatibilityReason" />.
+    /// </returns>
     Plugin? LoadPlugin(DirectoryInfo directory);
 
     /// <summary>
@@ -77,6 +81,9 @@ public interface IPluginManagementService : IArtemisService, IDisposable
     /// </summary>
     /// <param name="fileName">The full path to the ZIP file that contains the plugin</param>
     /// <returns>The resulting plugin</returns>
+    /// <exception cref="ArtemisPluginIncompatibleException">
+    ///     Thrown when the plugin isn't compatible, before an installed version of it is removed.
+    /// </exception>
     Plugin? ImportPlugin(string fileName);
 
     /// <summary>

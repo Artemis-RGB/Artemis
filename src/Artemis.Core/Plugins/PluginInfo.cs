@@ -132,7 +132,14 @@ public class PluginInfo : IPrerequisitesSubject
     /// Gets a boolean indicating whether this plugin is compatible with the current operating system and API version
     /// </summary>
     [JsonIgnore]
-    public bool IsCompatible => Platforms.MatchesCurrentOperatingSystem()  && MatchesMinimumVersion();
+    public bool IsCompatible => IncompatibilityReason == null;
+
+    /// <summary>
+    ///     Gets the reason this plugin can't be used with this version of Artemis on the current operating system, or
+    ///     <see langword="null" /> if it is compatible
+    /// </summary>
+    [JsonIgnore]
+    public string? IncompatibilityReason => GetIncompatibilityReason(Constants.CurrentVersion);
 
     /// <inheritdoc />
     [JsonIgnore]
@@ -175,11 +182,6 @@ public class PluginInfo : IPrerequisitesSubject
         if (!VersionUtilities.MeetsMinimumVersion(currentVersion, MinimumVersion))
             return $"This plugin requires Artemis v{MinimumVersion} or later";
         return null;
-    }
-
-    private bool MatchesMinimumVersion()
-    {
-        return VersionUtilities.MeetsMinimumVersion(Constants.CurrentVersion, MinimumVersion);
     }
 
     /// <summary>

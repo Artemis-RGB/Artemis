@@ -289,11 +289,15 @@ internal class PluginManagementService : IPluginManagementService
         // PluginInfo contains the ID which we need to move on
         PluginInfo pluginInfo = CoreJson.Deserialize<PluginInfo>(File.ReadAllText(metadataFile))!;
 
-        if (!pluginInfo.IsCompatible)
-            return null;
-
         if (pluginInfo.Guid == Constants.CorePluginInfo.Guid)
             throw new ArtemisPluginException($"Plugin {pluginInfo} cannot use reserved GUID {pluginInfo.Guid}");
+
+        if (pluginInfo.IncompatibilityReason is { } incompatibilityReason)
+        {
+            _logger.Warning("Not loading plugin {plugin}: {reason}", pluginInfo, incompatibilityReason);
+            RecordIncompatiblePlugin(pluginInfo);
+            return null;
+        }
 
         lock (_plugins)
         {
@@ -558,6 +562,22 @@ internal class PluginManagementService : IPluginManagementService
         OnPluginDisabled(new PluginEventArgs(plugin));
     }
 
+    private void RecordIncompatiblePlugin(PluginInfo pluginInfo)
+    {
+        // Listed so the UI can show why it isn't loaded, unless a loaded plugin with the same GUID is listed already
+        lock (_plugins)
+        {
+            if (_plugins.Any(p => p.Guid == pluginInfo.Guid))
+                return;
+        }
+
+        lock (_pluginInfos)
+        {
+            _pluginInfos.RemoveAll(i => i.Guid == pluginInfo.Guid);
+            _pluginInfos.Add(pluginInfo);
+        }
+    }
+
     public Plugin? ImportPlugin(string fileName)
     {
         DirectoryInfo pluginDirectory = new(Constants.PluginsFolder);
@@ -572,6 +592,9 @@ internal class PluginManagementService : IPluginManagementService
         PluginInfo pluginInfo = CoreJson.Deserialize<PluginInfo>(reader.ReadToEnd())!;
         if (!pluginInfo.Main.EndsWith(".dll"))
             throw new ArtemisPluginException("Main entry in plugin.json must point to a .dll file");
+        // Checked before the version that's installed is removed
+        if (pluginInfo.IncompatibilityReason is { } incompatibilityReason)
+            throw new ArtemisPluginIncompatibleException(pluginInfo, incompatibilityReason);
 
         Plugin? existing = _plugins.FirstOrDefault(p => p.Guid == pluginInfo.Guid);
         if (existing != null)

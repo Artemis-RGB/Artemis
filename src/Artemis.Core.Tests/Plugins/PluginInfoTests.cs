@@ -29,6 +29,18 @@ public class PluginInfoTests
     }
 
     [Fact]
+    public void IncompatibilityReason_ChecksTheRunningArtemis()
+    {
+        PluginInfo compatible = new() {Name = "Test"};
+        PluginInfo incompatible = new() {Name = "Test", Platforms = OtherPlatform};
+
+        compatible.IncompatibilityReason.ShouldBeNull();
+        compatible.IsCompatible.ShouldBeTrue();
+        incompatible.IncompatibilityReason.ShouldBe(incompatible.GetIncompatibilityReason(Constants.CurrentVersion));
+        incompatible.IsCompatible.ShouldBeFalse();
+    }
+
+    [Fact]
     public void GetIncompatibilityReason_PrefersThePlatformOverTheVersion()
     {
         PluginInfo info = new() {Name = "Test", Platforms = OtherPlatform, MinimumVersion = new Version(1, 2026, 1215, 1)};
