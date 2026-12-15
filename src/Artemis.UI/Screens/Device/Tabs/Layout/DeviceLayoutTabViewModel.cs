@@ -59,18 +59,16 @@ public partial class DeviceLayoutTabViewModel : ActivatableViewModelBase
     {
         string fileName = Device.DeviceProvider.GetDeviceLayoutName(Device);
         string layoutDir = Constants.LayoutsFolder;
-        string filePath = Path.Combine(
+        string directory = Path.Combine(
             layoutDir,
             Device.RgbDevice.DeviceInfo.Manufacturer,
-            Device.DeviceType.ToString(),
-            fileName
+            Device.DeviceType.ToString()
         );
-        if (!Directory.Exists(filePath))
-            Directory.CreateDirectory(filePath);
+        Directory.CreateDirectory(directory);
 
         string? result = await _windowService.CreateSaveFileDialog()
             .HavingFilter(f => f.WithExtension("xml").WithName("Artemis layout"))
-            .WithDirectory(filePath)
+            .WithDirectory(directory)
             .WithInitialFileName(fileName)
             .ShowAsync();
 
