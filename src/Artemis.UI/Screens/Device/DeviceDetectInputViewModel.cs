@@ -12,6 +12,7 @@ using Avalonia.Threading;
 using FluentAvalonia.UI.Controls;
 using ReactiveUI;
 using RGB.NET.Core;
+using RGB.NET.Rendering;
 
 namespace Artemis.UI.Screens.Device;
 
@@ -29,7 +30,7 @@ public class DeviceDetectInputViewModel : ContentDialogViewModelBase
         // Create a LED group way at the top
         ListLedGroup ledGroup = new(renderService.Surface, Device.Leds.Select(l => l.RgbLed))
         {
-            Brush = new SolidColorBrush(new Color(255, 255, 0)),
+            Brush = new SolidColorBrush(Color.FromRgb(255, 255, 0)),
             ZIndex = 999
         };
 

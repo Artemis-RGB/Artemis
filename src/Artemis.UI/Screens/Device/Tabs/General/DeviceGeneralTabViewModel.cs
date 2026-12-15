@@ -158,7 +158,7 @@ public partial class DeviceGeneralTabViewModel : ActivatableViewModelBase
         Device.RedScale = RedScale / 100f;
         Device.GreenScale = GreenScale / 100f;
         Device.BlueScale = BlueScale / 100f;
-        Device.RgbDevice.Update(true);
+        Device.RgbDevice.RequestFlush();
     }
 
     public void ResetScaling()
@@ -166,7 +166,7 @@ public partial class DeviceGeneralTabViewModel : ActivatableViewModelBase
         RedScale = _initialRedScale * 100;
         GreenScale = _initialGreenScale * 100;
         BlueScale = _initialBlueScale * 100;
-        Device.RgbDevice.Update(true);
+        Device.RgbDevice.RequestFlush();
     }
 
     private void OnFrameRendering(object? sender, FrameRenderingEventArgs e)

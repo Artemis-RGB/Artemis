@@ -4,7 +4,6 @@ using System.Net.Http.Json;
 using Artemis.Core;
 using Artemis.WebClient.Workshop.Entities;
 using Artemis.WebClient.Workshop.Exceptions;
-using RGB.NET.Layout;
 
 namespace Artemis.WebClient.Workshop.Handlers.UploadHandlers;
 
@@ -26,10 +25,6 @@ public class LayoutEntryUploadHandler : IEntryUploadHandler
             throw new InvalidOperationException("Can only create releases for layouts");
 
         using MemoryStream archiveStream = new();
-        using MemoryStream layoutStream = new();
-
-        source.Layout.RgbLayout.Save(layoutStream);
-        layoutStream.Seek(0, SeekOrigin.Begin);
 
         // Create an archive
         string? layoutPath = Path.GetDirectoryName(source.Layout.FilePath);
@@ -38,9 +33,10 @@ public class LayoutEntryUploadHandler : IEntryUploadHandler
 
         using (ZipArchive archive = new(archiveStream, ZipArchiveMode.Create, true))
         {
-            // Add the layout to the archive
+            // Add the layout file as it is. RGB.NET 4 can only save layouts as JSON, which clients that expect an XML layout can't read.
             ZipArchiveEntry archiveEntry = archive.CreateEntry("layout.xml");
             await using (Stream layoutArchiveStream = archiveEntry.Open())
+            await using (FileStream layoutStream = File.OpenRead(source.Layout.FilePath))
                 await layoutStream.CopyToAsync(layoutArchiveStream, cancellationToken);
 
             List<string> imagePaths = [];

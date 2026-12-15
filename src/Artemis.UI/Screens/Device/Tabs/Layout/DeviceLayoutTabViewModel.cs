@@ -1,10 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
-using System.Xml.Serialization;
+using System.Xml.Linq;
 using Artemis.Core;
 using Artemis.UI.Screens.Device.Layout.LayoutProviders;
 using Artemis.UI.Shared;
@@ -12,7 +14,6 @@ using Artemis.UI.Shared.Services;
 using Artemis.UI.Shared.Services.Builders;
 using PropertyChanged.SourceGenerator;
 using ReactiveUI;
-using RGB.NET.Layout;
 
 namespace Artemis.UI.Screens.Device.Layout;
 
@@ -83,29 +84,8 @@ public partial class DeviceLayoutTabViewModel : ActivatableViewModelBase
         }
         else
         {
-            List<LedLayout> ledLayouts = Device.Leds.Select(x => new LedLayout
-            {
-                Id = x.RgbLed.Id.ToString(),
-                DescriptiveX = x.Rectangle.Left.ToString(),
-                DescriptiveY = x.Rectangle.Top.ToString(),
-                DescriptiveWidth = $"{x.Rectangle.Width}mm",
-                DescriptiveHeight = $"{x.Rectangle.Height}mm"
-            }).ToList();
-
-            DeviceLayout emptyLayout = new()
-            {
-                Author = "Artemis",
-                Type = Device.DeviceType,
-                Vendor = Device.RgbDevice.DeviceInfo.Manufacturer,
-                Model = Device.RgbDevice.DeviceInfo.Model,
-                Width = Device.Rectangle.Width,
-                Height = Device.Rectangle.Height,
-                InternalLeds = ledLayouts
-            };
-
-            XmlSerializer serializer = new(typeof(DeviceLayout));
-            await using StreamWriter writer = new(result);
-            serializer.Serialize(writer, emptyLayout);
+            await using FileStream stream = File.Create(result);
+            await CreateLayoutFromDevice().SaveAsync(stream, SaveOptions.None, CancellationToken.None);
         }
 
         _notificationService.CreateNotification()
@@ -113,6 +93,32 @@ public partial class DeviceLayoutTabViewModel : ActivatableViewModelBase
             .WithTimeout(TimeSpan.FromSeconds(5))
             .WithSeverity(NotificationSeverity.Success)
             .Show();
+    }
+
+    /// <summary>
+    ///     Creates an XML layout of the device as it is now. RGB.NET 4 can only save JSON layouts, which Artemis doesn't load yet.
+    /// </summary>
+    private XDocument CreateLayoutFromDevice()
+    {
+        static string Format(float value) => value.ToString(CultureInfo.InvariantCulture);
+
+        XElement leds = new("Leds", Device.Leds.Select(l => new XElement("Led",
+            new XAttribute("Id", l.RgbLed.Id),
+            new XElement("X", Format(l.Rectangle.Left)),
+            new XElement("Y", Format(l.Rectangle.Top)),
+            new XElement("Width", $"{Format(l.Rectangle.Width)}mm"),
+            new XElement("Height", $"{Format(l.Rectangle.Height)}mm")
+        )));
+
+        return new XDocument(new XElement("Device",
+            new XElement("Author", "Artemis"),
+            new XElement("Type", Device.DeviceType),
+            new XElement("Vendor", Device.RgbDevice.DeviceInfo.Manufacturer),
+            new XElement("Model", Device.RgbDevice.DeviceInfo.Model),
+            new XElement("Width", Format(Device.Rectangle.Width)),
+            new XElement("Height", Format(Device.Rectangle.Height)),
+            leds
+        ));
     }
 
     public void ShowCopiedNotification()
