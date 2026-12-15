@@ -17,6 +17,9 @@ public class DeviceServiceTests : ServiceTestBase
     [Fact]
     public void AddDeviceProvider_AddsItsDevices()
     {
+        // Device providers are started on the render service's surface. Creating the render service applies the render
+        // scale, which recalculates the devices and raises LedsChanged too. In the app it exists before any provider is added.
+        Resolve<IRenderService>();
         List<ArtemisDevice> added = [];
         List<DeviceProviderEventArgs> providersAdded = [];
         int ledsChanged = 0;
@@ -389,7 +392,8 @@ public class DeviceServiceTests : ServiceTestBase
     private RGBSurface AttachToSurface()
     {
         RGBSurface surface = new();
-        surface.Attach(Devices.Devices.Select(d => d.RgbDevice));
+        foreach (ArtemisDevice device in Devices.Devices)
+            surface.Attach(device.RgbDevice);
         return surface;
     }
 }

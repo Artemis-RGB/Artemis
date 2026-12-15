@@ -51,6 +51,7 @@
     </PackageVersion>
     <PackageVersion Include="ReactiveUI.Avalonia" Version="11.3.8" />
     <PackageVersion Include="RGB.NET.Core" Version="[4.0.0-prerelease.1]" />
+    <PackageVersion Include="RGB.NET.Devices.Debug" Version="[4.0.0-prerelease.1]" />
     <PackageVersion Include="RGB.NET.Layout" Version="[4.0.0-prerelease.1]" />
     <PackageVersion Include="RGB.NET.Rendering" Version="[4.0.0-prerelease.1]" />
     <PackageVersion Include="RawInput.Sharp" Version="0.1.3" />

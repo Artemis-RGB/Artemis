@@ -78,7 +78,7 @@ public abstract class ServiceTestBase : IDisposable
     }
 
     /// <summary>
-    ///     Creates fake devices from layout files and adds them through the device service, the way device provider
+    ///     Simulates devices from layout files and adds them through the device service, the way device provider
     ///     plugins add their devices when they are enabled.
     /// </summary>
     /// <param name="layoutPaths">The layouts of the devices, one device per layout, see <see cref="TestLayouts" /></param>
@@ -99,12 +99,9 @@ public abstract class ServiceTestBase : IDisposable
     {
         EnableFeature(deviceProvider);
         foreach (string layoutPath in layoutPaths)
-        {
-            DeviceLayout layout = DeviceLayout.Load(layoutPath) ?? throw new ArgumentException($"Failed to load layout {layoutPath}", nameof(layoutPaths));
-            deviceProvider.CreateDevice(layout, (_, _) => { });
-        }
+            deviceProvider.AddDevice(DeviceLayoutSerializer.Load(layoutPath));
 
-        // The device service initializes the provider again, which recreates the devices from the same layouts
+        // The device service starts the provider, which finds the devices
         Resolve<IDeviceService>().AddDeviceProvider(deviceProvider);
         return deviceProvider;
     }

@@ -465,8 +465,9 @@ public class ProfileActivationTests : ProfileServiceTestBase
         TestLayerBrushProvider brushes = EnableFeature(new TestLayerBrushProvider());
         ProfileConfiguration configuration = ProfileService.CreateProfileConfiguration(General, "Red", "TestTube");
         Profile profile = ProfileService.ActivateProfile(configuration);
-        // The solid test brush is red by default
-        AddLayer<SolidColorTestBrush>(profile, brushes, [led]);
+        // The solid test brush is red by default. Saved like the editor does, adding the devices made the profile service
+        // populate the LEDs of active profiles from storage on the next update
+        AddLayer<SolidColorTestBrush>(profile, brushes, [led]).Save();
         profile.Reset();
         return (configuration, led);
     }

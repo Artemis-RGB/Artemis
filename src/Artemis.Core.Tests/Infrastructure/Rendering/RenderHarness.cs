@@ -14,8 +14,8 @@ using SkiaSharp;
 namespace Artemis.Core.Tests.Infrastructure.Rendering;
 
 /// <summary>
-///     Renders profiles onto fake RGB.NET devices through Artemis' real render pipeline (<see cref="SurfaceManager" />,
-///     <see cref="SKTexture" /> sampling and RGB.NET LED updates) without starting any services or loading plugins.
+///     Renders profiles onto simulated RGB.NET devices through Artemis' real render pipeline (<see cref="SurfaceManager" />,
+///     <see cref="SKTexture" /> sampling and RGB.NET's commit) without starting any services or loading plugins.
 ///     <para>Time is fully controlled by the harness, frames are only rendered when requested.</para>
 /// </summary>
 public sealed class RenderHarness : IRenderer, IDisposable
@@ -53,8 +53,8 @@ public sealed class RenderHarness : IRenderer, IDisposable
         _effectProvider = _plugin.AddFeature(new TestLayerEffectProvider());
         _surfaceManager = new SurfaceManager(this, null, 30, renderScale);
 
-        // RGB.NET swallows exceptions thrown during a surface update, collect them so they can fail the test
-        _surfaceManager.Surface.Exception += args => _renderExceptions.Add(args.Exception);
+        // RGB.NET catches exceptions thrown by renderers, collect them so they can fail the test
+        _surfaceManager.Surface.RendererFailed += (_, args) => _renderExceptions.Add(args.Exception);
     }
 
     /// <summary>
@@ -65,16 +65,17 @@ public sealed class RenderHarness : IRenderer, IDisposable
     /// <summary>
     ///     Adds a fake device based on an RGB.NET layout file, see <see cref="TestLayouts" /> for the layouts shipped with Artemis.
     /// </summary>
-    /// <param name="layoutPath">The path to the layout XML file</param>
+    /// <param name="layoutPath">The path to the layout file</param>
     /// <param name="x">The X position of the device on the surface</param>
     /// <param name="y">The Y position of the device on the surface</param>
     public ArtemisDevice AddDevice(string layoutPath, float x = 0, float y = 0)
     {
-        DeviceLayout layout = DeviceLayout.Load(layoutPath) ?? throw new ArgumentException($"Failed to load layout {layoutPath}", nameof(layoutPath));
+        DeviceLayout layout = DeviceLayoutSerializer.Load(layoutPath);
 
         // One provider per device keeps devices independent of each other
         TestDeviceProvider deviceProvider = _plugin.AddFeature(new TestDeviceProvider());
-        IRGBDevice rgbDevice = deviceProvider.CreateDevice(layout, CaptureLedColor);
+        IRGBDevice rgbDevice = deviceProvider.CreateDevice(layout);
+        rgbDevice.FrameCommitted += CaptureLedColors;
 
         ArtemisDevice device = new(rgbDevice, deviceProvider) {X = x, Y = y};
         _devices.Add(device);
@@ -246,8 +247,8 @@ public sealed class RenderHarness : IRenderer, IDisposable
         _renderExceptions.Clear();
         try
         {
-            // Synchronously runs SurfaceManager's update which calls back into Render and PostRender below
-            _surfaceManager.Surface.Update(true);
+            // Synchronously runs a frame, SurfaceManager calls back into Render and PostRender below
+            _surfaceManager.Surface.Update();
         }
         finally
         {
@@ -257,7 +258,7 @@ public sealed class RenderHarness : IRenderer, IDisposable
         if (_renderExceptions.Count > 0)
             throw new AggregateException("The surface threw exceptions while rendering", _renderExceptions);
 
-        // LEDs that were not sent a color this frame keep showing their previous color, like real hardware
+        // Devices that are no longer on the surface keep showing their previous color, like real hardware
         Dictionary<ArtemisLed, SKColor> ledColors = _devices
             .SelectMany(d => d.Leds)
             .ToDictionary(l => l, l => _deviceColors.TryGetValue(l.RgbLed, out SKColor color) ? color : SKColors.Transparent);
@@ -331,9 +332,14 @@ public sealed class RenderHarness : IRenderer, IDisposable
         _lastCanvas = SKBitmap.FromImage(snapshot);
     }
 
-    private void CaptureLedColor(Led led, Color color)
+    private void CaptureLedColors(IRGBDevice device, DeviceFrameCommittedEventArgs args)
     {
-        // Called by the test device when the surface flushes LEDs, these are the colors the hardware would receive
-        _deviceColors[led] = new SKColor(color.GetR(), color.GetG(), color.GetB(), color.GetA());
+        // Raised by RGB.NET when a frame is committed to the device, these are the colors the hardware receives: color
+        // corrected, composited over black and rounded to what the device can show
+        for (int i = 0; i < args.Leds.Count; i++)
+        {
+            Color color = args.Output[i];
+            _deviceColors[args.Leds[i]] = new SKColor(color.R8, color.G8, color.B8, color.A8);
+        }
     }
 }

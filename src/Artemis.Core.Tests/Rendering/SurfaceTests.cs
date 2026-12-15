@@ -198,21 +198,21 @@ public class SurfaceTests : RenderTestBase
     }
 
     [Fact]
-    public void DeviceAtANegativePosition_LedsOutsideTheTextureReceiveNothing()
+    public void DeviceAtANegativePosition_LedsOutsideTheTextureAreOff()
     {
         ArtemisDevice outside = Harness.AddDevice(TestLayouts.KeyboardIso, -500, 0);
 
         using RenderFrame frame = Harness.Render(canvas => Fill(canvas, SKRect.Create(-1000, -1000, 3000, 3000), SKColors.Red));
         SaveOutput(frame);
 
-        // The texture starts at the origin, sample rectangles are clamped to it so LEDs beyond it get no color (#906).
-        // Before that they made SKTexture throw, which broke the frame for every device
+        // The texture starts at the origin, sample rectangles are clamped to it so LEDs beyond it get no color and are off
+        // (#906). Before that they made SKTexture throw, which broke the frame for every device
         frame.GetColor(Keyboard, LedId.Keyboard_A).ShouldBeColor(SKColors.Red);
-        outside.Leds.Where(l => l.AbsoluteRectangle.Right <= 0).ShouldAllBe(l => frame.LedColors[l] == SKColors.Transparent);
+        outside.Leds.Where(l => l.AbsoluteRectangle.Right <= 0).ShouldAllBe(l => frame.LedColors[l] == SKColors.Black);
     }
 
     [Fact]
-    public void SurfaceBeyondTheMaximumTextureSize_LedsOutsideTheTextureReceiveNothing()
+    public void SurfaceBeyondTheMaximumTextureSize_LedsOutsideTheTextureAreOff()
     {
         // At a render scale of 0.5 the 4096 pixel texture limit is reached at 8192 surface units
         ArtemisDevice outside = Harness.AddDevice(TestLayouts.KeyboardIso, 9000, 0);
@@ -221,7 +221,7 @@ public class SurfaceTests : RenderTestBase
 
         frame.Canvas.Width.ShouldBe(4096);
         frame.GetColor(Keyboard, LedId.Keyboard_A).ShouldBeColor(SKColors.Red);
-        outside.Leds.ShouldAllBe(l => frame.LedColors[l] == SKColors.Transparent);
+        outside.Leds.ShouldAllBe(l => frame.LedColors[l] == SKColors.Black);
     }
 
     #endregion
