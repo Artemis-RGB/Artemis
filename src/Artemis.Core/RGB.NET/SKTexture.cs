@@ -27,12 +27,24 @@ public sealed class SKTexture : ITexture, IDisposable
         Canvas = Surface.Canvas;
         _readback = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul));
 
+        List<SKRectI> rectangles = [];
         foreach (ArtemisDevice artemisDevice in devices)
         {
             // Sample the same render-grid-aligned rectangle that layers use to clip and draw the LED
             foreach (ArtemisLed artemisLed in artemisDevice.Leds)
-                _ledRects[artemisLed.RgbLed] = LedSampleRectangle.Create(artemisLed.AbsoluteRectangle, scale, width, height);
+            {
+                SKRectI rectangle = LedSampleRectangle.Create(artemisLed.AbsoluteRectangle, scale, width, height);
+                if (_ledIndices.TryGetValue(artemisLed.RgbLed, out int index))
+                    rectangles[index] = rectangle;
+                else
+                {
+                    _ledIndices[artemisLed.RgbLed] = rectangles.Count;
+                    rectangles.Add(rectangle);
+                }
+            }
         }
+
+        _sampler = new LedColorSampler(rectangles.ToArray());
     }
 
     #endregion
@@ -41,50 +53,8 @@ public sealed class SKTexture : ITexture, IDisposable
     {
         if (!_hasPixels) return Color.Transparent;
 
-        SKRectI skRectI = _ledRects[renderTarget.Led];
-
-        if (skRectI.Width <= 0 || skRectI.Height <= 0)
-            return Color.Transparent;
-
-        return AveragePixels(_readback, skRectI);
-    }
-
-    internal static unsafe Color AveragePixels(SKBitmap bitmap, SKRectI rectangle)
-    {
-        int left = Math.Max(0, rectangle.Left);
-        int top = Math.Max(0, rectangle.Top);
-        int right = Math.Min(bitmap.Width, rectangle.Right);
-        int bottom = Math.Min(bitmap.Height, rectangle.Bottom);
-        if (left >= right || top >= bottom)
-            return Color.Transparent;
-
-        byte* pixels = (byte*)bitmap.GetPixels().ToPointer();
-        if (pixels == null)
-            return Color.Transparent;
-
-        long blue = 0;
-        long green = 0;
-        long red = 0;
-        long alpha = 0;
-        int rowBytes = bitmap.RowBytes;
-        for (int y = top; y < bottom; y++)
-        {
-            byte* pixel = pixels + y * rowBytes + left * 4;
-            for (int x = left; x < right; x++, pixel += 4)
-            {
-                blue += pixel[0];
-                green += pixel[1];
-                red += pixel[2];
-                alpha += pixel[3];
-            }
-        }
-
-        float count = (right - left) * (bottom - top);
-        return new ColorBGRA(
-            (byte)MathF.Round(blue / count),
-            (byte)MathF.Round(green / count),
-            (byte)MathF.Round(red / count),
-            (byte)MathF.Round(alpha / count)).ToColor();
+        int index = _ledIndices[renderTarget.Led];
+        return _sampler.Sample(_readback.GetPixelSpan(), _readback.Width, _readback.Height, _readback.RowBytes, index).ToColor();
     }
 
     /// <inheritdoc />
@@ -123,7 +93,8 @@ public sealed class SKTexture : ITexture, IDisposable
 
     private readonly SKBitmap _readback;
     private bool _hasPixels;
-    private readonly Dictionary<Led, SKRectI> _ledRects = [];
+    private readonly Dictionary<Led, int> _ledIndices = [];
+    private readonly LedColorSampler _sampler;
 
     /// <inheritdoc />
     public Size Size { get; }
