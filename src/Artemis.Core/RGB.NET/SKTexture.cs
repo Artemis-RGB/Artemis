@@ -54,15 +54,11 @@ public sealed class SKTexture : IDisposable
         if (!_hasPixels) return;
 
         LedSamples samples = _leds;
+        RefImage<ColorBGRA> image = RefImage<ColorBGRA>.Wrap(_pixels, _pixelInfo.Width, _pixelInfo.Height, _pixelInfo.RowBytes);
         for (int i = 0; i < leds.Count; i++)
         {
-            if (!samples.Indices.TryGetValue(leds[i], out int index))
-                continue;
-
-            // The pixels are premultiplied, so their average is the canvas composited over black. It's handed over as opaque,
-            // otherwise RGB.NET would apply the alpha a second time.
-            ColorBGRA color = samples.Sampler.Sample(_pixels, _pixelInfo.Width, _pixelInfo.Height, _pixelInfo.RowBytes, index);
-            colors[i] = Color.FromArgb(byte.MaxValue, color.R, color.G, color.B);
+            if (samples.Indices.TryGetValue(leds[i], out int index))
+                colors[i] = samples.Sampler.Sample(image, index);
         }
     }
 

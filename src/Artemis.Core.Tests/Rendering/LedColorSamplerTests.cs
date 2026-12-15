@@ -1,4 +1,5 @@
 using HPPH;
+using RGB.NET.Core;
 using SkiaSharp;
 
 namespace Artemis.Core.Tests.Rendering;
@@ -12,25 +13,27 @@ public class LedColorSamplerTests
     private const int Height = 48;
     // Rows are padded, the padding is filled with white so reading it would show up in the averages
     private const int RowBytes = Width * 4 + 12;
+    // Averages are returned unrounded, so they must match the exact average up to float precision (in byte steps)
+    private const double Precision = 0.001;
 
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
     [InlineData(3)]
-    public void SampleAll_MatchesAReferenceAverage_OnRandomImages(int seed)
+    public void SampleAll_MatchesTheExactAverage_OnRandomImages(int seed)
     {
         Random random = new(seed);
         byte[] pixels = CreateImage(random);
         SKRectI[] rectangles = Enumerable.Range(0, 200).Select(_ => RandomRectangle(random)).ToArray();
         LedColorSampler sampler = new(rectangles);
-        ColorBGRA[] colors = new ColorBGRA[rectangles.Length];
+        Color[] colors = new Color[rectangles.Length];
 
-        sampler.SampleAll(pixels, Width, Height, RowBytes, colors);
+        sampler.SampleAll(Wrap(pixels), colors);
 
         for (int i = 0; i < rectangles.Length; i++)
         {
-            colors[i].ShouldBe(ReferenceAverage(pixels, rectangles[i]), $"rectangle {rectangles[i]}");
-            sampler.Sample(pixels, Width, Height, RowBytes, i).ShouldBe(colors[i]);
+            ShouldBeAverage(colors[i], ReferenceAverage(pixels, rectangles[i]), $"rectangle {rectangles[i]}");
+            sampler.Sample(Wrap(pixels), i).ShouldBe(colors[i]);
         }
     }
 
@@ -40,9 +43,9 @@ public class LedColorSamplerTests
         byte[] pixels = CreateImage(new Random(4));
         int offset = 7 * RowBytes + 5 * 4;
 
-        ColorBGRA color = LedColorSampler.Average(pixels, Width, Height, RowBytes, new SKRectI(5, 7, 6, 8));
+        Color color = LedColorSampler.Average(Wrap(pixels), new SKRectI(5, 7, 6, 8));
 
-        color.ShouldBe(new ColorBGRA(pixels[offset], pixels[offset + 1], pixels[offset + 2], pixels[offset + 3]));
+        ShouldBeAverage(color, [pixels[offset], pixels[offset + 1], pixels[offset + 2]]);
     }
 
     [Fact]
@@ -51,9 +54,9 @@ public class LedColorSamplerTests
         byte[] pixels = CreateImage(new Random(5));
         int offset = (Height - 1) * RowBytes + (Width - 1) * 4;
 
-        ColorBGRA color = LedColorSampler.Average(pixels, Width, Height, RowBytes, new SKRectI(Width - 1, Height - 1, Width, Height));
+        Color color = LedColorSampler.Average(Wrap(pixels), new SKRectI(Width - 1, Height - 1, Width, Height));
 
-        color.ShouldBe(new ColorBGRA(pixels[offset], pixels[offset + 1], pixels[offset + 2], pixels[offset + 3]));
+        ShouldBeAverage(color, [pixels[offset], pixels[offset + 1], pixels[offset + 2]]);
     }
 
     [Fact]
@@ -61,9 +64,9 @@ public class LedColorSamplerTests
     {
         byte[] pixels = CreateImage(new Random(6));
 
-        ColorBGRA color = LedColorSampler.Average(pixels, Width, Height, RowBytes, new SKRectI(Width - 3, -5, Width + 10, 4));
+        Color color = LedColorSampler.Average(Wrap(pixels), new SKRectI(Width - 3, -5, Width + 10, 4));
 
-        color.ShouldBe(ReferenceAverage(pixels, new SKRectI(Width - 3, 0, Width, 4)));
+        ShouldBeAverage(color, ReferenceAverage(pixels, new SKRectI(Width - 3, 0, Width, 4)));
     }
 
     [Theory]
@@ -72,33 +75,48 @@ public class LedColorSamplerTests
     [InlineData(-10, -10, 0, 0)]
     [InlineData(Width, 0, Width + 5, 5)]
     [InlineData(0, Height, 5, Height + 5)]
-    public void EmptyRectangleOrRectangleOutsideTheImage_IsTransparentBlack(int left, int top, int right, int bottom)
+    public void EmptyRectangleOrRectangleOutsideTheImage_IsBlack(int left, int top, int right, int bottom)
     {
         byte[] pixels = CreateImage(new Random(7));
 
-        LedColorSampler.Average(pixels, Width, Height, RowBytes, new SKRectI(left, top, right, bottom)).ShouldBe(default(ColorBGRA));
+        LedColorSampler.Average(Wrap(pixels), new SKRectI(left, top, right, bottom)).ShouldBe(new Color(1f, 0f, 0f, 0f));
     }
 
-    [Theory]
-    [InlineData(1, 2, 2)]
-    [InlineData(2, 3, 2)]
-    [InlineData(1, 1, 1)]
-    public void Averages_AreRoundedToTheNearestEvenValueOnTies(byte first, byte second, byte expected)
+    [Fact]
+    public void Averages_AreNotRounded_RGBNetRoundsThemWhenWritingTheDevice()
     {
         byte[] pixels = new byte[RowBytes * Height];
-        pixels.AsSpan(0, 4).Fill(first);
-        pixels.AsSpan(4, 4).Fill(second);
+        pixels.AsSpan(0, 4).Fill(1);
+        pixels.AsSpan(4, 4).Fill(2);
 
-        LedColorSampler.Average(pixels, Width, Height, RowBytes, new SKRectI(0, 0, 2, 1)).ShouldBe(new ColorBGRA(expected, expected, expected, expected));
+        Color color = LedColorSampler.Average(Wrap(pixels), new SKRectI(0, 0, 2, 1));
+
+        ShouldBeAverage(color, [1.5, 1.5, 1.5]);
+        color.R8.ShouldBe((byte) 2);
+    }
+
+    [Fact]
+    public void Colors_AreOpaque_WhateverThePixelsAlpha()
+    {
+        byte[] pixels = CreateImage(new Random(8));
+        Color[] colors = new Color[20];
+        LedColorSampler sampler = new(Enumerable.Range(0, colors.Length).Select(i => SKRectI.Create(i, i, 3, 2)).ToArray());
+
+        sampler.SampleAll(Wrap(pixels), colors);
+
+        colors.ShouldAllBe(c => c.A == 1f);
     }
 
     [Fact]
     public void SampleAll_WithTooFewColors_Throws()
     {
         LedColorSampler sampler = new([new SKRectI(0, 0, 1, 1), new SKRectI(1, 1, 2, 2)]);
+        byte[] pixels = new byte[RowBytes * Height];
 
-        Should.Throw<ArgumentException>(() => sampler.SampleAll(new byte[RowBytes * Height], Width, Height, RowBytes, new ColorBGRA[1]));
+        Should.Throw<ArgumentException>(() => sampler.SampleAll(Wrap(pixels), new Color[1]));
     }
+
+    private static RefImage<ColorBGRA> Wrap(byte[] pixels) => RefImage<ColorBGRA>.Wrap(pixels, Width, Height, RowBytes);
 
     private static byte[] CreateImage(Random random)
     {
@@ -119,20 +137,31 @@ public class LedColorSamplerTests
         return SKRectI.Create(left, top, width, height);
     }
 
-    private static ColorBGRA ReferenceAverage(byte[] pixels, SKRectI rectangle)
+    /// <summary>
+    ///     The exact average of the blue, green and red channels, in byte steps
+    /// </summary>
+    private static double[] ReferenceAverage(byte[] pixels, SKRectI rectangle)
     {
         SKRectI inside = SKRectI.Intersect(rectangle, new SKRectI(0, 0, Width, Height));
-        if (inside.IsEmpty)
-            return default;
+        // Intersect reports an overlap of zero width as not empty
+        if (inside.Width <= 0 || inside.Height <= 0)
+            return [0, 0, 0];
 
-        double[] sums = new double[4];
+        double[] sums = new double[3];
         for (int y = inside.Top; y < inside.Bottom; y++)
         for (int x = inside.Left; x < inside.Right; x++)
-        for (int channel = 0; channel < 4; channel++)
+        for (int channel = 0; channel < 3; channel++)
             sums[channel] += pixels[y * RowBytes + x * 4 + channel];
 
         int count = inside.Width * inside.Height;
-        byte Channel(int channel) => (byte) Math.Round(sums[channel] / count, MidpointRounding.ToEven);
-        return new ColorBGRA(Channel(0), Channel(1), Channel(2), Channel(3));
+        return sums.Select(s => s / count).ToArray();
+    }
+
+    private static void ShouldBeAverage(Color actual, double[] blueGreenRed, string? context = null)
+    {
+        actual.A.ShouldBe(1f, context);
+        ((double) actual.B * 255).ShouldBe(blueGreenRed[0], Precision, context);
+        ((double) actual.G * 255).ShouldBe(blueGreenRed[1], Precision, context);
+        ((double) actual.R * 255).ShouldBe(blueGreenRed[2], Precision, context);
     }
 }
