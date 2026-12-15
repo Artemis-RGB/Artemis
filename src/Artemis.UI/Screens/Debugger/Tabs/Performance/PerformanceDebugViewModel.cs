@@ -1,6 +1,9 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Linq;
+using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
@@ -19,6 +22,8 @@ public partial class PerformanceDebugViewModel : ActivatableViewModelBase
     private readonly IRenderService _renderService;
     private readonly IPluginManagementService _pluginManagementService;
     private readonly DispatcherTimer _updateTimer;
+    private readonly Dictionary<(string Name, string Source), PerformanceDebugMetricViewModel> _metrics = new();
+    private RgbNetMetricsCollector? _metricsCollector;
     [Notify] private double _currentFps;
     [Notify] private string? _renderer;
     [Notify] private int _renderHeight;
@@ -38,6 +43,7 @@ public partial class PerformanceDebugViewModel : ActivatableViewModelBase
         _updateTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => Update());
 
         DisplayName = "Performance";
+        ResetMetrics = ReactiveCommand.Create(ExecuteResetMetrics);
 
         this.WhenActivated(disposables =>
         {
@@ -56,11 +62,15 @@ public partial class PerformanceDebugViewModel : ActivatableViewModelBase
 
             HandleActivation();
             PopulateItems();
+            _metricsCollector = new RgbNetMetricsCollector();
             _updateTimer.Start();
 
             Disposable.Create(() =>
             {
                 _updateTimer.Stop();
+                _metricsCollector?.Dispose();
+                _metricsCollector = null;
+                ClearMetrics();
                 Items.Clear();
                 HandleDeactivation();
             }).DisposeWith(disposables);
@@ -68,6 +78,9 @@ public partial class PerformanceDebugViewModel : ActivatableViewModelBase
     }
 
     public ObservableCollection<PerformanceDebugPluginViewModel> Items { get; } = [];
+    public ObservableCollection<PerformanceDebugMetricViewModel> Durations { get; } = [];
+    public ObservableCollection<PerformanceDebugMetricViewModel> Counters { get; } = [];
+    public ReactiveCommand<Unit, Unit> ResetMetrics { get; }
     
     private void HandleActivation()
     {
@@ -106,6 +119,55 @@ public partial class PerformanceDebugViewModel : ActivatableViewModelBase
 
         foreach (PerformanceDebugPluginViewModel viewModel in Items)
             viewModel.Update();
+
+        UpdateMetrics();
+    }
+
+    private void UpdateMetrics()
+    {
+        if (_metricsCollector == null)
+            return;
+
+        long timestamp = Stopwatch.GetTimestamp();
+        foreach (RgbNetMetric metric in _metricsCollector.GetMetrics())
+        {
+            if (_metrics.TryGetValue((metric.Name, metric.Source), out PerformanceDebugMetricViewModel? viewModel))
+            {
+                viewModel.Update(metric, timestamp);
+                continue;
+            }
+
+            viewModel = new PerformanceDebugMetricViewModel(metric, timestamp);
+            _metrics.Add((metric.Name, metric.Source), viewModel);
+            InsertSorted(metric.IsDuration ? Durations : Counters, viewModel);
+        }
+    }
+
+    private static void InsertSorted(ObservableCollection<PerformanceDebugMetricViewModel> collection, PerformanceDebugMetricViewModel viewModel)
+    {
+        int index = 0;
+        while (index < collection.Count && Compare(collection[index], viewModel) < 0)
+            index++;
+        collection.Insert(index, viewModel);
+
+        static int Compare(PerformanceDebugMetricViewModel a, PerformanceDebugMetricViewModel b)
+        {
+            int result = string.CompareOrdinal(a.Name, b.Name);
+            return result != 0 ? result : string.Compare(a.Source, b.Source, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private void ExecuteResetMetrics()
+    {
+        _metricsCollector?.Reset();
+        ClearMetrics();
+    }
+
+    private void ClearMetrics()
+    {
+        _metrics.Clear();
+        Durations.Clear();
+        Counters.Clear();
     }
 
     private void RenderServiceOnFrameRendered(object? sender, FrameRenderedEventArgs e)
