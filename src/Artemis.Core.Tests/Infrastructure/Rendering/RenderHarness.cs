@@ -85,13 +85,29 @@ public sealed class RenderHarness : IRenderer, IDisposable
     }
 
     /// <summary>
-    ///     Removes the device from the surface, like disabling a device in Artemis does.
+    ///     Shows the given color on the given LEDs until the returned overlay is disposed, like identifying a device does.
     /// </summary>
     public IDisposable AddOverlay(IEnumerable<ArtemisLed> leds, SKColor color)
     {
         return _surfaceManager.AddOverlay(leds, color);
     }
 
+    /// <summary>
+    ///     Changes the render scale while rendering, the way changing the render scale setting does.
+    /// </summary>
+    public void SetRenderScale(float renderScale)
+    {
+        // RenderService first updates the multiplier, which makes DeviceService snap the LED rectangles again, then hands the
+        // new scale to the surface manager
+        RenderScale.SetRenderScaleMultiplier((int) (1 / renderScale));
+        foreach (ArtemisDevice device in _devices)
+            device.CalculateRenderProperties();
+        _surfaceManager.UpdateRenderScale(renderScale);
+    }
+
+    /// <summary>
+    ///     Removes the device from the surface, like disabling a device in Artemis does.
+    /// </summary>
     public void RemoveDevice(ArtemisDevice device)
     {
         _surfaceManager.RemoveDevices([device]);

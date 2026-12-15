@@ -235,6 +235,55 @@ public class SurfaceTests : RenderTestBase
 
     #endregion
 
+    #region Layouts
+
+    [Fact]
+    public void ApplyingALayoutWithOtherLeds_SamplesItsLedsFromTheNextFrame()
+    {
+        // The keyboard comes from the ANSI layout, the ISO layout adds two LEDs, removes Backslash and gives Enter another
+        // shape and position
+        SKRect ansiEnter = Led(LedId.Keyboard_Enter).AbsoluteRectangle;
+        Harness.Render(canvas => Fill(canvas, ansiEnter, SKColors.Red)).Dispose();
+
+        Keyboard.ApplyLayout(new ArtemisLayout(TestLayouts.KeyboardIso), true, true);
+        SKRect isoEnter = Led(LedId.Keyboard_Enter).AbsoluteRectangle;
+        SKRect nonUsBackslash = Led(LedId.Keyboard_NonUsBackslash).AbsoluteRectangle;
+        using RenderFrame frame = Harness.Render(canvas =>
+        {
+            Fill(canvas, isoEnter, SKColors.Blue);
+            Fill(canvas, nonUsBackslash, SKColors.Lime);
+        });
+        SaveOutput(frame);
+
+        isoEnter.ShouldNotBe(ansiEnter);
+        Keyboard.GetLed(LedId.Keyboard_Backslash, false).ShouldBeNull();
+        frame.GetColor(Keyboard, LedId.Keyboard_Enter).ShouldBeColor(SKColors.Blue);
+        frame.GetColor(Keyboard, LedId.Keyboard_NonUsBackslash).ShouldBeColor(SKColors.Lime);
+    }
+
+    [Fact]
+    public void ClearingALayout_SamplesTheLedsOfTheDeviceProviderAgain()
+    {
+        SKRect ansiEnter = Led(LedId.Keyboard_Enter).AbsoluteRectangle;
+        Keyboard.ApplyLayout(new ArtemisLayout(TestLayouts.KeyboardIso), true, true);
+        Harness.Render(_ => { }).Dispose();
+
+        Keyboard.ApplyLayout(null, false, false);
+        using RenderFrame frame = Harness.Render(canvas =>
+        {
+            Fill(canvas, ansiEnter, SKColors.Blue);
+            Fill(canvas, Led(LedId.Keyboard_Backslash).AbsoluteRectangle, SKColors.Lime);
+        });
+        SaveOutput(frame);
+
+        Keyboard.GetLed(LedId.Keyboard_NonUsBackslash, false).ShouldBeNull();
+        Led(LedId.Keyboard_Enter).AbsoluteRectangle.ShouldBe(ansiEnter);
+        frame.GetColor(Keyboard, LedId.Keyboard_Enter).ShouldBeColor(SKColors.Blue);
+        frame.GetColor(Keyboard, LedId.Keyboard_Backslash).ShouldBeColor(SKColors.Lime);
+    }
+
+    #endregion
+
     #region Color correction
 
     [Theory]

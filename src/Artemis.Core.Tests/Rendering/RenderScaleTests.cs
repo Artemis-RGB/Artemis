@@ -69,6 +69,57 @@ public class RenderScaleTests
                                        l.AbsoluteRectangle.Width % multiplier == 0 && l.AbsoluteRectangle.Height % multiplier == 0);
     }
 
+    public static TheoryData<float, int, int> ChangedCanvasSizes => new()
+    {
+        // From the default of 0.5, see CanvasSizes
+        {1f, 442, 144},
+        {0.25f, 111, 36}
+    };
+
+    [Theory]
+    [MemberData(nameof(ChangedCanvasSizes))]
+    public void ChangingTheRenderScale_RecreatesTheCanvasAtTheNewSize(float renderScale, int width, int height)
+    {
+        using RenderHarness harness = new();
+        harness.AddDevice(TestLayouts.KeyboardAnsi);
+        harness.Render(_ => { }).Dispose();
+        SKTexture before = harness.LastTexture.ShouldNotBeNull();
+
+        harness.SetRenderScale(renderScale);
+        using RenderFrame frame = harness.Render(_ => { });
+
+        harness.LastTexture.ShouldNotBeSameAs(before);
+        frame.Canvas.Width.ShouldBe(width);
+        frame.Canvas.Height.ShouldBe(height);
+    }
+
+    [Theory]
+    [MemberData(nameof(ChangedCanvasSizes))]
+    public void ChangingTheRenderScale_SamplesLedsAtTheNewScale(float renderScale, int _, int __)
+    {
+        using RenderHarness harness = new();
+        ArtemisDevice keyboard = harness.AddDevice(TestLayouts.KeyboardAnsi);
+        harness.Render(_ => { }).Dispose();
+
+        harness.SetRenderScale(renderScale);
+        int multiplier = (int) (1 / renderScale);
+        keyboard.Leds.ShouldAllBe(l => l.AbsoluteRectangle.Left % multiplier == 0 && l.AbsoluteRectangle.Top % multiplier == 0 &&
+                                       l.AbsoluteRectangle.Width % multiplier == 0 && l.AbsoluteRectangle.Height % multiplier == 0);
+        (LedId Led, SKColor Color)[] fills = [(LedId.Keyboard_A, SKColors.Red), (LedId.Keyboard_Enter, SKColors.Blue), (LedId.Keyboard_Space, SKColors.Yellow)];
+        using RenderFrame frame = harness.Render(canvas =>
+        {
+            foreach ((LedId led, SKColor color) in fills)
+            {
+                using SKPaint paint = new() {Color = color};
+                canvas.DrawRect(keyboard.GetLed(led, false)!.AbsoluteRectangle, paint);
+            }
+        });
+
+        foreach ((LedId led, SKColor color) in fills)
+            frame.GetColor(keyboard, led).ShouldBeColor(color, 2, led.ToString());
+        frame.GetColor(keyboard, LedId.Keyboard_S).ShouldBeColor(SKColors.Black);
+    }
+
     [Fact]
     public void LowRenderScale_RoundsThinDetailUpToWholeCanvasPixels()
     {
