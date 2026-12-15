@@ -27,9 +27,22 @@ public interface IRenderService : IArtemisService
     bool IsPaused { get; set; }
     
     /// <summary>
-    ///     The time the last frame took to render
+    ///     Gets the time Artemis took for the last frame: updating and drawing modules and profiles, and sampling the LED
+    ///     colors from the canvas
+    /// </summary>
+    TimeSpan RenderTime { get; }
+
+    /// <summary>
+    ///     Gets the time the last whole frame took: <see cref="RenderTime" /> plus RGB.NET's color correction and handing the
+    ///     colors to the devices
     /// </summary>
     TimeSpan FrameTime { get; }
+
+    /// <summary>
+    ///     Gets the number of frames skipped since rendering started because frames took longer than the target frame rate
+    ///     allows
+    /// </summary>
+    long SkippedFrames { get; }
 
     /// <summary>
     ///     The amount of frames rendered each second

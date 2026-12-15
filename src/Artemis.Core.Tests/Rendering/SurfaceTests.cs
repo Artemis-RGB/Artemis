@@ -224,6 +224,15 @@ public class SurfaceTests : RenderTestBase
         outside.Leds.ShouldAllBe(l => frame.LedColors[l] == SKColors.Black);
     }
 
+    [Fact]
+    public void LastRenderDuration_IncludesDrawingTheCanvas()
+    {
+        using RenderFrame frame = Harness.Render(_ => Thread.Sleep(20));
+
+        Harness.LastRenderDuration.ShouldBeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(20));
+        Harness.LastRenderDuration.ShouldBeLessThan(TimeSpan.FromSeconds(5));
+    }
+
     #endregion
 
     #region Color correction

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using Artemis.Core.SkiaSharp;
 using Microsoft.Extensions.Logging;
 using RGB.NET.Core;
@@ -24,6 +26,7 @@ internal sealed class SurfaceManager : ISurfaceRenderer, IDisposable
 
     private SKTexture? _texture;
     private volatile bool _ledsChanged;
+    private long _lastRenderDurationTicks;
 
     public SurfaceManager(IRenderer renderer, IManagedGraphicsContext? graphicsContext, int targetFrameRate, float renderScale, ILoggerFactory? loggerFactory = null)
     {
@@ -46,6 +49,21 @@ internal sealed class SurfaceManager : ISurfaceRenderer, IDisposable
     public RGBSurface Surface { get; }
 
     public bool IsPaused { get; private set; }
+
+    /// <summary>
+    ///     Gets the time Artemis took for the last frame: drawing the canvas and sampling the LED colors from it
+    /// </summary>
+    public TimeSpan LastRenderDuration => TimeSpan.FromTicks(Volatile.Read(ref _lastRenderDurationTicks));
+
+    /// <summary>
+    ///     Gets the time the last whole frame took, including RGB.NET's color correction and handing the colors to the devices
+    /// </summary>
+    public TimeSpan LastFrameDuration => _updateTrigger.LastFrameDuration;
+
+    /// <summary>
+    ///     Gets the number of frames skipped since the start because a frame took longer than the target frame rate allows
+    /// </summary>
+    public long SkippedFrames => _updateTrigger.SkippedFrames;
 
     /// <summary>
     ///     Shows a color on the given LEDs on top of the rendered frame until the returned object is disposed
@@ -201,6 +219,7 @@ internal sealed class SurfaceManager : ISurfaceRenderer, IDisposable
     /// <inheritdoc />
     void ISurfaceRenderer.Render(in FrameContext context)
     {
+        long start = Stopwatch.GetTimestamp();
         SKTexture texture = GetTexture();
 
         // Prepare a canvas
@@ -236,6 +255,8 @@ internal sealed class SurfaceManager : ISurfaceRenderer, IDisposable
             _overlays.Apply(device, leds, colors);
             StoreRenderedColors(colors, artemisLeds);
         }
+
+        Volatile.Write(ref _lastRenderDurationTicks, Stopwatch.GetElapsedTime(start).Ticks);
 
         try
         {

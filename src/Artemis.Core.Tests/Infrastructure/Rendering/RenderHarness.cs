@@ -331,6 +331,11 @@ public sealed class RenderHarness : IRenderer, IDisposable
     internal SKTexture? LastTexture { get; private set; }
 
     /// <summary>
+    ///     Gets the time the surface manager reports for drawing and sampling the last frame
+    /// </summary>
+    internal TimeSpan LastRenderDuration => _surfaceManager.LastRenderDuration;
+
+    /// <summary>
     ///     Occurs on the render thread after a frame was rendered, like <see cref="Services.IRenderService.FrameRendered" />
     /// </summary>
     internal event EventHandler<FrameRenderedEventArgs>? FrameRendered;

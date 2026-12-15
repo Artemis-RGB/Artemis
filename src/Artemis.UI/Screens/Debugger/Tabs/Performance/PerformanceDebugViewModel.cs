@@ -4,13 +4,13 @@ using System.Linq;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
+using System.Threading;
 using Artemis.Core;
 using Artemis.Core.Services;
 using Artemis.UI.Shared;
 using Avalonia.Threading;
 using PropertyChanged.SourceGenerator;
 using ReactiveUI;
-using SkiaSharp;
 
 namespace Artemis.UI.Screens.Debugger.Performance;
 
@@ -23,6 +23,13 @@ public partial class PerformanceDebugViewModel : ActivatableViewModelBase
     [Notify] private string? _renderer;
     [Notify] private int _renderHeight;
     [Notify] private int _renderWidth;
+    [Notify] private double _renderTime;
+    [Notify] private double _frameTime;
+    [Notify] private long _skippedFrames;
+
+    // Written on the render thread, shown by the update timer
+    private int _canvasWidth;
+    private int _canvasHeight;
 
     public PerformanceDebugViewModel(IRenderService renderService, IPluginManagementService pluginManagementService)
     {
@@ -90,16 +97,20 @@ public partial class PerformanceDebugViewModel : ActivatableViewModelBase
 
     private void Update()
     {
+        CurrentFps = _renderService.FrameRate;
+        RenderWidth = Volatile.Read(ref _canvasWidth);
+        RenderHeight = Volatile.Read(ref _canvasHeight);
+        RenderTime = _renderService.RenderTime.TotalMilliseconds;
+        FrameTime = _renderService.FrameTime.TotalMilliseconds;
+        SkippedFrames = _renderService.SkippedFrames;
+
         foreach (PerformanceDebugPluginViewModel viewModel in Items)
             viewModel.Update();
     }
 
     private void RenderServiceOnFrameRendered(object? sender, FrameRenderedEventArgs e)
     {
-        CurrentFps = _renderService.FrameRate;
-        SKImageInfo bitmapInfo = e.ImageInfo;
-
-        RenderHeight = bitmapInfo.Height;
-        RenderWidth = bitmapInfo.Width;
+        Volatile.Write(ref _canvasWidth, e.ImageInfo.Width);
+        Volatile.Write(ref _canvasHeight, e.ImageInfo.Height);
     }
 }
