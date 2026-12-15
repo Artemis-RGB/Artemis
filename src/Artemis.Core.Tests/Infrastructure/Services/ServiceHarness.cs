@@ -46,7 +46,7 @@ public sealed class ServiceHarness : IDisposable
 
         // The real registrations use the database and log folder in your Artemis data folder
         Container.RegisterDelegate(CreateDbContext, Reuse.Transient, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-        Container.Register<ILoggerFactory, TestLoggerFactory>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        Container.Register<IArtemisLoggerFactory, TestLoggerFactory>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         // Remember profile services so their profiles can be disposed, see Dispose
         Container.RegisterInitializer<ProfileService>((service, _) => _profileServices.Add(service));

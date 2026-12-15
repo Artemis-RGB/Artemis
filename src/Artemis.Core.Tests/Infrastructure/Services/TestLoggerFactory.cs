@@ -8,7 +8,7 @@ namespace Artemis.Core.Tests.Infrastructure.Services;
 /// <summary>
 ///     Creates loggers that write to the output of the running test instead of to log files in the Artemis data folder.
 /// </summary>
-internal sealed class TestLoggerFactory : ILoggerFactory
+internal sealed class TestLoggerFactory : IArtemisLoggerFactory
 {
     private readonly ILogger _logger = new LoggerConfiguration()
         .MinimumLevel.Debug()

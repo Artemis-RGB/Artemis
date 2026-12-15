@@ -6,7 +6,7 @@ using Serilog.Events;
 
 namespace Artemis.Core.DryIoc.Factories;
 
-internal class LoggerFactory : ILoggerFactory
+internal class ArtemisLoggerFactory : IArtemisLoggerFactory
 {
     internal static readonly LoggingLevelSwitch LoggingLevelSwitch = new(LogEventLevel.Verbose);
 
@@ -42,7 +42,7 @@ internal class ArtemisSink : ILogEventSink
     }
 }
 
-internal interface ILoggerFactory
+internal interface IArtemisLoggerFactory
 {
     ILogger CreateLogger(Type type);
 }

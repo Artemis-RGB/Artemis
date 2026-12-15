@@ -20,7 +20,7 @@ public sealed class TimedUpdateRegistration : IDisposable
 
     internal TimedUpdateRegistration(PluginFeature feature, TimeSpan interval, Action<double> action, string? name)
     {
-        _logger = LoggerFactory.Logger.ForContext<TimedUpdateRegistration>();
+        _logger = ArtemisLoggerFactory.Logger.ForContext<TimedUpdateRegistration>();
 
         Feature = feature;
         Interval = interval;
@@ -35,7 +35,7 @@ public sealed class TimedUpdateRegistration : IDisposable
 
     internal TimedUpdateRegistration(PluginFeature feature, TimeSpan interval, Func<double, Task> asyncAction, string? name)
     {
-        _logger = LoggerFactory.Logger.ForContext<TimedUpdateRegistration>();
+        _logger = ArtemisLoggerFactory.Logger.ForContext<TimedUpdateRegistration>();
 
         Feature = feature;
         Interval = interval;
