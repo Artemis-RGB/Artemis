@@ -56,7 +56,13 @@
                                        Kind="MultiplyCircle"
                                        Foreground="#D64848"
                                        ToolTip.Tip="No layout found"/>
-                <avalonia:MaterialIcon IsVisible="{CompiledBinding Entry, Converter={x:Static ObjectConverters.IsNotNull}}"
+                <avalonia:MaterialIcon IsVisible="{CompiledBinding IncompatibilityReason, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                       Width="28" 
+                                       Height="28" 
+                                       Kind="CloudAlert"
+                                       Foreground="#DAA520"
+                                       ToolTip.Tip="{CompiledBinding IncompatibilityReason}"/>
+                <avalonia:MaterialIcon IsVisible="{CompiledBinding Installed}"
                                        Width="28" 
                                        Height="28" 
                                        Kind="CloudCheck"

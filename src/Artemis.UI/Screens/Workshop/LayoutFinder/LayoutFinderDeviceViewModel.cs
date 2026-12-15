@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Artemis.Core;
 using Artemis.Core.Services;
+using Artemis.UI.Extensions;
 using Artemis.UI.Shared;
 using Artemis.UI.Shared.Utilities;
 using Artemis.WebClient.Workshop;
@@ -27,6 +28,8 @@ public partial class LayoutFinderDeviceViewModel : ViewModelBase
     [Notify] private bool _hasLayout;
     [Notify] private bool _searchPending = true;
     [Notify] private bool _noLayoutFound;
+    [Notify] private bool _installed;
+    [Notify] private string? _incompatibilityReason;
 
     [Notify] private IEntrySummary? _entry;
     [Notify] private IRelease? _release;
@@ -112,6 +115,12 @@ public partial class LayoutFinderDeviceViewModel : ViewModelBase
         InstalledEntry? installedEntry = _workshopService.GetInstalledEntry(entry.Id);
         if (installedEntry == null)
         {
+            if (!release.IsCompatible())
+            {
+                IncompatibilityReason = $"A layout was found but it requires Artemis v{release.MinimumVersion} or later";
+                return;
+            }
+
             EntryInstallResult result = await _workshopService.InstallEntry(entry, release, new Progress<StreamProgress>(), CancellationToken.None);
             installedEntry = result.Entry;
         }
@@ -121,6 +130,7 @@ public partial class LayoutFinderDeviceViewModel : ViewModelBase
             _layoutProvider.ConfigureDevice(Device, installedEntry);
             _deviceService.SaveDevice(Device);
             _deviceService.LoadDeviceLayout(Device);
+            Installed = true;
         }
     }
 
