@@ -48,7 +48,7 @@ internal class PluginManagementService : IPluginManagementService
     }
 
     /// <summary>
-    ///     Registers <see cref="ResolveLoadedAssemblyIgnoringVersion" /> on the given load context, once per context. Plugins share the
+    ///     Registers <see cref="ResolveLoadedAssembly" /> on the given load context, once per context. Plugins share the
     ///     default context, so registering it for every plugin would add another handler with every plugin that loads.
     /// </summary>
     /// <returns><see langword="true" /> if the resolver was registered; <see langword="false" /> if it already was.</returns>
@@ -60,16 +60,27 @@ internal class PluginManagementService : IPluginManagementService
                 return false;
         }
 
-        context.Resolving += ResolveLoadedAssemblyIgnoringVersion;
+        context.Resolving += ResolveLoadedAssembly;
         return true;
     }
 
     /// <summary>
-    ///     When resolving failed, uses an assembly that is already loaded into the context, ignoring its version.
+    ///     When resolving failed, uses an assembly that is already loaded into the context, if it is the requested version or
+    ///     newer. A plugin built against a newer version of a library than Artemis comes with then fails to load that library,
+    ///     instead of running against the older one and failing on members it doesn't have.
     /// </summary>
-    internal static Assembly? ResolveLoadedAssemblyIgnoringVersion(AssemblyLoadContext context, AssemblyName assemblyName)
+    internal static Assembly? ResolveLoadedAssembly(AssemblyLoadContext context, AssemblyName assemblyName)
     {
-        return context.Assemblies.FirstOrDefault(a => a.GetName().Name == assemblyName.Name);
+        foreach (Assembly assembly in context.Assemblies)
+        {
+            AssemblyName loadedName = assembly.GetName();
+            if (!string.Equals(loadedName.Name, assemblyName.Name, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (assemblyName.Version == null || loadedName.Version >= assemblyName.Version)
+                return assembly;
+        }
+
+        return null;
     }
 
     public List<DirectoryInfo> AdditionalPluginDirectories { get; } = [];
