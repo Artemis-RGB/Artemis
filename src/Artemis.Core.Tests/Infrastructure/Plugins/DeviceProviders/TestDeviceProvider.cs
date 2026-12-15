@@ -8,6 +8,11 @@ namespace Artemis.Core.Tests.Infrastructure.Plugins.DeviceProviders;
 /// <summary>
 ///     A device provider feature that provides devices simulated from layout files by RGB.NET's debug provider. The devices
 ///     go through the same update path as real devices, only the write to the hardware is left out.
+///     <para>
+///         Enabled through the plugin management service it works like a device provider plugin: every enable creates a new
+///         RGB.NET provider with the devices added so far, see <see cref="AddDevice" />. Tests that don't use the Artemis
+///         services create devices with <see cref="CreateDevice" /> instead.
+///     </para>
 /// </summary>
 public class TestDeviceProvider : DeviceProvider
 {
@@ -15,7 +20,7 @@ public class TestDeviceProvider : DeviceProvider
     private static int _instances;
 
     private readonly List<DeviceLayout> _layouts = [];
-    private DebugDeviceProvider? _rgbDeviceProvider;
+    private DebugDeviceProvider? _standaloneProvider;
 
     public TestDeviceProvider()
     {
@@ -28,55 +33,81 @@ public class TestDeviceProvider : DeviceProvider
     /// </summary>
     public string Name { get; }
 
-    public override IRGBDeviceProvider RgbDeviceProvider => GetRgbDeviceProvider();
+    /// <summary>
+    ///     Gets the number of RGB.NET providers created so far, one per enable
+    /// </summary>
+    public int CreatedProviders { get; private set; }
 
     /// <summary>
-    ///     Adds a device simulated from the provided layout. It shows up when the provider is started, or right away if it
+    ///     Gets the context the last RGB.NET provider was created with
+    /// </summary>
+    public DeviceProviderContext? LastContext { get; private set; }
+
+    /// <summary>
+    ///     Gets the last RGB.NET provider created, also after the feature let go of it
+    /// </summary>
+    public DebugDeviceProvider? LastRgbDeviceProvider { get; private set; }
+
+    /// <summary>
+    ///     Gets or sets a boolean indicating whether the next RGB.NET provider can't reach its devices when it starts, like a
+    ///     vendor service that isn't running
+    /// </summary>
+    public bool FailNextStart { get; set; }
+
+    /// <summary>
+    ///     Adds a device simulated from the provided layout. It shows up when the provider is enabled, or right away if it
     ///     already runs.
     /// </summary>
     /// <returns>The ID the device gets</returns>
-    public DeviceId AddDevice(DeviceLayout layout)
+    public DeviceId? AddDevice(DeviceLayout layout)
     {
-        DebugDeviceProvider provider = GetRgbDeviceProvider();
         _layouts.Add(layout);
-        return provider.SimulateArrive(layout, GetHardwareKey(_layouts.Count - 1));
+        return (RgbDeviceProvider as DebugDeviceProvider)?.SimulateArrive(layout, GetHardwareKey(_layouts.Count - 1));
     }
 
     /// <summary>
-    ///     Adds a device simulated from the provided layout, starts the provider if needed and waits for the device.
+    ///     Creates a device simulated from the provided layout on an RGB.NET provider of its own, without enabling the feature
+    ///     or using the device service, and waits for it.
     /// </summary>
     public IRGBDevice CreateDevice(DeviceLayout layout)
     {
-        DeviceId id = AddDevice(layout);
-        DebugDeviceProvider provider = GetRgbDeviceProvider();
-        if (provider.State == ProviderState.Stopped)
-            provider.StartAsync().GetAwaiter().GetResult();
+        _standaloneProvider ??= new DebugDeviceProvider(new DebugDeviceProviderOptions {Name = Name});
+        _layouts.Add(layout);
+        DeviceId id = _standaloneProvider.SimulateArrive(layout, GetHardwareKey(_layouts.Count - 1));
+        if (_standaloneProvider.State == ProviderState.Stopped)
+            _standaloneProvider.StartAsync().GetAwaiter().GetResult();
 
-        return Wait.Until(() => provider.Devices.FirstOrDefault(d => d.Id == id), DeviceTimeout)
+        return Wait.Until(() => _standaloneProvider.Devices.FirstOrDefault(d => d.Id == id), DeviceTimeout)
                ?? throw new TimeoutException($"The device {id} did not show up within {DeviceTimeout}");
     }
 
-    public override void Enable()
+    protected override IRGBDeviceProvider CreateRgbDeviceProvider(DeviceProviderContext context)
     {
-    }
+        CreatedProviders++;
+        LastContext = context;
 
-    public override void Disable()
-    {
-        // Like device provider plugins do, the next enable gets a new RGB.NET provider with the same devices
-        _rgbDeviceProvider?.Dispose();
-        _rgbDeviceProvider = null;
-    }
-
-    private DebugDeviceProvider GetRgbDeviceProvider()
-    {
-        if (_rgbDeviceProvider != null)
-            return _rgbDeviceProvider;
-
-        _rgbDeviceProvider = new DebugDeviceProvider(new DebugDeviceProviderOptions {Name = Name});
+        DebugDeviceProvider provider = new(context.Configure(new DebugDeviceProviderOptions {Name = Name}), context.LoggerFactory);
         for (int i = 0; i < _layouts.Count; i++)
-            _rgbDeviceProvider.SimulateArrive(_layouts[i], GetHardwareKey(i));
+            provider.SimulateArrive(_layouts[i], GetHardwareKey(i));
+        if (FailNextStart)
+        {
+            FailNextStart = false;
+            provider.SimulateSessionLost();
+        }
 
-        return _rgbDeviceProvider;
+        LastRgbDeviceProvider = provider;
+        return provider;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _standaloneProvider?.Dispose();
+            _standaloneProvider = null;
+        }
+
+        base.Dispose(disposing);
     }
 
     private static string GetHardwareKey(int index)

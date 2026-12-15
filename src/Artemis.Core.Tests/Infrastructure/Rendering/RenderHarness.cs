@@ -74,7 +74,7 @@ public sealed class RenderHarness : IRenderer, IDisposable
         DeviceLayout layout = DeviceLayoutSerializer.Load(layoutPath);
 
         // One provider per device keeps devices independent of each other
-        TestDeviceProvider deviceProvider = _plugin.AddFeature(new TestDeviceProvider());
+        TestDeviceProvider deviceProvider = _plugin.RegisterFeature(new TestDeviceProvider());
         IRGBDevice rgbDevice = deviceProvider.CreateDevice(layout);
         rgbDevice.FrameCommitted += CaptureLedColors;
 

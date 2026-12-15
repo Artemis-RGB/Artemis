@@ -1,20 +1,29 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
+using Artemis.Core.Services;
 using RGB.NET.Core;
 
 namespace Artemis.Core.DeviceProviders;
 
 /// <inheritdoc />
 /// <summary>
-///     Allows you to implement and register your own device provider
+///     Allows you to implement and register your own device provider.
+///     <para>
+///         Every time the feature is enabled, Artemis creates a new RGB.NET provider through
+///         <see cref="CreateRgbDeviceProvider" />, starts it and adds its devices. Disabling the feature removes the devices
+///         and stops and disposes the RGB.NET provider again. <see cref="PluginFeature.Enable" /> runs before the RGB.NET
+///         provider is created and <see cref="PluginFeature.Disable" /> after it is disposed, overriding them is optional.
+///     </para>
 /// </summary>
 public abstract class DeviceProvider : PluginFeature
 {
     /// <summary>
-    ///     The RGB.NET device provider backing this Artemis device provider
+    ///     Gets the RGB.NET device provider backing this Artemis device provider, or <see langword="null" /> while the feature
+    ///     is disabled
     /// </summary>
-    public abstract IRGBDeviceProvider RgbDeviceProvider { get; }
+    public IRGBDeviceProvider? RgbDeviceProvider { get; private set; }
 
     /// <summary>
     ///     A boolean indicating whether this device provider detects the physical layout of connected keyboards.
@@ -121,5 +130,82 @@ public abstract class DeviceProvider : PluginFeature
     /// </summary>
     public virtual void Suspend()
     {
+    }
+
+    /// <summary>
+    ///     Creates the RGB.NET provider for this device provider. Called every time the feature is enabled, RGB.NET providers
+    ///     can't be started again once stopped. Pass the context's <see cref="DeviceProviderContext.LoggerFactory" /> to the
+    ///     provider and configure its options with <see cref="DeviceProviderContext.Configure{T}" />.
+    ///     <para>Don't start the provider, Artemis starts it and adds its devices.</para>
+    /// </summary>
+    /// <param name="context">The logger factory, time provider and plugin folder for the RGB.NET provider.</param>
+    /// <returns>A new RGB.NET provider that hasn't been started.</returns>
+    protected abstract IRGBDeviceProvider CreateRgbDeviceProvider(DeviceProviderContext context);
+
+    /// <inheritdoc />
+    public override void Enable()
+    {
+    }
+
+    /// <inheritdoc />
+    public override void Disable()
+    {
+    }
+
+    internal override void InternalEnable()
+    {
+        Enable();
+
+        DeviceService deviceService = GetDeviceService();
+        DeviceProviderContext context = new(
+            Plugin.Resolve<Microsoft.Extensions.Logging.ILoggerFactory>(),
+            TimeProvider.System,
+            Plugin.Directory
+        );
+
+        IRGBDeviceProvider rgbDeviceProvider = CreateRgbDeviceProvider(context);
+        RgbDeviceProvider = rgbDeviceProvider;
+        try
+        {
+            deviceService.AddDeviceProvider(this);
+        }
+        catch
+        {
+            RgbDeviceProvider = null;
+            DisposeRgbDeviceProvider(rgbDeviceProvider);
+            throw;
+        }
+    }
+
+    internal override void InternalDisable()
+    {
+        if (!IsEnabled)
+            return;
+
+        IRGBDeviceProvider? rgbDeviceProvider = RgbDeviceProvider;
+        try
+        {
+            if (rgbDeviceProvider != null)
+                GetDeviceService().RemoveDeviceProvider(this);
+        }
+        finally
+        {
+            RgbDeviceProvider = null;
+            if (rgbDeviceProvider != null)
+                DisposeRgbDeviceProvider(rgbDeviceProvider);
+            Disable();
+        }
+    }
+
+    private DeviceService GetDeviceService()
+    {
+        return Plugin.Resolve<IDeviceService>() as DeviceService
+               ?? throw new ArtemisPluginException(Plugin, "Device providers can only be enabled with Artemis' own device service");
+    }
+
+    private static void DisposeRgbDeviceProvider(IRGBDeviceProvider rgbDeviceProvider)
+    {
+        // On the thread pool, so a caller on the UI thread can't deadlock the wait
+        Task.Run(() => rgbDeviceProvider.DisposeAsync().AsTask()).GetAwaiter().GetResult();
     }
 }

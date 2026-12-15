@@ -312,12 +312,12 @@ public class ProfileActivationTests : ProfileServiceTestBase
         IReadOnlyCollection<ArtemisLed> original = layer.Leds;
 
         // Devices change on other threads, the LEDs a frame renders only change when the profiles update
-        deviceService.RemoveDeviceProvider(deviceProvider);
+        DisableFeature(deviceProvider);
         layer.Leds.ShouldBeSameAs(original);
         ProfileService.UpdateProfiles(0);
         layer.Leds.ShouldBeEmpty();
 
-        deviceService.AddDeviceProvider(deviceProvider);
+        EnableFeature(deviceProvider);
         layer.Leds.ShouldBeEmpty();
         ProfileService.UpdateProfiles(0);
         layer.Leds.Count.ShouldBe(3);
@@ -337,7 +337,7 @@ public class ProfileActivationTests : ProfileServiceTestBase
         ProfileService.ActivateProfile(focus);
         ProfileService.FocusProfile = focus;
 
-        deviceService.RemoveDeviceProvider(deviceProvider);
+        DisableFeature(deviceProvider);
         ProfileService.UpdateProfiles(0);
 
         // Only the focus profile updates, but every active profile gets the new LEDs

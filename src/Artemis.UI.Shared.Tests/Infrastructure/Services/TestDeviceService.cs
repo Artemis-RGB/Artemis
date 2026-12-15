@@ -18,8 +18,6 @@ public class TestDeviceService : IDeviceService
     public IReadOnlyCollection<DeviceProvider> SuspendedDeviceProviders { get; } = [];
 
     public void IdentifyDevice(ArtemisDevice device) => throw new NotSupportedException();
-    public void AddDeviceProvider(DeviceProvider deviceProvider) => throw new NotSupportedException();
-    public void RemoveDeviceProvider(DeviceProvider deviceProvider) => throw new NotSupportedException();
     public void AutoArrangeDevices(bool leftHanded) => throw new NotSupportedException();
     public void LoadDeviceLayout(ArtemisDevice device) => throw new NotSupportedException();
     public void EnableDevice(ArtemisDevice device) => throw new NotSupportedException();

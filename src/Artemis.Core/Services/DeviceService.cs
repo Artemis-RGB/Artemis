@@ -55,11 +55,15 @@ internal class DeviceService : IDeviceService
         BlinkDevice(device);
     }
 
-    /// <inheritdoc />
-    public void AddDeviceProvider(DeviceProvider deviceProvider)
+    /// <summary>
+    ///     Starts the RGB.NET provider of the given device provider and adds its devices. Called by the
+    ///     <see cref="DeviceProvider" /> base class when the feature is enabled.
+    /// </summary>
+    internal void AddDeviceProvider(DeviceProvider deviceProvider)
     {
         _logger.Verbose("[AddDeviceProvider] Adding {DeviceProvider}", deviceProvider.GetType().Name);
-        IRGBDeviceProvider rgbDeviceProvider = deviceProvider.RgbDeviceProvider;
+        IRGBDeviceProvider rgbDeviceProvider = deviceProvider.RgbDeviceProvider
+                                               ?? throw new ArtemisPluginException($"Device provider {deviceProvider.GetType().Name} has no RGB.NET provider");
 
         try
         {
@@ -96,7 +100,7 @@ internal class DeviceService : IDeviceService
             List<ArtemisDevice> addedDevices = [];
             foreach (IRGBDevice rgbDevice in rgbDeviceProvider.Devices)
             {
-                ArtemisDevice artemisDevice = GetArtemisDevice(rgbDevice);
+                ArtemisDevice artemisDevice = GetArtemisDevice(rgbDevice, deviceProvider);
                 addedDevices.Add(artemisDevice);
                 _devices.Add(artemisDevice);
                 if (artemisDevice.IsEnabled)
@@ -121,8 +125,11 @@ internal class DeviceService : IDeviceService
         }
     }
 
-    /// <inheritdoc />
-    public void RemoveDeviceProvider(DeviceProvider deviceProvider)
+    /// <summary>
+    ///     Removes the devices of the given device provider and stops its RGB.NET provider. Called by the
+    ///     <see cref="DeviceProvider" /> base class when the feature is disabled, which disposes the RGB.NET provider afterwards.
+    /// </summary>
+    internal void RemoveDeviceProvider(DeviceProvider deviceProvider)
     {
         _logger.Verbose("[RemoveDeviceProvider] Pausing rendering to remove {DeviceProvider}", deviceProvider.GetType().Name);
         List<ArtemisDevice> toRemove = _devices.Where(a => a.DeviceProvider.Id == deviceProvider.Id).ToList();
@@ -145,7 +152,8 @@ internal class DeviceService : IDeviceService
             UpdateLeds();
 
             _logger.Verbose("[RemoveDeviceProvider] Stopping device provider");
-            StopDeviceProvider(deviceProvider.RgbDeviceProvider);
+            if (deviceProvider.RgbDeviceProvider != null)
+                StopDeviceProvider(deviceProvider.RgbDeviceProvider);
         }
         catch (Exception e)
         {
@@ -372,11 +380,10 @@ internal class DeviceService : IDeviceService
         };
     }
 
-    private ArtemisDevice GetArtemisDevice(IRGBDevice rgbDevice)
+    private ArtemisDevice GetArtemisDevice(IRGBDevice rgbDevice, DeviceProvider deviceProvider)
     {
         string deviceIdentifier = rgbDevice.GetDeviceIdentifier();
         DeviceEntity? deviceEntity = _deviceRepository.Get(deviceIdentifier);
-        DeviceProvider deviceProvider = _pluginManagementService.GetDeviceProviderByDevice(rgbDevice);
 
         ArtemisDevice device;
         if (deviceEntity != null)

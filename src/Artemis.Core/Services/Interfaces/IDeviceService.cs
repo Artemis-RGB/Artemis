@@ -31,18 +31,6 @@ public interface IDeviceService : IArtemisService
     void IdentifyDevice(ArtemisDevice device);
 
     /// <summary>
-    ///     Adds the given device provider and its devices.
-    /// </summary>
-    /// <param name="deviceProvider"></param>
-    void AddDeviceProvider(DeviceProvider deviceProvider);
-
-    /// <summary>
-    ///     Removes the given device provider and its devices.
-    /// </summary>
-    /// <param name="deviceProvider"></param>
-    void RemoveDeviceProvider(DeviceProvider deviceProvider);
-
-    /// <summary>
     ///     Applies auto-arranging logic to the surface
     /// </summary>
     /// <param name="leftHanded"></param>

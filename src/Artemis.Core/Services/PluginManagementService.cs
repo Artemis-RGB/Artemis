@@ -130,7 +130,7 @@ internal class PluginManagementService : IPluginManagementService
     // TODO: move to a more appropriate service
     public DeviceProvider GetDeviceProviderByDevice(IRGBDevice rgbDevice)
     {
-        return GetFeaturesOfType<DeviceProvider>().First(d => d.RgbDeviceProvider.Devices.Contains(rgbDevice));
+        return GetFeaturesOfType<DeviceProvider>().First(d => d.RgbDeviceProvider?.Devices.Contains(rgbDevice) == true);
     }
 
     public Plugin? GetCallingPlugin()
