@@ -36,10 +36,13 @@ public class DevicesTabViewModel : RoutableScreen
         {
             GetDevices();
 
+            // Device events are raised on the thread that added or removed the device
             Observable.FromEventPattern<DeviceEventArgs>(x => _deviceService.DeviceAdded += x, x => _deviceService.DeviceAdded -= x)
+                .ObserveOn(RxApp.MainThreadScheduler)
                 .Subscribe(d => AddDevice(d.EventArgs.Device))
                 .DisposeWith(disposables);
             Observable.FromEventPattern<DeviceEventArgs>(x => _deviceService.DeviceRemoved += x, x => _deviceService.DeviceRemoved -= x)
+                .ObserveOn(RxApp.MainThreadScheduler)
                 .Subscribe(d => RemoveDevice(d.EventArgs.Device))
                 .DisposeWith(disposables);
         });

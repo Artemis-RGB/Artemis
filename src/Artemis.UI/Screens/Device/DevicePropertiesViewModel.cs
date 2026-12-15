@@ -8,6 +8,7 @@ using Artemis.Core.Services;
 using Artemis.UI.DryIoc.Factories;
 using Artemis.UI.Shared;
 using PropertyChanged.SourceGenerator;
+using Avalonia.Threading;
 using ReactiveUI;
 using RGB.NET.Core;
 using SkiaSharp;
@@ -48,19 +49,26 @@ public partial class DevicePropertiesViewModel : DialogViewModelBase<object>
     public ObservableCollection<ActivatableViewModelBase> Tabs { get; }
     public ReactiveCommand<Unit, Unit> ClearSelectedLeds { get; }
 
+    // Device events are raised on the thread that added or removed the device
     private void DeviceServiceOnDeviceAdded(object? sender, DeviceEventArgs e)
     {
-        if (e.Device.Identifier != Device.Identifier || Device == e.Device)
-            return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (e.Device.Identifier != Device.Identifier || Device == e.Device)
+                return;
 
-        Device = e.Device;
-        AddTabs();
+            Device = e.Device;
+            AddTabs();
+        });
     }
 
     private void DeviceServiceOnDeviceRemoved(object? sender, DeviceEventArgs e)
     {
-        Tabs.Clear();
-        SelectedLeds.Clear();
+        Dispatcher.UIThread.Post(() =>
+        {
+            Tabs.Clear();
+            SelectedLeds.Clear();
+        });
     }
 
     private void AddTabs()

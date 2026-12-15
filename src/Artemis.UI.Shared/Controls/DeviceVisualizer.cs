@@ -200,7 +200,8 @@ public class DeviceVisualizer : Control
 
     private void DeviceUpdated(object? sender, EventArgs e)
     {
-        Dispatcher.UIThread.Invoke(SetupForDevice, DispatcherPriority.Background);
+        // Raised on whatever thread changed the device, don't block it while the UI thread is busy
+        Dispatcher.UIThread.Post(() => _ = SetupForDevice(), DispatcherPriority.Background);
     }
 
     #region Properties
