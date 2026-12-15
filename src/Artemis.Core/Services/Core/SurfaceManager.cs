@@ -17,6 +17,7 @@ internal sealed class SurfaceManager : ISurfaceRenderer, IDisposable
     private readonly IRenderer _renderer;
     private readonly TimerUpdateTrigger _updateTrigger;
     private readonly List<ArtemisDevice> _devices = [];
+    private readonly RenderOverlays _overlays = new();
 
     private SKTexture? _texture;
     private volatile bool _ledsChanged;
@@ -42,6 +43,14 @@ internal sealed class SurfaceManager : ISurfaceRenderer, IDisposable
     public RGBSurface Surface { get; }
 
     public bool IsPaused { get; private set; }
+
+    /// <summary>
+    ///     Shows a color on the given LEDs on top of the rendered frame until the returned object is disposed
+    /// </summary>
+    public IDisposable AddOverlay(IEnumerable<ArtemisLed> leds, SKColor color)
+    {
+        return _overlays.Add(leds, color);
+    }
 
     public void AddDevices(IEnumerable<ArtemisDevice> devices)
     {
@@ -217,6 +226,7 @@ internal sealed class SurfaceManager : ISurfaceRenderer, IDisposable
         {
             Span<Color> colors = context.GetColors(device, out LedCollection leds);
             texture.Sample(leds, colors);
+            _overlays.Apply(device, leds, colors);
         }
 
         try

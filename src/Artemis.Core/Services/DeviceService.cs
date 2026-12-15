@@ -9,8 +9,8 @@ using Artemis.Core.Services.Models;
 using Artemis.Storage.Entities.Surface;
 using Artemis.Storage.Repositories.Interfaces;
 using RGB.NET.Core;
-using RGB.NET.Rendering;
 using Serilog;
+using SkiaSharp;
 
 namespace Artemis.Core.Services;
 
@@ -52,7 +52,7 @@ internal class DeviceService : IDeviceService
     /// <inheritdoc />
     public void IdentifyDevice(ArtemisDevice device)
     {
-        BlinkDevice(device, 0);
+        BlinkDevice(device);
     }
 
     /// <inheritdoc />
@@ -393,28 +393,20 @@ internal class DeviceService : IDeviceService
         return device;
     }
 
-    private void BlinkDevice(ArtemisDevice device, int blinkCount)
+    private void BlinkDevice(ArtemisDevice device)
     {
-        RGBSurface surface = _renderService.Value.Surface;
+        IRenderService renderService = _renderService.Value;
 
-        // Create a LED group way at the top
-        ListLedGroup ledGroup = new(surface, device.Leds.Select(l => l.RgbLed))
-        {
-            Brush = new SolidColorBrush(Color.FromRgb(255, 255, 255)),
-            ZIndex = 999
-        };
-
-        // After 200ms, detach the LED group
+        // Six times white for 200ms, with 200ms in between
         Task.Run(async () =>
         {
-            await Task.Delay(200);
-            ledGroup.Detach();
-
-            if (blinkCount < 5)
+            for (int blink = 0; blink < 6; blink++)
             {
-                // After another 200ms, start over, repeat six times
-                await Task.Delay(200);
-                BlinkDevice(device, blinkCount + 1);
+                if (blink > 0)
+                    await Task.Delay(200);
+
+                using (renderService.AddOverlay(device.Leds, SKColors.White))
+                    await Task.Delay(200);
             }
         });
     }

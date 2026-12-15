@@ -86,6 +86,11 @@ public sealed class RenderHarness : IRenderer, IDisposable
     /// <summary>
     ///     Removes the device from the surface, like disabling a device in Artemis does.
     /// </summary>
+    public IDisposable AddOverlay(IEnumerable<ArtemisLed> leds, SKColor color)
+    {
+        return _surfaceManager.AddOverlay(leds, color);
+    }
+
     public void RemoveDevice(ArtemisDevice device)
     {
         _surfaceManager.RemoveDevices([device]);

@@ -76,6 +76,12 @@ internal class RenderService : IRenderService, IRenderer, IDisposable
     public TimeSpan FrameTime { get; private set; }
 
     /// <inheritdoc />
+    public IDisposable AddOverlay(IEnumerable<ArtemisLed> leds, SKColor color)
+    {
+        return _surfaceManager.AddOverlay(leds, color);
+    }
+
+    /// <inheritdoc />
     public void Render(SKCanvas canvas, double delta)
     {
         _frameStopWatch.Restart();
