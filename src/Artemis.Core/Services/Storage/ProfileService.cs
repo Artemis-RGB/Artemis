@@ -29,6 +29,7 @@ internal class ProfileService : IProfileService
 
     private DateTime _lastRenderExceptionLog;
     private DateTime _lastUpdateExceptionLog;
+    private volatile bool _ledsChanged;
 
     public ProfileService(ILogger logger,
         IProfileCategoryRepository profileCategoryRepository,
@@ -65,6 +66,13 @@ internal class ProfileService : IProfileService
     /// <inheritdoc />
     public void UpdateProfiles(double deltaTime)
     {
+        // Device changes only mark the LEDs as changed, they're applied here so they never change under a frame
+        if (_ledsChanged)
+        {
+            _ledsChanged = false;
+            ActiveProfilesPopulateLeds();
+        }
+
         // If there is a focus profile update only that, and only if UpdateFocusProfile is true
         if (FocusProfile != null)
         {
@@ -189,7 +197,7 @@ internal class ProfileService : IProfileService
         }
 
         Profile profile = new(profileConfiguration, profileConfiguration.Entity.Profile);
-        profile.PopulateLeds(_deviceService.EnabledDevices);
+        profile.PopulateLeds(GetEnabledDevices());
 
         if (profile.IsFreshImport)
         {
@@ -492,18 +500,31 @@ internal class ProfileService : IProfileService
     /// </summary>
     private void ActiveProfilesPopulateLeds()
     {
+        List<ArtemisDevice> devices = GetEnabledDevices();
         foreach (ProfileCategory profileCategory in ProfileCategories)
         {
             foreach (ProfileConfiguration profileConfiguration in profileCategory.ProfileConfigurations)
             {
                 if (profileConfiguration.Profile == null) continue;
-                profileConfiguration.Profile.PopulateLeds(_deviceService.EnabledDevices);
+                profileConfiguration.Profile.PopulateLeds(devices);
 
                 if (!profileConfiguration.Profile.IsFreshImport) continue;
                 _logger.Debug("Profile is a fresh import, adapting to surface - {profile}", profileConfiguration.Profile);
                 AdaptProfile(profileConfiguration.Profile);
             }
         }
+    }
+
+    /// <summary>
+    ///     Copies the enabled devices, which another thread may change while a frame reads them. A copy made during such a
+    ///     change can be off by that device, the change raises <see cref="IDeviceService.LedsChanged" /> afterwards so the
+    ///     next frame populates again
+    /// </summary>
+    private List<ArtemisDevice> GetEnabledDevices()
+    {
+        // ToArray copies the backing array without enumerating it, so it can't throw on a concurrent change
+        ArtemisDevice?[] devices = _deviceService.EnabledDevices.ToArray();
+        return devices.Where(d => d != null).ToList()!;
     }
 
     private void UpdateModules()
@@ -518,7 +539,7 @@ internal class ProfileService : IProfileService
 
     private void DeviceServiceOnLedsChanged(object? sender, EventArgs e)
     {
-        ActiveProfilesPopulateLeds();
+        _ledsChanged = true;
     }
 
     private void PluginManagementServiceOnPluginFeatureToggled(object? sender, PluginFeatureEventArgs e)
