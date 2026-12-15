@@ -389,8 +389,9 @@ internal class PluginManagementService : IPluginManagementService
 
     public void EnablePlugin(Plugin plugin, bool saveState, bool ignorePluginLock)
     {
-        if (!plugin.Info.IsCompatible)
-            throw new ArtemisPluginException(plugin, $"This plugin only supports the following operating system(s): {plugin.Info.Platforms}");
+        string? incompatibilityReason = plugin.Info.GetIncompatibilityReason(Constants.CurrentVersion);
+        if (incompatibilityReason != null)
+            throw new ArtemisPluginException(plugin, incompatibilityReason);
 
         if (plugin.Assembly == null)
             throw new ArtemisPluginException(plugin, "Cannot enable a plugin that hasn't successfully been loaded");

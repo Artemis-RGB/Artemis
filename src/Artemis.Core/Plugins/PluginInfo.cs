@@ -163,6 +163,20 @@ public class PluginInfo : IPrerequisitesSubject
         return $"{Name} v{Version} - {Guid}";
     }
 
+    /// <summary>
+    ///     Gets the reason this plugin is incompatible with the current operating system or the given Artemis version.
+    /// </summary>
+    /// <param name="currentVersion">The Artemis version to check against, usually <see cref="Constants.CurrentVersion" />.</param>
+    /// <returns>The reason, or <see langword="null" /> if the plugin is compatible.</returns>
+    internal string? GetIncompatibilityReason(string currentVersion)
+    {
+        if (!Platforms.MatchesCurrentOperatingSystem())
+            return $"This plugin only supports the following operating system(s): {Platforms}";
+        if (!VersionUtilities.MeetsMinimumVersion(currentVersion, MinimumVersion))
+            return $"This plugin requires Artemis v{MinimumVersion} or later";
+        return null;
+    }
+
     private bool MatchesMinimumVersion()
     {
         return VersionUtilities.MeetsMinimumVersion(Constants.CurrentVersion, MinimumVersion);
