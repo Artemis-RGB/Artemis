@@ -25,9 +25,4 @@ internal class CoreRenderer : IRenderer
             _profileService.RenderProfiles(canvas);
         }
     }
-
-    /// <inheritdoc />
-    public void PostRender(SKTexture texture)
-    {
-    }
 }

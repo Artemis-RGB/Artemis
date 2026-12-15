@@ -97,7 +97,7 @@ public partial class PerformanceDebugViewModel : ActivatableViewModelBase
     private void RenderServiceOnFrameRendered(object? sender, FrameRenderedEventArgs e)
     {
         CurrentFps = _renderService.FrameRate;
-        SKImageInfo bitmapInfo = e.Texture.ImageInfo;
+        SKImageInfo bitmapInfo = e.ImageInfo;
 
         RenderHeight = bitmapInfo.Height;
         RenderWidth = bitmapInfo.Width;

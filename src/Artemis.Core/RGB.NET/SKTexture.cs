@@ -11,7 +11,7 @@ namespace Artemis.Core;
 /// <summary>
 ///     Represents the SkiaSharp canvas Artemis renders to and the LED colors are sampled from
 /// </summary>
-public sealed class SKTexture : IDisposable
+internal sealed class SKTexture : IDisposable
 {
     #region Constructors
 
@@ -162,6 +162,16 @@ public sealed class SKTexture : IDisposable
     ///     Gets the image info used to create the <see cref="Surface" />
     /// </summary>
     public SKImageInfo ImageInfo { get; }
+
+    /// <summary>
+    ///     Gets the size and format of <see cref="Pixels" />
+    /// </summary>
+    public SKImageInfo PixelInfo => _pixelInfo;
+
+    /// <summary>
+    ///     Gets the pixels of the last frame, or an empty span if it could not be read back
+    /// </summary>
+    public ReadOnlySpan<byte> Pixels => _hasPixels ? _pixels : ReadOnlySpan<byte>.Empty;
 
     /// <summary>
     ///     Gets the render scale of the texture

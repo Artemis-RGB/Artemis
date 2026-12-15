@@ -64,7 +64,7 @@ public interface IRenderService : IArtemisService
     event EventHandler<FrameRenderingEventArgs> FrameRendering;
 
     /// <summary>
-    ///     Occurs whenever a frame is finished rendering and the render pipeline is closed
+    ///     Occurs on the render thread whenever a frame is finished rendering and the LED colors were sampled from it
     /// </summary>
     event EventHandler<FrameRenderedEventArgs> FrameRendered;
 }

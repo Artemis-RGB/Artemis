@@ -48,8 +48,10 @@ public partial class RenderDebugViewModel : ActivatableViewModelBase
     private void RenderServiceOnFrameRendered(object? sender, FrameRenderedEventArgs e)
     {
         CurrentFps = _renderService.FrameRate;
-        using SKImage skImage = e.Texture.Surface.Snapshot();
-        SKImageInfo bitmapInfo = e.Texture.ImageInfo;
+        using SKImage? skImage = e.Snapshot();
+        if (skImage == null)
+            return;
+        SKImageInfo bitmapInfo = e.ImageInfo;
 
         if (_frameTargetPath != null)
         {

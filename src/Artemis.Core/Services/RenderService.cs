@@ -54,6 +54,7 @@ internal class RenderService : IRenderService, IRenderer, IDisposable
         Utilities.ShutdownRequested += UtilitiesOnShutdownRequested;
         ApplyRenderScaleMultiplier();
         _surfaceManager = new SurfaceManager(this, GraphicsContext, _targetFrameRateSetting.Value, (float) _renderScaleSetting.Value, loggerFactory);
+        _surfaceManager.FrameRendered += SurfaceManagerOnFrameRendered;
     }
 
     /// <inheritdoc />
@@ -96,13 +97,11 @@ internal class RenderService : IRenderService, IRenderer, IDisposable
         }
     }
 
-    /// <inheritdoc />
-    public void PostRender(SKTexture texture)
+    private void SurfaceManagerOnFrameRendered(object? sender, FrameRenderedEventArgs args)
     {
         try
         {
-            _coreRenderer.PostRender(texture);
-            OnFrameRendered(new FrameRenderedEventArgs(texture, _surfaceManager.Surface));
+            OnFrameRendered(args);
         }
         catch (Exception e)
         {

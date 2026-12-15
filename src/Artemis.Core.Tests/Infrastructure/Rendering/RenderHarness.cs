@@ -52,6 +52,7 @@ public sealed class RenderHarness : IRenderer, IDisposable
         _brushProvider = _plugin.AddFeature(new TestLayerBrushProvider());
         _effectProvider = _plugin.AddFeature(new TestLayerEffectProvider());
         _surfaceManager = new SurfaceManager(this, null, 30, renderScale);
+        _surfaceManager.FrameRendered += SurfaceManagerOnFrameRendered;
 
         // RGB.NET catches exceptions thrown by renderers, collect them so they can fail the test
         _surfaceManager.Surface.RendererFailed += (_, args) => _renderExceptions.Add(args.Exception);
@@ -329,11 +330,17 @@ public sealed class RenderHarness : IRenderer, IDisposable
     /// </summary>
     internal SKTexture? LastTexture { get; private set; }
 
-    void IRenderer.PostRender(SKTexture texture)
+    /// <summary>
+    ///     Occurs on the render thread after a frame was rendered, like <see cref="Services.IRenderService.FrameRendered" />
+    /// </summary>
+    internal event EventHandler<FrameRenderedEventArgs>? FrameRendered;
+
+    private void SurfaceManagerOnFrameRendered(object? sender, FrameRenderedEventArgs e)
     {
-        LastTexture = texture;
+        FrameRendered?.Invoke(this, e);
+        LastTexture = e.Texture;
         // Ownership of the bitmap moves to the RenderFrame
-        using SKImage snapshot = texture.Surface.Snapshot();
+        using SKImage snapshot = e.Snapshot() ?? throw new InvalidOperationException("The frame has no pixels");
         _lastCanvas = SKBitmap.FromImage(snapshot);
     }
 

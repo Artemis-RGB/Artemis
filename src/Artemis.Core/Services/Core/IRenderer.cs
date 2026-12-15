@@ -14,10 +14,4 @@ public interface IRenderer
     /// <param name="canvas">The canvas to render to.</param>
     /// <param name="delta">The time in seconds since the last time <see cref="Render" /> was called.</param>
     void Render(SKCanvas canvas, double delta);
-
-    /// <summary>
-    ///     Called after the rendering has taken place.
-    /// </summary>
-    /// <param name="texture">The texture that the render resulted in.</param>
-    void PostRender(SKTexture texture);
 }

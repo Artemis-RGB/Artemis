@@ -239,13 +239,18 @@ internal sealed class SurfaceManager : ISurfaceRenderer, IDisposable
 
         try
         {
-            _renderer.PostRender(texture);
+            FrameRendered?.Invoke(this, new FrameRenderedEventArgs(texture, Surface));
         }
         catch
         {
             // ignored
         }
     }
+
+    /// <summary>
+    ///     Occurs on the render thread after a frame was rendered and its LED colors were sampled
+    /// </summary>
+    public event EventHandler<FrameRenderedEventArgs>? FrameRendered;
 
     /// <summary>
     ///     Keeps the colors for previews, before RGB.NET applies the device's calibration
