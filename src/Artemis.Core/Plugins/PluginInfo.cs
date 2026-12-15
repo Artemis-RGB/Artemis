@@ -165,11 +165,7 @@ public class PluginInfo : IPrerequisitesSubject
 
     private bool MatchesMinimumVersion()
     {
-        if (Constants.CurrentVersion == "local")
-            return true;
-
-        Version currentVersion = new(Constants.CurrentVersion);
-        return currentVersion >= MinimumVersion;
+        return VersionUtilities.MeetsMinimumVersion(Constants.CurrentVersion, MinimumVersion);
     }
 
     /// <summary>
