@@ -3,6 +3,7 @@ using Artemis.Core;
 using Avalonia;
 using Avalonia.Media;
 using RGB.NET.Core;
+using SkiaSharp;
 using Color = Avalonia.Media.Color;
 using Point = Avalonia.Point;
 using SolidColorBrush = Avalonia.Media.SolidColorBrush;
@@ -14,11 +15,13 @@ internal class DeviceVisualizerLed
     private readonly SolidColorBrush _fillBrush;
     private readonly Pen _pen;
     private readonly SolidColorBrush _penBrush;
+    private SKColor _color;
 
     public DeviceVisualizerLed(ArtemisLed led)
     {
         Led = led;
-        
+        _color = led.RenderedColor;
+
         _fillBrush = new SolidColorBrush();
         _penBrush = new SolidColorBrush();
         _pen = new Pen(_penBrush) {LineJoin = PenLineJoin.Round};
@@ -28,19 +31,28 @@ internal class DeviceVisualizerLed
 
     public ArtemisLed Led { get; }
     public Geometry? DisplayGeometry { get; private set; }
-    
+
+    /// <summary>
+    ///     Takes over the color the LED got in the last rendered frame.
+    /// </summary>
+    /// <returns><see langword="true" /> if the color changed; otherwise <see langword="false" />.</returns>
+    public bool UpdateColor()
+    {
+        SKColor color = Led.RenderedColor;
+        if (color == _color)
+            return false;
+
+        _color = color;
+        return true;
+    }
+
     public void RenderGeometry(DrawingContext drawingContext)
     {
         if (DisplayGeometry == null)
             return;
 
-        // The color last sent to the device. RGB.NET 4 clears the requested color after every frame.
-        RGB.NET.Core.Color color = Led.RgbLed.Output;
-        byte r = color.R8;
-        byte g = color.G8;
-        byte b = color.B8;
-        _fillBrush.Color = new Color(100, r, g, b);
-        _penBrush.Color = new Color(255, r, g, b);
+        _fillBrush.Color = new Color(100, _color.Red, _color.Green, _color.Blue);
+        _penBrush.Color = new Color(255, _color.Red, _color.Green, _color.Blue);
 
         // Render the LED geometry
         drawingContext.DrawGeometry(_fillBrush, _pen, DisplayGeometry);
