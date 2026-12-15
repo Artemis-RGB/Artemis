@@ -561,13 +561,12 @@ public class ArtemisDevice : CorePropertyChanged
         if (RgbDevice.DeviceInfo.DeviceType != RGBDeviceType.Keyboard)
             return;
 
-        IKeyboard? keyboard = RgbDevice as IKeyboard;
         // If supported, detect the device layout so that we can load the correct one
-        if (DeviceProvider.CanDetectPhysicalLayout && keyboard != null)
-            PhysicalLayout = (KeyboardLayoutType) keyboard.DeviceInfo.Layout;
+        if (DeviceProvider.CanDetectPhysicalLayout && RgbDevice.DeviceInfo is IKeyboardDeviceInfo keyboardInfo)
+            PhysicalLayout = (KeyboardLayoutType) keyboardInfo.Layout;
         else
             PhysicalLayout = (KeyboardLayoutType) DeviceEntity.PhysicalLayout;
-        if (DeviceProvider.CanDetectLogicalLayout && keyboard != null)
+        if (DeviceProvider.CanDetectLogicalLayout && RgbDevice is IKeyboard keyboard)
             LogicalLayout = DeviceProvider.GetLogicalLayout(keyboard);
         else
             LogicalLayout = DeviceEntity.LogicalLayout;

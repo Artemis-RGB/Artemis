@@ -17,6 +17,20 @@ public class ColorExtensionsTests
         color.GetA().ShouldBe((byte) 40);
     }
 
+    [Fact]
+    public void ToRgbColor_KeepsEveryByteValue()
+    {
+        for (int value = 0; value <= 255; value++)
+        {
+            Color color = new SKColor((byte) value, (byte) value, (byte) value, (byte) value).ToRgbColor();
+
+            color.GetR().ShouldBe((byte) value);
+            color.GetG().ShouldBe((byte) value);
+            color.GetB().ShouldBe((byte) value);
+            color.GetA().ShouldBe((byte) value);
+        }
+    }
+
     [Theory]
     [InlineData(0f, 0, 0, 0, 0)]
     [InlineData(0.5f, 50, 100, 127, 127)]

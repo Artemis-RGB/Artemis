@@ -123,7 +123,7 @@ public class DeviceVisualizer : Control
         {
             bool difference = false;
 
-            int newLedCount = Device.RgbDevice.Count();
+            int newLedCount = Device.Leds.Count;
             if (_previousState.Length != newLedCount)
             {
                 _previousState = new Color[newLedCount];
@@ -132,12 +132,12 @@ public class DeviceVisualizer : Control
 
             // Check all LEDs for differences and copy the colors to a new state
             int index = 0;
-            foreach (Led led in Device.RgbDevice)
+            foreach (ArtemisLed led in Device.Leds)
             {
-                if (_previousState[index] != led.Color)
+                if (_previousState[index] != led.RgbLed.Color)
                     difference = true;
 
-                _previousState[index] = led.Color;
+                _previousState[index] = led.RgbLed.Color;
                 index++;
             }
 

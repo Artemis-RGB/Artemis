@@ -1,5 +1,4 @@
-﻿using RGB.NET.Core;
-using SkiaSharp;
+﻿using SkiaSharp;
 using System.Runtime.CompilerServices;
 using static System.MathF;
 
@@ -26,9 +25,9 @@ internal readonly struct LabColor
     #region Constructors
 
     public LabColor(SKColor color)
-        : this(color.Red.GetPercentageFromByteValue(),
-               color.Green.GetPercentageFromByteValue(),
-               color.Blue.GetPercentageFromByteValue())
+        : this(color.Red / 255f,
+               color.Green / 255f,
+               color.Blue / 255f)
     { }
 
     public LabColor(float r, float g, float b)

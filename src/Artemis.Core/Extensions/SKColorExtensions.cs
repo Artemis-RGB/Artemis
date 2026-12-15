@@ -16,7 +16,7 @@ public static class SKColorExtensions
     /// <returns>The RGB.NET color</returns>
     public static Color ToRgbColor(this SKColor color)
     {
-        return new Color(color.Alpha, color.Red, color.Green, color.Blue);
+        return new Color(color.Alpha / 255f, color.Red / 255f, color.Green / 255f, color.Blue / 255f);
     }
 
     /// <summary>
