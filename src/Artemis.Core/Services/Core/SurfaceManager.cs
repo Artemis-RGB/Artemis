@@ -19,6 +19,7 @@ internal sealed class SurfaceManager : IDisposable
 
     private ListLedGroup? _surfaceLedGroup;
     private SKTexture? _texture;
+    private volatile bool _ledsChanged;
 
     public SurfaceManager(IRenderer renderer, IManagedGraphicsContext? graphicsContext, int targetFrameRate, float renderScale)
     {
@@ -61,7 +62,7 @@ internal sealed class SurfaceManager : IDisposable
             return;
         
         Surface.Attach(newDevices);
-        _texture?.Invalidate();
+        _ledsChanged = true;
     }
 
     public void RemoveDevices(IEnumerable<ArtemisDevice> devices)
@@ -83,7 +84,7 @@ internal sealed class SurfaceManager : IDisposable
             return;
         
         Surface.Detach(removedDevices);
-        _texture?.Invalidate();
+        _ledsChanged = true;
     }
 
     public bool SetPaused(bool paused)
@@ -129,7 +130,38 @@ internal sealed class SurfaceManager : IDisposable
         Surface.Dispose();
     }
 
-    private SKTexture CreateTexture()
+    private SKTexture GetTexture()
+    {
+        SKTexture? texture = _texture;
+        if (texture != null && !texture.IsInvalid && !_ledsChanged)
+            return texture;
+
+        // Cleared before reading the devices, a change that comes in while this runs is picked up next frame
+        _ledsChanged = false;
+        (int width, int height) = GetTextureSize();
+
+        lock (_devices)
+        {
+            // The canvas only has to be replaced if its size, scale or graphics context changed, otherwise only the LEDs
+            // sampled from it did
+            if (texture == null || texture.IsInvalid || texture.ImageInfo.Width != width || texture.ImageInfo.Height != height)
+            {
+                texture?.Dispose();
+                texture = new SKTexture(GraphicsContext, width, height, RenderScale, _devices);
+                _texture = texture;
+                _textureBrush.Texture = texture;
+            }
+            else
+                texture.UpdateLeds(_devices);
+
+            _surfaceLedGroup?.Detach();
+            _surfaceLedGroup = new ListLedGroup(Surface, _devices.SelectMany(d => d.Leds).Select(l => l.RgbLed)) {Brush = _textureBrush};
+        }
+
+        return texture;
+    }
+
+    private (int Width, int Height) GetTextureSize()
     {
         float evenWidth = Surface.Boundary.Size.Width;
         if (evenWidth % 2 != 0)
@@ -140,25 +172,12 @@ internal sealed class SurfaceManager : IDisposable
 
         int width = Math.Max(1, MathF.Min(evenWidth * RenderScale, 4096).RoundToInt());
         int height = Math.Max(1, MathF.Min(evenHeight * RenderScale, 4096).RoundToInt());
-
-        lock (_devices)
-        {
-            _texture?.Dispose();
-            _texture = new SKTexture(GraphicsContext, width, height, RenderScale, _devices);
-            _textureBrush.Texture = _texture;
-
-            _surfaceLedGroup?.Detach();
-            _surfaceLedGroup = new ListLedGroup(Surface, _devices.SelectMany(d => d.Leds).Select(l => l.RgbLed)) {Brush = _textureBrush};
-        }
-
-        return _texture;
+        return (width, height);
     }
 
     private void SurfaceOnUpdating(UpdatingEventArgs args)
     {
-        SKTexture? texture = _texture;
-        if (texture == null || texture.IsInvalid)
-            texture = CreateTexture();
+        SKTexture texture = GetTexture();
 
         // Prepare a canvas
         SKCanvas canvas = texture.Canvas;
@@ -194,6 +213,6 @@ internal sealed class SurfaceManager : IDisposable
 
     private void ArtemisDeviceOnDeviceUpdated(object? sender, EventArgs e)
     {
-        _texture?.Invalidate();
+        _ledsChanged = true;
     }
 }

@@ -318,8 +318,14 @@ public sealed class RenderHarness : IRenderer, IDisposable
         _draw?.Invoke(canvas);
     }
 
+    /// <summary>
+    ///     Gets the texture the last frame was rendered to
+    /// </summary>
+    internal SKTexture? LastTexture { get; private set; }
+
     void IRenderer.PostRender(SKTexture texture)
     {
+        LastTexture = texture;
         // Ownership of the bitmap moves to the RenderFrame
         using SKImage snapshot = texture.Surface.Snapshot();
         _lastCanvas = SKBitmap.FromImage(snapshot);

@@ -41,24 +41,7 @@ public sealed class SKTexture : ITexture, IDisposable
 
         Canvas = Surface.Canvas;
 
-        List<SKRectI> rectangles = [];
-        foreach (ArtemisDevice artemisDevice in devices)
-        {
-            // Sample the same render-grid-aligned rectangle that layers use to clip and draw the LED
-            foreach (ArtemisLed artemisLed in artemisDevice.Leds)
-            {
-                SKRectI rectangle = LedSampleRectangle.Create(artemisLed.AbsoluteRectangle, scale, width, height);
-                if (_ledIndices.TryGetValue(artemisLed.RgbLed, out int index))
-                    rectangles[index] = rectangle;
-                else
-                {
-                    _ledIndices[artemisLed.RgbLed] = rectangles.Count;
-                    rectangles.Add(rectangle);
-                }
-            }
-        }
-
-        _sampler = new LedColorSampler(rectangles.ToArray());
+        _leds = CreateLedSamples(devices);
     }
 
     #endregion
@@ -67,8 +50,9 @@ public sealed class SKTexture : ITexture, IDisposable
     {
         if (!_hasPixels) return Color.Transparent;
 
-        int index = _ledIndices[renderTarget.Led];
-        ColorBGRA color = _sampler.Sample(_pixels, _pixelInfo.Width, _pixelInfo.Height, _pixelInfo.RowBytes, index);
+        LedSamples leds = _leds;
+        int index = leds.Indices[renderTarget.Led];
+        ColorBGRA color = leds.Sampler.Sample(_pixels, _pixelInfo.Width, _pixelInfo.Height, _pixelInfo.RowBytes, index);
         return Unpremultiply(color).ToColor();
     }
 
@@ -108,6 +92,37 @@ public sealed class SKTexture : ITexture, IDisposable
         IsInvalid = true;
     }
 
+    /// <summary>
+    ///     Replaces the LEDs sampled from the canvas, keeping the canvas itself
+    /// </summary>
+    internal void UpdateLeds(IReadOnlyCollection<ArtemisDevice> devices)
+    {
+        _leds = CreateLedSamples(devices);
+    }
+
+    private LedSamples CreateLedSamples(IReadOnlyCollection<ArtemisDevice> devices)
+    {
+        Dictionary<Led, int> indices = [];
+        List<SKRectI> rectangles = [];
+        foreach (ArtemisDevice artemisDevice in devices)
+        {
+            // Sample the same render-grid-aligned rectangle that layers use to clip and draw the LED
+            foreach (ArtemisLed artemisLed in artemisDevice.Leds)
+            {
+                SKRectI rectangle = LedSampleRectangle.Create(artemisLed.AbsoluteRectangle, RenderScale, _pixelInfo.Width, _pixelInfo.Height);
+                if (indices.TryGetValue(artemisLed.RgbLed, out int index))
+                    rectangles[index] = rectangle;
+                else
+                {
+                    indices[artemisLed.RgbLed] = rectangles.Count;
+                    rectangles.Add(rectangle);
+                }
+            }
+        }
+
+        return new LedSamples(indices, new LedColorSampler(rectangles.ToArray()));
+    }
+
     internal void CopyPixelData()
     {
         // A software surface draws into the pixels directly
@@ -123,8 +138,10 @@ public sealed class SKTexture : ITexture, IDisposable
     private readonly IntPtr _pixelsAddress;
     private readonly bool _isRaster;
     private bool _hasPixels;
-    private readonly Dictionary<Led, int> _ledIndices = [];
-    private readonly LedColorSampler _sampler;
+    private LedSamples _leds;
+
+    // Indices and sampler are replaced together so a frame never mixes LEDs of two device states
+    private sealed record LedSamples(Dictionary<Led, int> Indices, LedColorSampler Sampler);
 
     /// <inheritdoc />
     public Size Size { get; }

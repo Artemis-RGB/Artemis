@@ -31,7 +31,7 @@ public class SurfaceTests : RenderTestBase
     }
 
     [Fact]
-    public void MovingADevice_RecreatesTheTexture()
+    public void MovingADeviceBeyondTheSurface_ResizesTheTexture()
     {
         SKRect originalA = Led(LedId.Keyboard_A).AbsoluteRectangle;
         using (RenderFrame before = Harness.Render(canvas => Fill(canvas, originalA, SKColors.Red)))
@@ -44,6 +44,29 @@ public class SurfaceTests : RenderTestBase
         // A moved away from the red rectangle, if the texture still used the old LED positions A would remain red
         after.GetColor(Keyboard, LedId.Keyboard_A).ShouldBeColor(SKColors.Black);
         after.Canvas.Width.ShouldBe(271);
+    }
+
+    [Fact]
+    public void MovingADeviceWithinTheSurface_KeepsTheTextureAndResamplesItsLeds()
+    {
+        // The second keyboard decides the surface size, moving the first one stays within it
+        Harness.AddDevice(TestLayouts.KeyboardIso, 500, 0);
+        SKRect originalA = Led(LedId.Keyboard_A).AbsoluteRectangle;
+        using (RenderFrame before = Harness.Render(canvas => Fill(canvas, originalA, SKColors.Red)))
+            before.GetColor(Keyboard, LedId.Keyboard_A).ShouldBeColor(SKColors.Red);
+        SKTexture texture = Harness.LastTexture.ShouldNotBeNull();
+        int width = texture.ImageInfo.Width;
+
+        Keyboard.X = 100;
+        SKRect movedA = Led(LedId.Keyboard_A).AbsoluteRectangle;
+        using (RenderFrame atOldPosition = Harness.Render(canvas => Fill(canvas, originalA, SKColors.Red)))
+            atOldPosition.GetColor(Keyboard, LedId.Keyboard_A).ShouldBeColor(SKColors.Black);
+        using RenderFrame atNewPosition = Harness.Render(canvas => Fill(canvas, movedA, SKColors.Red));
+        SaveOutput(atNewPosition);
+
+        atNewPosition.GetColor(Keyboard, LedId.Keyboard_A).ShouldBeColor(SKColors.Red);
+        Harness.LastTexture.ShouldBeSameAs(texture);
+        texture.ImageInfo.Width.ShouldBe(width);
     }
 
     [Fact]
