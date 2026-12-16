@@ -6,7 +6,10 @@ namespace Artemis.Core;
 
 internal static class RgbDeviceExtensions
 {
-    public static string GetDeviceIdentifier(this IRGBDevice rgbDevice)
+    /// <summary>
+    ///     Builds the identifier Artemis used for devices before RGB.NET 4: name, manufacturer, model and type
+    /// </summary>
+    public static string GetLegacyDeviceIdentifier(this IRGBDevice rgbDevice)
     {
         StringBuilder builder = new();
         builder.Append(rgbDevice.DeviceInfo.DeviceName);

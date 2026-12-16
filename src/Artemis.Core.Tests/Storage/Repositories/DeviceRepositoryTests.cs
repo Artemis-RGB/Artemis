@@ -152,6 +152,41 @@ public class DeviceRepositoryTests : IDisposable
         stored.InputMappings.ShouldBeEmpty();
     }
 
+    [Fact]
+    public void ChangeToDeviceId_StoresTheDeviceUnderItsDeviceIdAndKeepsTheLegacyId()
+    {
+        DeviceEntity device = CreateDevice("Keyboard-Corsair-K95-Keyboard");
+        device.X = 120;
+        _repository.Add(device);
+
+        _repository.ChangeToDeviceId(device, "Corsair:serial:1234");
+
+        (device.Id, device.IdKind, device.LegacyId).ShouldBe(("Corsair:serial:1234", DeviceIdKind.DeviceId, "Keyboard-Corsair-K95-Keyboard"));
+        _repository.Get("Keyboard-Corsair-K95-Keyboard").ShouldBeNull();
+        DeviceEntity stored = _repository.GetAll().ShouldHaveSingleItem();
+        (stored.Id, stored.IdKind, stored.LegacyId, stored.X).ShouldBe(("Corsair:serial:1234", DeviceIdKind.DeviceId, "Keyboard-Corsair-K95-Keyboard", 120f));
+
+        // Saving afterwards updates the device under its new ID
+        device.X = 200;
+        _repository.Save(device);
+        _repository.Get("Corsair:serial:1234")!.X.ShouldBe(200);
+    }
+
+    [Fact]
+    public void ChangeToDeviceId_ThatFails_ChangesNothing()
+    {
+        DeviceEntity legacy = CreateDevice("Keyboard-Corsair-K95-Keyboard");
+        _repository.Add(legacy);
+        // A device already stored under the device ID makes adding it fail, after it was removed under the old ID
+        _repository.Add(CreateDevice("Corsair:serial:1234"));
+
+        Should.Throw<DbUpdateException>(() => _repository.ChangeToDeviceId(legacy, "Corsair:serial:1234"));
+
+        (legacy.Id, legacy.IdKind, legacy.LegacyId).ShouldBe(("Keyboard-Corsair-K95-Keyboard", DeviceIdKind.Legacy, null));
+        _repository.GetAll().Select(d => d.Id).Order().ShouldBe(["Corsair:serial:1234", "Keyboard-Corsair-K95-Keyboard"]);
+        _repository.Get("Keyboard-Corsair-K95-Keyboard")!.IdKind.ShouldBe(DeviceIdKind.Legacy);
+    }
+
     private static DeviceEntity CreateDevice(string id)
     {
         return new DeviceEntity {Id = id, DeviceProvider = "Artemis.Plugins.Devices.Test", Scale = 1};

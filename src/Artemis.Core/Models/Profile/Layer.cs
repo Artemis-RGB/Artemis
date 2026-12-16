@@ -826,7 +826,8 @@ public sealed class Layer : RenderProfileElement
         List<ArtemisLed> availableLeds = devices.SelectMany(d => d.Leds).ToList();
         foreach (LedEntity ledEntity in LayerEntity.Leds)
         {
-            ArtemisLed? match = availableLeds.FirstOrDefault(a => a.Device.Identifier == ledEntity.DeviceIdentifier &&
+            // Profiles from before RGB.NET 4 refer to devices by their legacy identifier, the next save stores the current one
+            ArtemisLed? match = availableLeds.FirstOrDefault(a => (a.Device.Identifier == ledEntity.DeviceIdentifier || a.Device.LegacyIdentifier == ledEntity.DeviceIdentifier) &&
                                                                   a.RgbLed.Id.ToString() == ledEntity.LedName);
             if (match == null)
                 missingLeds.Add(ledEntity);

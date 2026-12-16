@@ -20,6 +20,7 @@ public class ArtemisDevice : CorePropertyChanged
 {
     private List<OriginalLed> _originalLeds;
     private Size _originalSize;
+    private string _computedLegacyIdentifier;
     private SKPath? _path;
     private long _renderedFrames;
     private SKRect _rectangle;
@@ -30,10 +31,12 @@ public class ArtemisDevice : CorePropertyChanged
         _originalSize = rgbDevice.Size;
 
         RgbDevice = rgbDevice;
-        Identifier = rgbDevice.GetDeviceIdentifier();
+        Identifier = rgbDevice.Id.ToString();
+        _computedLegacyIdentifier = rgbDevice.GetLegacyDeviceIdentifier();
         State = GetState(rgbDevice.ConnectionState);
         DeviceEntity = new DeviceEntity();
         DeviceProvider = deviceProvider;
+        UpdateLastSeen();
 
         DeviceEntity.Rotation = 0;
         DeviceEntity.Scale = 1;
@@ -65,10 +68,12 @@ public class ArtemisDevice : CorePropertyChanged
         _originalSize = rgbDevice.Size;
 
         RgbDevice = rgbDevice;
-        Identifier = rgbDevice.GetDeviceIdentifier();
+        Identifier = rgbDevice.Id.ToString();
+        _computedLegacyIdentifier = rgbDevice.GetLegacyDeviceIdentifier();
         State = GetState(rgbDevice.ConnectionState);
         DeviceEntity = deviceEntity;
         DeviceProvider = deviceProvider;
+        UpdateLastSeen();
 
         LedIds = new ReadOnlyDictionary<LedId, ArtemisLed>(new Dictionary<LedId, ArtemisLed>());
         Leds = new ReadOnlyCollection<ArtemisLed>(new List<ArtemisLed>());
@@ -90,9 +95,16 @@ public class ArtemisDevice : CorePropertyChanged
     }
 
     /// <summary>
-    ///     Gets the (hopefully unique and persistent) ID of this device
+    ///     Gets the ID of this device: its RGB.NET device id, made of the provider name and a hardware key such as a serial
+    ///     number
     /// </summary>
     public string Identifier { get; }
+
+    /// <summary>
+    ///     Gets the ID Artemis used for this device before RGB.NET 4, made of its name, manufacturer, model and type. Profiles
+    ///     made back then refer to the device by it, so layers find their LEDs by either ID
+    /// </summary>
+    public string LegacyIdentifier => DeviceEntity.LegacyId ?? _computedLegacyIdentifier;
 
     /// <summary>
     ///     Gets the rectangle covering the device
@@ -485,9 +497,11 @@ public class ArtemisDevice : CorePropertyChanged
         Save();
 
         RgbDevice = rgbDevice;
+        _computedLegacyIdentifier = rgbDevice.GetLegacyDeviceIdentifier();
         _originalLeds = new List<OriginalLed>(rgbDevice.Leds.Select(l => new OriginalLed(l)));
         _originalSize = rgbDevice.Size;
         Layout = null;
+        UpdateLastSeen();
 
         RgbDevice.ColorCorrections.Clear();
         RgbDevice.ColorCorrections.Add(new ScaleColorCorrection(this));
@@ -512,6 +526,17 @@ public class ArtemisDevice : CorePropertyChanged
     protected virtual void OnDeviceUpdated()
     {
         DeviceUpdated?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Keeps what's needed to show the device while it's not connected
+    private void UpdateLastSeen()
+    {
+        IRGBDeviceInfo deviceInfo = RgbDevice.DeviceInfo;
+        DeviceEntity.Name = deviceInfo.DeviceName;
+        DeviceEntity.Manufacturer = deviceInfo.Manufacturer;
+        DeviceEntity.Model = deviceInfo.Model;
+        DeviceEntity.DeviceType = (int) deviceInfo.DeviceType;
+        DeviceEntity.LastSeen = DateTimeOffset.UtcNow;
     }
 
     private void ClearLayout()
@@ -541,6 +566,7 @@ public class ArtemisDevice : CorePropertyChanged
     {
         // Other properties are computed
         DeviceEntity.Id = Identifier;
+        DeviceEntity.IdKind = DeviceIdKind.DeviceId;
         DeviceEntity.DeviceProvider = DeviceProvider.Plugin.Guid.ToString();
 
         DeviceEntity.InputIdentifiers.Clear();

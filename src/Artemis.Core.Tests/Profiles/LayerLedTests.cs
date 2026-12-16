@@ -66,6 +66,23 @@ public class LayerLedTests : RenderTestBase
         StoredLedNames(saved).ShouldBe(LayerLeds.Select(l => l.ToString()), ignoreOrder: true);
     }
 
+    [Fact]
+    public void LedsStoredUnderTheLegacyDeviceIdentifier_AreFoundAndSavedUnderTheDeviceId()
+    {
+        // Profiles from before RGB.NET 4 refer to devices by the identifier Artemis used back then
+        ProfileEntity entity = Harness.Save(CreateProfileWithLayer());
+        foreach (LedEntity led in entity.Layers.Single().Leds)
+            led.DeviceIdentifier = Keyboard.LegacyIdentifier;
+
+        Profile loaded = Harness.Load(entity);
+        ProfileEntity saved = Harness.Save(loaded);
+
+        Keyboard.LegacyIdentifier.ShouldNotBe(Keyboard.Identifier);
+        loaded.GetAllLayers().Single().Leds.Select(l => l.RgbLed.Id).ShouldBe(LayerLeds, ignoreOrder: true);
+        saved.Layers.Single().Leds.Select(l => l.DeviceIdentifier).ShouldAllBe(id => id == Keyboard.Identifier);
+        StoredLedNames(saved).ShouldBe(LayerLeds.Select(l => l.ToString()), ignoreOrder: true);
+    }
+
     private Profile CreateProfileWithLayer()
     {
         Profile profile = Harness.CreateProfile();

@@ -120,6 +120,8 @@ public class DeviceProviderStateTests : ServiceTestBase
         // RGB.NET retries after a second
         Wait.Until(() => provider.State == ProviderState.Ready, Timeout).ShouldBeTrue();
         provider.Problem.ShouldBeNull();
+        // The provider is ready once its session is connected, the devices follow from the enumeration after that
+        Wait.Until(() => provider.RgbDeviceProvider!.Devices.Length == 1, Timeout).ShouldBeTrue();
         IRGBDevice rgbDevice = provider.RgbDeviceProvider!.Devices.ShouldHaveSingleItem();
         Wait.Until(() => Devices.Devices.Count == 1, Timeout).ShouldBeTrue();
         Devices.Devices.ShouldHaveSingleItem().RgbDevice.ShouldBeSameAs(rgbDevice);
