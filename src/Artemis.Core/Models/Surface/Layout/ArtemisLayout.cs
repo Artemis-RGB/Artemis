@@ -239,9 +239,11 @@ public class ArtemisLayout
             return;
         }
 
+        // XML layouts have their image in the custom data, JSON layouts in the layout itself
         Uri layoutDirectory = new(Path.GetDirectoryName(FilePath)! + "/", UriKind.Absolute);
-        if (LayoutCustomDeviceData.DeviceImage != null)
-            Image = new Uri(layoutDirectory, new Uri(LayoutCustomDeviceData.DeviceImage, UriKind.Relative));
+        string? image = LayoutCustomDeviceData.DeviceImage ?? RgbLayout.Image;
+        if (!string.IsNullOrWhiteSpace(image))
+            Image = new Uri(layoutDirectory, new Uri(image, UriKind.Relative));
         else
             Image = null;
     }
