@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Artemis.Core.DeviceProviders;
@@ -25,7 +26,7 @@ namespace Artemis.Core.Services;
 ///         enumerate them on any thread while the worker publishes new ones.
 ///     </para>
 /// </summary>
-internal class DeviceService : IDeviceService, IDisposable
+internal partial class DeviceService : IDeviceService, IDisposable
 {
     private readonly ILogger _logger;
     private readonly IPluginManagementService _pluginManagementService;
@@ -847,8 +848,9 @@ internal class DeviceService : IDeviceService, IDisposable
     }
 
     // Worker: devices whose name changed since their settings were stored before RGB.NET 4 can still be recognized by their
-    // manufacturer, model and type, which end the legacy identifier. That's only certain while there's one device of the
-    // model and one stored device it can be; identical devices are left alone rather than mixed up
+    // manufacturer, model and type, which end the legacy identifier. Identical devices are told apart by the number RGB.NET
+    // adds to the names of the second and later ones, but only while there are as many of them as stored devices of the
+    // model; otherwise they are left alone rather than mixed up
     private void ClaimLegacyDevicesByModel(List<IRGBDevice> rgbDevices, DeviceProvider deviceProvider, Dictionary<IRGBDevice, DeviceEntity> deviceEntities)
     {
         if (rgbDevices.Count == 0)
@@ -863,22 +865,38 @@ internal class DeviceService : IDeviceService, IDisposable
             if (candidates.Count == 0)
                 continue;
 
-            if (candidates.Count != 1 || model.Count() != 1)
+            if (candidates.Count != model.Count())
             {
                 _logger.Information("Not taking over the settings of {LegacyCount} stored {Model} device(s) for {Count} present one(s), it's not clear which is which: {LegacyIds}",
                     candidates.Count, model.Key.Model, model.Count(), candidates.Select(c => c.Id));
                 continue;
             }
 
-            IRGBDevice rgbDevice = model.Single();
-            DeviceEntity deviceEntity = candidates[0];
-            string legacyIdentifier = deviceEntity.Id;
-            string deviceIdentifier = rgbDevice.Id.ToString();
-            _deviceRepository.ChangeToDeviceId(deviceEntity, deviceIdentifier);
-            _logger.Information("Moved the settings of {DeviceName} from the legacy ID {LegacyId} of the same model to {DeviceId}", rgbDevice.DeviceInfo.DeviceName, legacyIdentifier, deviceIdentifier);
-            deviceEntities[rgbDevice] = deviceEntity;
+            // OrderBy is stable, devices without a number in their name keep the order the device provider found them in
+            List<IRGBDevice> orderedDevices = model.OrderBy(r => GetNameOrdinal(r.DeviceInfo.DeviceName)).ToList();
+            List<DeviceEntity> orderedCandidates = candidates.OrderBy(c => GetNameOrdinal(c.Id[..^suffix.Length])).ThenBy(c => c.Id, StringComparer.Ordinal).ToList();
+            for (int i = 0; i < orderedDevices.Count; i++)
+            {
+                IRGBDevice rgbDevice = orderedDevices[i];
+                DeviceEntity deviceEntity = orderedCandidates[i];
+                string legacyIdentifier = deviceEntity.Id;
+                string deviceIdentifier = rgbDevice.Id.ToString();
+                _deviceRepository.ChangeToDeviceId(deviceEntity, deviceIdentifier);
+                _logger.Information("Moved the settings of {DeviceName} from the legacy ID {LegacyId} of the same model to {DeviceId}", rgbDevice.DeviceInfo.DeviceName, legacyIdentifier, deviceIdentifier);
+                deviceEntities[rgbDevice] = deviceEntity;
+            }
         }
     }
+
+    // RGB.NET names identical devices "Manufacturer Model", "Manufacturer Model (2)", "Manufacturer Model (3)" and so on
+    private static int GetNameOrdinal(string deviceName)
+    {
+        Match match = NameOrdinalRegex().Match(deviceName);
+        return match.Success && int.TryParse(match.Groups[1].ValueSpan, out int ordinal) ? ordinal : 1;
+    }
+
+    [GeneratedRegex(@" \((\d+)\)$")]
+    private static partial Regex NameOrdinalRegex();
 
     private IEnumerable<string> GetLegacyIdentifiers(IRGBDevice rgbDevice, DeviceProvider deviceProvider)
     {

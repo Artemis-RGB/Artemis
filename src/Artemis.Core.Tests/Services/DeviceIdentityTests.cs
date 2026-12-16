@@ -203,6 +203,23 @@ public class DeviceIdentityTests : ServiceTestBase
     }
 
     [Fact]
+    public void LegacyDevicesOfTheSameModel_AreClaimedByTheNumberInTheirNameWhenThereAreAsManyPresentDevices()
+    {
+        (TestDeviceProvider provider, List<StoredDevice> devices) = StoreAndForget(TestLayouts.KeyboardAnsi, TestLayouts.KeyboardAnsi);
+        devices[1].LegacyId.ShouldEndWith(" (2)" + devices[1].ModelSuffix);
+        // Stored in the opposite order, it's the number that counts
+        Repository.Add(CreateLegacyEntity("Old name (2)" + devices[1].ModelSuffix, 200));
+        Repository.Add(CreateLegacyEntity("Old name" + devices[0].ModelSuffix, 120));
+
+        EnableFeature(provider);
+
+        Devices.Devices.Single(d => d.Identifier == devices[0].DeviceId).X.ShouldBe(120);
+        Devices.Devices.Single(d => d.Identifier == devices[1].DeviceId).X.ShouldBe(200);
+        Repository.Get(devices[1].DeviceId).ShouldNotBeNull().LegacyId.ShouldBe("Old name (2)" + devices[1].ModelSuffix);
+        Repository.GetAll().ShouldAllBe(d => d.IdKind == DeviceIdKind.DeviceId);
+    }
+
+    [Fact]
     public void OneLegacyDeviceOfTheSameModel_IsLeftAloneForTwoPresentDevices()
     {
         (TestDeviceProvider provider, List<StoredDevice> devices) = StoreAndForget(TestLayouts.KeyboardAnsi, TestLayouts.KeyboardAnsi);
