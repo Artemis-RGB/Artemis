@@ -186,8 +186,14 @@ namespace Artemis.Storage.Migrations
                         .HasMaxLength(512)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("DeviceType")
+                        .HasColumnType("INTEGER");
+
                     b.Property<float>("GreenScale")
                         .HasColumnType("REAL");
+
+                    b.Property<int>("IdKind")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("InputIdentifiers")
                         .IsRequired()
@@ -200,6 +206,9 @@ namespace Artemis.Storage.Migrations
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTimeOffset?>("LastSeen")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("LayoutParameter")
                         .HasMaxLength(512)
                         .HasColumnType("TEXT");
@@ -208,8 +217,24 @@ namespace Artemis.Storage.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("LegacyId")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("LogicalLayout")
                         .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Manufacturer")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(512)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("PhysicalLayout")

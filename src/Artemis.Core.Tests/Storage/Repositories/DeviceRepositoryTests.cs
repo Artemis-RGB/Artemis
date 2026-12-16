@@ -35,6 +35,13 @@ public class DeviceRepositoryTests : IDisposable
         device.InputIdentifiers.Add(new DeviceInputIdentifierEntity {InputProvider = "Windows", Identifier = "HID#1234"});
         device.InputMappings.Add(new InputMappingEntity {OriginalLedId = 1, MappedLedId = 2});
         device.Categories.AddRange([1, 4]);
+        device.IdKind = DeviceIdKind.DeviceId;
+        device.LegacyId = "Keyboard-Corsair-K95-Keyboard";
+        device.Name = "Corsair K95";
+        device.Manufacturer = "Corsair";
+        device.Model = "K95";
+        device.DeviceType = 1;
+        device.LastSeen = new DateTimeOffset(2026, 12, 16, 12, 30, 0, TimeSpan.FromHours(1));
 
         _repository.Add(device);
 
@@ -48,6 +55,21 @@ public class DeviceRepositoryTests : IDisposable
         stored.InputIdentifiers[0].InputProvider.ShouldBe("Windows");
         stored.InputMappings.ShouldHaveSingleItem().MappedLedId.ShouldBe(2);
         stored.Categories.ShouldBe([1, 4]);
+        (stored.IdKind, stored.LegacyId).ShouldBe((DeviceIdKind.DeviceId, "Keyboard-Corsair-K95-Keyboard"));
+        (stored.Name, stored.Manufacturer, stored.Model, stored.DeviceType).ShouldBe(("Corsair K95", "Corsair", "K95", 1));
+        stored.LastSeen.ShouldBe(new DateTimeOffset(2026, 12, 16, 12, 30, 0, TimeSpan.FromHours(1)));
+    }
+
+    [Fact]
+    public void Add_DeviceWithoutIdentityDetails_IsStoredUnderALegacyIdentifier()
+    {
+        _repository.Add(CreateDevice("Keyboard"));
+
+        DeviceEntity stored = _repository.Get("Keyboard")!;
+        stored.IdKind.ShouldBe(DeviceIdKind.Legacy);
+        (stored.LegacyId, stored.Name, stored.Manufacturer, stored.Model).ShouldBe((null, null, null, null));
+        stored.DeviceType.ShouldBeNull();
+        stored.LastSeen.ShouldBeNull();
     }
 
     [Fact]
