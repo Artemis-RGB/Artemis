@@ -33,6 +33,24 @@ public class ArtemisLedTests : IDisposable
         }
     }
 
+    [Fact]
+    public void LedLayout_IsFoundWhenTheLayoutHasSpacesAroundTheId()
+    {
+        // RGB.NET trims LED ids when applying a layout, the LED has to find its layout the same way
+        string layoutPath = Path.Combine(_folder, "Spaced LED strip.xml");
+        File.WriteAllText(layoutPath, File.ReadAllText(TestLayouts.SmallLedStrip).Replace("\"LedStripe", "\" LedStripe"));
+        using RenderHarness harness = new();
+        ArtemisDevice device = harness.AddDevice(TestLayouts.SmallLedStrip);
+
+        ArtemisLayout layout = new(layoutPath);
+        layout.IsValid.ShouldBeTrue();
+        device.ApplyLayout(layout, false, false);
+
+        device.Leds.Count.ShouldBe(20);
+        foreach (ArtemisLed led in device.Leds)
+            led.Layout.ShouldNotBeNull().RgbLayout.LedId.ShouldBe(led.RgbLed.Id);
+    }
+
     public void Dispose()
     {
         Directory.Delete(_folder, true);

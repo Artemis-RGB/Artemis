@@ -17,9 +17,8 @@ public class ArtemisLed : CorePropertyChanged
     {
         RgbLed = led;
         Device = device;
-        // RGB.NET applies layout LEDs to device LEDs ignoring the case of their ids, find them the same way
-        string ledId = led.Id.ToString();
-        Layout = device.Layout?.Leds.FirstOrDefault(l => string.Equals(l.RgbLayout.Id, ledId, StringComparison.OrdinalIgnoreCase));
+        // Matched by LED id like the layout is applied, which ignores the case and spaces around the id in the layout
+        Layout = device.Layout?.Leds.FirstOrDefault(l => l.RgbLayout.LedId == led.Id);
         Layout?.ApplyCustomLedData(Device);
 
         CalculateRectangles();
