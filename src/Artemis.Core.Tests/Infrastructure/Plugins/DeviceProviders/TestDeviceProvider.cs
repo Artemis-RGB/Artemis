@@ -70,10 +70,22 @@ public class TestDeviceProvider : DeviceProvider
     /// </summary>
     public Func<IRGBDevice, IEnumerable<string>>? LegacyIdentifiers { get; set; }
 
+    /// <summary>
+    ///     The layout file name <see cref="GetDeviceLayoutName" /> returns, like a plugin naming layouts differently than
+    ///     after the model
+    /// </summary>
+    public Func<ArtemisDevice, string>? LayoutName { get; set; }
+
     /// <inheritdoc />
     public override IEnumerable<string> GetLegacyIdentifiers(IRGBDevice device)
     {
         return LegacyIdentifiers?.Invoke(device) ?? base.GetLegacyIdentifiers(device);
+    }
+
+    /// <inheritdoc />
+    public override string GetDeviceLayoutName(ArtemisDevice device)
+    {
+        return LayoutName?.Invoke(device) ?? base.GetDeviceLayoutName(device);
     }
 
     /// <summary>

@@ -14,6 +14,7 @@ using Artemis.UI.Shared.Services;
 using Artemis.UI.Shared.Services.Builders;
 using PropertyChanged.SourceGenerator;
 using ReactiveUI;
+using RGB.NET.Core;
 
 namespace Artemis.UI.Screens.Device.Layout;
 
@@ -58,7 +59,14 @@ public partial class DeviceLayoutTabViewModel : ActivatableViewModelBase
 
     public async Task ExportLayout()
     {
-        string fileName = Device.DeviceProvider.GetDeviceLayoutName(Device);
+        // A layout is exported in its own format, one created from the device as XML. JSON layouts contain the variants for
+        // other physical layouts, XML layouts of keyboards have a file per physical layout
+        ArtemisLayout? layout = Device.Layout?.IsValid == true ? Device.Layout : null;
+        string extension = layout != null && Path.GetExtension(layout.FilePath).Equals(".json", StringComparison.OrdinalIgnoreCase) ? "json" : "xml";
+        string fileName = GetLayoutName();
+        if (extension == "xml" && Device.RgbDevice.DeviceInfo.DeviceType == RGBDeviceType.Keyboard)
+            fileName = $"{fileName}-{Device.PhysicalLayout.ToString().ToUpper()}";
+
         string layoutDir = Constants.LayoutsFolder;
         string directory = Path.Combine(
             layoutDir,
@@ -68,19 +76,17 @@ public partial class DeviceLayoutTabViewModel : ActivatableViewModelBase
         Directory.CreateDirectory(directory);
 
         string? result = await _windowService.CreateSaveFileDialog()
-            .HavingFilter(f => f.WithExtension("xml").WithName("Artemis layout"))
+            .HavingFilter(f => f.WithExtension(extension).WithName("Artemis layout"))
             .WithDirectory(directory)
-            .WithInitialFileName(fileName)
+            .WithInitialFileName($"{fileName}.{extension}")
             .ShowAsync();
 
         if (result == null)
             return;
 
-        ArtemisLayout? layout = Device.Layout;
-        if (layout?.IsValid == true)
+        if (layout != null)
         {
-            string path = layout.FilePath;
-            File.Copy(path, result, true);
+            File.Copy(layout.FilePath, result, true);
         }
         else
         {
@@ -93,6 +99,14 @@ public partial class DeviceLayoutTabViewModel : ActivatableViewModelBase
             .WithTimeout(TimeSpan.FromSeconds(5))
             .WithSeverity(NotificationSeverity.Success)
             .Show();
+    }
+
+    private string GetLayoutName()
+    {
+        // Plugins built before layouts could be JSON return the name with an extension
+        string name = Device.DeviceProvider.GetDeviceLayoutName(Device);
+        string extension = Path.GetExtension(name);
+        return extension.Equals(".xml", StringComparison.OrdinalIgnoreCase) || extension.Equals(".json", StringComparison.OrdinalIgnoreCase) ? name[..^extension.Length] : name;
     }
 
     /// <summary>

@@ -110,37 +110,47 @@ public abstract class DeviceProvider : PluginFeature
     public bool RemoveExcessiveLedsSupported { get; protected set; } = true;
 
     /// <summary>
-    ///     Loads a layout for the specified device and wraps it in an <see cref="ArtemisLayout" />
+    ///     Loads a layout for the specified device from <c>Layouts/{Manufacturer}/{DeviceType}</c> in the plugin folder and
+    ///     wraps it in an <see cref="ArtemisLayout" />. The file is looked for in this order:
+    ///     <list type="number">
+    ///         <item>a JSON layout listing the USB ID of the device</item>
+    ///         <item><c>{name}.json</c>, which contains the variants of keyboards for other physical layouts</item>
+    ///         <item><c>{name}-{physical layout}.json</c> and <c>{name}-{physical layout}.xml</c>, for keyboards only</item>
+    ///         <item><c>{name}.xml</c></item>
+    ///         <item>a JSON layout listing the model of the device as its model or one of its other models</item>
+    ///     </list>
+    ///     The name is the one <see cref="GetDeviceLayoutName" /> returns.
     /// </summary>
     /// <param name="device">The device to load the layout for</param>
-    /// <returns>The resulting Artemis layout</returns>
+    /// <returns>
+    ///     The resulting Artemis layout. If there is no layout file it is invalid, with the path of <c>{name}.json</c> as its
+    ///     <see cref="ArtemisLayout.FilePath" />.
+    /// </returns>
     public virtual ArtemisLayout LoadLayout(ArtemisDevice device)
     {
-        string layoutDir = Path.Combine(Plugin.Directory.FullName, "Layouts");
-        string filePath = Path.Combine(
-            layoutDir,
-            device.RgbDevice.DeviceInfo.Manufacturer,
-            device.DeviceType.ToString(),
-            GetDeviceLayoutName(device)
-        );
-        return new ArtemisLayout(filePath);
+        return LoadLayout(device, Path.Combine(Plugin.Directory.FullName, "Layouts"));
     }
 
     /// <summary>
-    ///     Loads a layout from the user layout folder for the specified device and wraps it in an <see cref="ArtemisLayout" />
+    ///     Loads a layout from the user layout folder for the specified device and wraps it in an <see cref="ArtemisLayout" />,
+    ///     the file is looked for like <see cref="LoadLayout(ArtemisDevice)" /> does
     /// </summary>
     /// <param name="device">The device to load the layout for</param>
     /// <returns>The resulting Artemis layout</returns>
     public virtual ArtemisLayout LoadUserLayout(ArtemisDevice device)
     {
-        string layoutDir = Constants.LayoutsFolder;
-        string filePath = Path.Combine(
-            layoutDir,
-            device.RgbDevice.DeviceInfo.Manufacturer,
-            device.DeviceType.ToString(),
-            GetDeviceLayoutName(device)
-        );
-        return new ArtemisLayout(filePath);
+        return LoadLayout(device, Constants.LayoutsFolder);
+    }
+
+    private ArtemisLayout LoadLayout(ArtemisDevice device, string layoutsFolder)
+    {
+        IRGBDeviceInfo deviceInfo = device.RgbDevice.DeviceInfo;
+        string directory = Path.Combine(layoutsFolder, deviceInfo.Manufacturer, device.DeviceType.ToString());
+        string name = LayoutFileFinder.RemoveExtension(GetDeviceLayoutName(device));
+        string? physicalLayout = deviceInfo.DeviceType == RGBDeviceType.Keyboard ? device.PhysicalLayout.ToString().ToUpper() : null;
+
+        string? filePath = LayoutFileFinder.Find(directory, name, physicalLayout, deviceInfo.Model, deviceInfo.UsbId);
+        return new ArtemisLayout(filePath ?? Path.Combine(directory, name + ".json"));
     }
 
     /// <summary>
@@ -157,18 +167,18 @@ public abstract class DeviceProvider : PluginFeature
 
     /// <summary>
     ///     Called when determining which file name to use when loading the layout of the specified
-    ///     <paramref name="device"></paramref>.
+    ///     <paramref name="device"></paramref>, see <see cref="LoadLayout(ArtemisDevice)" /> for the files that are tried
+    ///     with it.
     /// </summary>
     /// <param name="device">The device to determine the layout file name for.</param>
-    /// <returns>A file name, including an extension</returns>
+    /// <returns>
+    ///     A file name without an extension and, for keyboards, without the physical layout, by default the model of the
+    ///     device. A <c>.json</c> or <c>.xml</c> extension is ignored.
+    /// </returns>
     public virtual string GetDeviceLayoutName(ArtemisDevice device)
     {
         // Take out invalid file name chars, may not be perfect but neither are you
-        string fileName = Path.GetInvalidFileNameChars().Aggregate(device.RgbDevice.DeviceInfo.Model, (current, c) => current.Replace(c, '-'));
-        if (device.RgbDevice.DeviceInfo.DeviceType == RGBDeviceType.Keyboard)
-            fileName = $"{fileName}-{device.PhysicalLayout.ToString().ToUpper()}";
-
-        return fileName + ".xml";
+        return Path.GetInvalidFileNameChars().Aggregate(device.RgbDevice.DeviceInfo.Model, (current, c) => current.Replace(c, '-'));
     }
 
     /// <summary>
