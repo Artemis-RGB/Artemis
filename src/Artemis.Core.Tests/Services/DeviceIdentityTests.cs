@@ -107,8 +107,81 @@ public class DeviceIdentityTests : ServiceTestBase
         Repository.Get(legacyId).ShouldNotBeNull().IdKind.ShouldBe(DeviceIdKind.Legacy);
     }
 
+    [Fact]
+    public void LegacyDeviceStoredUnderAnIdentifierOfTheDeviceProvider_IsClaimed()
+    {
+        (TestDeviceProvider provider, _, string deviceId) = StoreKeyboardAndForgetIt();
+        Repository.Add(CreateLegacyEntity("WS2812B-Controller 1234 (Channel 1)", 120));
+        provider.LegacyIdentifiers = _ => ["WS2812B-Controller 1234 (Channel 1)"];
+
+        EnableFeature(provider);
+
+        ArtemisDevice keyboard = Devices.Devices.ShouldHaveSingleItem();
+        keyboard.X.ShouldBe(120);
+        keyboard.LegacyIdentifier.ShouldBe("WS2812B-Controller 1234 (Channel 1)");
+        DeviceEntity stored = Repository.GetAll().ShouldHaveSingleItem();
+        (stored.Id, stored.LegacyId).ShouldBe((deviceId, "WS2812B-Controller 1234 (Channel 1)"));
+    }
+
+    [Fact]
+    public void LegacyIdentifierArtemisBuilt_IsTriedBeforeThoseOfTheDeviceProvider()
+    {
+        (TestDeviceProvider provider, string legacyId, _) = StoreKeyboardAndForgetIt();
+        Repository.Add(CreateLegacyEntity(legacyId, 50));
+        Repository.Add(CreateLegacyEntity("Old name", 120));
+        provider.LegacyIdentifiers = _ => ["Old name"];
+
+        EnableFeature(provider);
+
+        Devices.Devices.ShouldHaveSingleItem().X.ShouldBe(50);
+        Repository.Get("Old name").ShouldNotBeNull().IdKind.ShouldBe(DeviceIdKind.Legacy);
+    }
+
+    [Fact]
+    public void LegacyIdentifiersOfTheDeviceProvider_AreTriedInOrderUntilOneOfItsOwnDevicesIsFound()
+    {
+        (TestDeviceProvider provider, _, _) = StoreKeyboardAndForgetIt();
+        DeviceEntity ofAnotherPlugin = CreateLegacyEntity("Name 2", 50);
+        ofAnotherPlugin.DeviceProvider = Guid.NewGuid().ToString();
+        Repository.Add(ofAnotherPlugin);
+        Repository.Add(CreateLegacyEntity("Name 3", 120));
+        Repository.Add(CreateLegacyEntity("Name 4", 200));
+        provider.LegacyIdentifiers = _ => ["Name 1", "Name 2", "Name 3", "Name 4"];
+
+        EnableFeature(provider);
+
+        Devices.Devices.ShouldHaveSingleItem().LegacyIdentifier.ShouldBe("Name 3");
+        Devices.Devices.Single().X.ShouldBe(120);
+        Repository.Get("Name 2").ShouldNotBeNull().X.ShouldBe(50);
+        Repository.Get("Name 4").ShouldNotBeNull().IdKind.ShouldBe(DeviceIdKind.Legacy);
+    }
+
+    [Fact]
+    public void DeviceProviderFailingToProvideLegacyIdentifiers_StillAddsTheDevice()
+    {
+        (TestDeviceProvider provider, _, string deviceId) = StoreKeyboardAndForgetIt();
+        Repository.Add(CreateLegacyEntity("Old name", 120));
+        provider.LegacyIdentifiers = _ => throw new InvalidOperationException("Broken plugin");
+
+        EnableFeature(provider);
+
+        Devices.Devices.ShouldHaveSingleItem().X.ShouldNotBe(120);
+        Repository.Get(deviceId).ShouldNotBeNull();
+        Repository.Get("Old name").ShouldNotBeNull().IdKind.ShouldBe(DeviceIdKind.Legacy);
+    }
+
     // Stores the keyboard of a new device provider the way Artemis did before RGB.NET 4, the provider is left disabled
     private (TestDeviceProvider Provider, string LegacyId, string DeviceId) StoreAsLegacyDevice(Action<DeviceEntity> configure)
+    {
+        (TestDeviceProvider provider, string legacyId, string deviceId) = StoreKeyboardAndForgetIt();
+        DeviceEntity legacy = CreateLegacyEntity(legacyId, 0);
+        configure(legacy);
+        Repository.Add(legacy);
+        return (provider, legacyId, deviceId);
+    }
+
+    // Adds the keyboard of a new device provider once to learn its IDs, then disables the provider and removes what was stored
+    private (TestDeviceProvider Provider, string LegacyId, string DeviceId) StoreKeyboardAndForgetIt()
     {
         TestDeviceProvider provider = AddDeviceProvider(TestLayouts.KeyboardAnsi);
         ArtemisDevice keyboard = Devices.Devices.Single();
@@ -118,9 +191,6 @@ public class DeviceIdentityTests : ServiceTestBase
         DisableFeature(provider);
 
         Repository.Remove(Repository.Get(deviceId)!);
-        DeviceEntity legacy = CreateLegacyEntity(legacyId, 0);
-        configure(legacy);
-        Repository.Add(legacy);
         return (provider, legacyId, deviceId);
     }
 

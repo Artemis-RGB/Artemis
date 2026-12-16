@@ -738,18 +738,39 @@ internal class DeviceService : IDeviceService, IDisposable
     }
 
     // Worker: moves the settings a device was stored under before RGB.NET 4 to its device ID. Only the device provider's own
-    // devices with exactly the same legacy identifier qualify
+    // devices stored under exactly one of the legacy identifiers qualify: the one Artemis built, then those of the provider
     private DeviceEntity? ClaimLegacyDevice(IRGBDevice rgbDevice, DeviceProvider deviceProvider)
     {
-        string legacyIdentifier = rgbDevice.GetLegacyDeviceIdentifier();
-        DeviceEntity? deviceEntity = _deviceRepository.Get(legacyIdentifier);
-        if (deviceEntity is not {IdKind: DeviceIdKind.Legacy} || deviceEntity.DeviceProvider != deviceProvider.Plugin.Guid.ToString())
-            return null;
+        string pluginGuid = deviceProvider.Plugin.Guid.ToString();
+        foreach (string legacyIdentifier in GetLegacyIdentifiers(rgbDevice, deviceProvider))
+        {
+            DeviceEntity? deviceEntity = _deviceRepository.Get(legacyIdentifier);
+            if (deviceEntity is not {IdKind: DeviceIdKind.Legacy} || deviceEntity.DeviceProvider != pluginGuid)
+                continue;
 
-        string deviceIdentifier = rgbDevice.Id.ToString();
-        _deviceRepository.ChangeToDeviceId(deviceEntity, deviceIdentifier);
-        _logger.Information("Moved the settings of {DeviceName} from its legacy ID {LegacyId} to {DeviceId}", rgbDevice.DeviceInfo.DeviceName, legacyIdentifier, deviceIdentifier);
-        return deviceEntity;
+            string deviceIdentifier = rgbDevice.Id.ToString();
+            _deviceRepository.ChangeToDeviceId(deviceEntity, deviceIdentifier);
+            _logger.Information("Moved the settings of {DeviceName} from its legacy ID {LegacyId} to {DeviceId}", rgbDevice.DeviceInfo.DeviceName, legacyIdentifier, deviceIdentifier);
+            return deviceEntity;
+        }
+
+        return null;
+    }
+
+    private IEnumerable<string> GetLegacyIdentifiers(IRGBDevice rgbDevice, DeviceProvider deviceProvider)
+    {
+        List<string> legacyIdentifiers = [rgbDevice.GetLegacyDeviceIdentifier()];
+        try
+        {
+            legacyIdentifiers.AddRange(deviceProvider.GetLegacyIdentifiers(rgbDevice).Where(i => !string.IsNullOrEmpty(i)));
+        }
+        catch (Exception e)
+        {
+            // Without them the device starts out with new settings, nothing worse
+            _logger.Warning(e, "Device provider {DeviceProvider} failed to provide the legacy identifiers of {DeviceName}", deviceProvider.GetType().Name, rgbDevice.DeviceInfo.DeviceName);
+        }
+
+        return legacyIdentifiers.Distinct();
     }
 
     private void BlinkDevice(ArtemisDevice device)

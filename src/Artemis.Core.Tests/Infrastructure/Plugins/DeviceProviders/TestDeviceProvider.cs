@@ -65,6 +65,18 @@ public class TestDeviceProvider : DeviceProvider
     public int DisableCalls { get; private set; }
 
     /// <summary>
+    ///     The legacy identifiers <see cref="GetLegacyIdentifiers" /> returns, like a plugin whose devices were named
+    ///     differently before RGB.NET 4
+    /// </summary>
+    public Func<IRGBDevice, IEnumerable<string>>? LegacyIdentifiers { get; set; }
+
+    /// <inheritdoc />
+    public override IEnumerable<string> GetLegacyIdentifiers(IRGBDevice device)
+    {
+        return LegacyIdentifiers?.Invoke(device) ?? base.GetLegacyIdentifiers(device);
+    }
+
+    /// <summary>
     ///     Restarts the RGB.NET provider, like a plugin does after its settings changed
     /// </summary>
     public Task Restart()

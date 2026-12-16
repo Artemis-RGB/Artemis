@@ -155,6 +155,22 @@ public abstract class DeviceProvider : PluginFeature
     }
 
     /// <summary>
+    ///     Called the first time a device is seen that Artemis has no settings for under its device ID. Return the
+    ///     identifiers Artemis may have stored the device under before RGB.NET 4, if they differ from
+    ///     <c>"{DeviceName}-{Manufacturer}-{Model}-{DeviceType}"</c> of its current device info, which Artemis tries first.
+    ///     <para>
+    ///         Artemis takes over the settings of the first identifier it has stored for this plugin and moves them to the
+    ///         device ID. Profiles referring to the device by that identifier keep their LEDs.
+    ///     </para>
+    /// </summary>
+    /// <param name="device">The RGB.NET device to return the legacy identifiers for</param>
+    /// <returns>The identifiers to try, most likely first</returns>
+    public virtual IEnumerable<string> GetLegacyIdentifiers(IRGBDevice device)
+    {
+        return [];
+    }
+
+    /// <summary>
     ///     Called after Artemis released the control over the devices of this provider, like before the system goes to
     ///     sleep or while the session is locked. RGB.NET already stopped writing the devices and handed them back to the
     ///     vendor software if the provider can. Override it for anything else the vendor software needs.
