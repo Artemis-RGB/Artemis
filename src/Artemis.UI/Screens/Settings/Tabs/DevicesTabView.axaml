@@ -3,12 +3,25 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:settings="clr-namespace:Artemis.UI.Screens.Settings"
+             xmlns:device="clr-namespace:Artemis.UI.Screens.Device"
+             xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Artemis.UI.Screens.Settings.DevicesTabView"
              x:DataType="settings:DevicesTabViewModel">
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="15" MaxWidth="1000">
-            <TextBlock Classes="h4">Device management</TextBlock>
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="h4">Device management</TextBlock>
+                <Button Grid.Column="1"
+                        VerticalAlignment="Top"
+                        Command="{CompiledBinding RescanDevices}"
+                        ToolTip.Tip="Asks all device providers to look for devices again, for example after switching on a wireless device">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <avalonia:MaterialIcon Kind="Refresh" />
+                        <TextBlock>Look for devices</TextBlock>
+                    </StackPanel>
+                </Button>
+            </Grid>
             <TextBlock TextWrapping="Wrap">
                 Below you view and manage the devices that were detected by Artemis.
                 <LineBreak />
@@ -22,6 +35,40 @@
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
+
+            <StackPanel IsVisible="{CompiledBinding HasOfflineDevices}" Margin="0 25 0 0">
+                <TextBlock Classes="h5">Offline devices</TextBlock>
+                <TextBlock TextWrapping="Wrap">
+                    Artemis keeps the settings of these devices for when they're back. Forget the ones you no longer use.
+                </TextBlock>
+                <Border Classes="card" Margin="0 10 0 0">
+                    <ItemsControl ItemsSource="{CompiledBinding OfflineDevices}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="device:OfflineDeviceViewModel">
+                                <Grid ColumnDefinitions="*,Auto" Margin="0 5">
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <TextBlock Text="{CompiledBinding Name}" TextWrapping="Wrap" />
+                                        <TextBlock Classes="subtitle" Text="{CompiledBinding Details}" TextWrapping="Wrap" />
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <TextBlock Classes="subtitle" Text="{CompiledBinding Type}" IsVisible="{CompiledBinding Type, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                            <TextBlock Classes="subtitle" Text="·" IsVisible="{CompiledBinding Type, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                            <TextBlock Classes="subtitle" Text="{CompiledBinding PluginName, StringFormat='From {0}'}" />
+                                            <TextBlock Classes="subtitle" Text="·" IsVisible="{CompiledBinding LastSeen, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                            <TextBlock Classes="subtitle" Text="{CompiledBinding LastSeen}" IsVisible="{CompiledBinding LastSeen, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <Button Grid.Column="1"
+                                            VerticalAlignment="Center"
+                                            Command="{CompiledBinding Forget}"
+                                            CommandParameter="{CompiledBinding}">
+                                        Forget
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>
