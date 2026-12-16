@@ -71,6 +71,22 @@ internal class DeviceService : IDeviceService, IDisposable
         BlinkDevice(device);
     }
 
+    /// <inheritdoc />
+    public void RequestRescan(DeviceProvider? deviceProvider = null)
+    {
+        _worker.Post(() =>
+        {
+            foreach ((IRGBDeviceProvider rgbDeviceProvider, DeviceProvider runningProvider) in _runningProviders)
+            {
+                if (deviceProvider != null && runningProvider != deviceProvider)
+                    continue;
+
+                _logger.Information("Rescanning devices of {DeviceProvider}", runningProvider.GetType().Name);
+                rgbDeviceProvider.RequestRescan();
+            }
+        });
+    }
+
     /// <summary>
     ///     Starts the RGB.NET provider of the given device provider and adds its devices. Called by the
     ///     <see cref="DeviceProvider" /> base class when the feature is enabled. Devices the provider finds later are added

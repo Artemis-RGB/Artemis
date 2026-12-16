@@ -37,6 +37,14 @@ public interface IDeviceService : IArtemisService
     void IdentifyDevice(ArtemisDevice device);
 
     /// <summary>
+    ///     Asks device providers to look for devices again, for example after a device was switched on that its provider
+    ///     doesn't notice by itself. Returns right away, devices that are found or gone are reported by the usual events.
+    ///     Providers that can't reach their devices at the moment ignore the request.
+    /// </summary>
+    /// <param name="deviceProvider">The device provider to rescan, or <see langword="null" /> to rescan all of them</param>
+    void RequestRescan(DeviceProvider? deviceProvider = null);
+
+    /// <summary>
     ///     Applies auto-arranging logic to the surface
     /// </summary>
     /// <param name="leftHanded"></param>
