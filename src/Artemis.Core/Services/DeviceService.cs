@@ -413,7 +413,7 @@ internal class DeviceService : IDeviceService, IDisposable
     // Worker: the provider started, add the devices it has so far and follow its changes from now on
     private void AddProviderDevices(DeviceProvider deviceProvider, IRGBDeviceProvider rgbDeviceProvider)
     {
-        List<ArtemisDevice> added = CreateNewDevices(deviceProvider, rgbDeviceProvider);
+        List<ArtemisDevice> added = GetNewRgbDevices(rgbDeviceProvider).Select(r => CreateDevice(r, deviceProvider)).ToList();
         _runningProviders[rgbDeviceProvider] = deviceProvider;
         _deviceList = _deviceList.AddRange(added);
         PublishDevices();
@@ -459,17 +459,32 @@ internal class DeviceService : IDeviceService, IDisposable
 
         ImmutableArray<IRGBDevice> rgbDevices = rgbDeviceProvider.Devices;
         List<ArtemisDevice> removed = _deviceList.Where(d => d.DeviceProvider == deviceProvider && !rgbDevices.Any(r => ReferenceEquals(r, d.RgbDevice))).ToList();
-        List<ArtemisDevice> added = CreateNewDevices(deviceProvider, rgbDeviceProvider);
-        if (removed.Count == 0 && added.Count == 0)
+        List<ArtemisDevice> added = [];
+        List<ArtemisDevice> rebound = [];
+        foreach (IRGBDevice rgbDevice in GetNewRgbDevices(rgbDeviceProvider))
+        {
+            // RGB.NET replaces a device with a new object when it comes back with different LEDs, the same device keeps
+            // its Artemis device
+            ArtemisDevice? replaced = removed.FirstOrDefault(d => d.RgbDevice.Id == rgbDevice.Id);
+            if (replaced != null)
+            {
+                removed.Remove(replaced);
+                RebindDevice(replaced, rgbDevice);
+                rebound.Add(replaced);
+            }
+            else
+                added.Add(CreateDevice(rgbDevice, deviceProvider));
+        }
+
+        if (removed.Count == 0 && added.Count == 0 && rebound.Count == 0)
             return;
 
-        // A device RGB.NET replaced with a new object (same device, different LEDs) becomes a new Artemis device for now.
         // The surface detached the removed devices already, doing it again makes sure
         foreach (ArtemisDevice artemisDevice in removed)
             DetachDevice(artemisDevice);
         _deviceList = _deviceList.RemoveRange(removed).AddRange(added);
         PublishDevices();
-        foreach (ArtemisDevice artemisDevice in added)
+        foreach (ArtemisDevice artemisDevice in added.Concat(rebound))
             AttachDevice(artemisDevice);
 
         foreach (ArtemisDevice artemisDevice in removed)
@@ -478,26 +493,42 @@ internal class DeviceService : IDeviceService, IDisposable
             OnDeviceRemoved(new DeviceEventArgs(artemisDevice));
         }
 
+        foreach (ArtemisDevice artemisDevice in rebound)
+        {
+            // RGB.NET doesn't report a state for the new object, it starts like a new device
+            SetDeviceState(artemisDevice, ArtemisDevice.GetState(artemisDevice.RgbDevice.ConnectionState), ConnectionChangeReason.Rebound, null);
+            artemisDevice.OnRgbDeviceChanged();
+        }
+
         foreach (ArtemisDevice artemisDevice in added)
             OnDeviceAdded(new DeviceEventArgs(artemisDevice));
         UpdateLeds();
     }
 
-    // Worker: creates Artemis devices for the devices of the provider that don't have one yet
-    private List<ArtemisDevice> CreateNewDevices(DeviceProvider deviceProvider, IRGBDeviceProvider rgbDeviceProvider)
+    // Worker: the devices of the provider that don't have an Artemis device yet. A device its provider already removed is
+    // on its way out
+    private List<IRGBDevice> GetNewRgbDevices(IRGBDeviceProvider rgbDeviceProvider)
     {
-        List<ArtemisDevice> added = [];
-        foreach (IRGBDevice rgbDevice in rgbDeviceProvider.Devices)
-        {
-            // A device its provider already removed is on its way out
-            if (rgbDevice.ConnectionState == DeviceConnectionState.Removed || _deviceList.Any(d => ReferenceEquals(d.RgbDevice, rgbDevice)))
-                continue;
+        return rgbDeviceProvider.Devices
+            .Where(r => r.ConnectionState != DeviceConnectionState.Removed && !_deviceList.Any(d => ReferenceEquals(d.RgbDevice, r)))
+            .ToList();
+    }
 
-            added.Add(GetArtemisDevice(rgbDevice, deviceProvider));
-            _logger.Debug("Device provider {deviceProvider} added {deviceName}", deviceProvider.GetType().Name, rgbDevice.DeviceInfo.DeviceName);
-        }
+    // Worker
+    private ArtemisDevice CreateDevice(IRGBDevice rgbDevice, DeviceProvider deviceProvider)
+    {
+        ArtemisDevice device = GetArtemisDevice(rgbDevice, deviceProvider);
+        _logger.Debug("Device provider {deviceProvider} added {deviceName}", deviceProvider.GetType().Name, rgbDevice.DeviceInfo.DeviceName);
+        return device;
+    }
 
-        return added;
+    // Worker: the device provider replaced the RGB.NET device of an Artemis device, the old one is detached already
+    private void RebindDevice(ArtemisDevice device, IRGBDevice rgbDevice)
+    {
+        _logger.Debug("Device provider {deviceProvider} replaced {deviceName}", device.DeviceProvider.GetType().Name, rgbDevice.DeviceInfo.DeviceName);
+        DetachDevice(device);
+        device.Rebind(rgbDevice);
+        LoadDeviceLayout(device);
     }
 
     // Worker: attaches an enabled device to the surface, so it gets rendered and written. The surface manager samples the

@@ -66,6 +66,16 @@ public class TestDeviceProvider : DeviceProvider
     }
 
     /// <summary>
+    ///     Lets the device added at the given index arrive with different LEDs while it's present, RGB.NET replaces it with a
+    ///     new device object with the same ID
+    /// </summary>
+    public DeviceId? ReplaceDevice(int index, DeviceLayout layout)
+    {
+        _layouts[index] = layout;
+        return ReturnDevice(index);
+    }
+
+    /// <summary>
     ///     Lets the device added at the given index arrive again with the same ID, after it departed or was removed
     /// </summary>
     public DeviceId? ReturnDevice(int index)

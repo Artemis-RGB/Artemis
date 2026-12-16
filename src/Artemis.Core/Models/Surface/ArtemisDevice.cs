@@ -18,8 +18,8 @@ namespace Artemis.Core;
 /// </summary>
 public class ArtemisDevice : CorePropertyChanged
 {
-    private readonly List<OriginalLed> _originalLeds;
-    private readonly Size _originalSize;
+    private List<OriginalLed> _originalLeds;
+    private Size _originalSize;
     private SKPath? _path;
     private long _renderedFrames;
     private SKRect _rectangle;
@@ -115,7 +115,7 @@ public class ArtemisDevice : CorePropertyChanged
     /// <summary>
     ///     Gets the RGB.NET device backing this Artemis device
     /// </summary>
-    public IRGBDevice RgbDevice { get; }
+    public IRGBDevice RgbDevice { get; private set; }
 
     /// <summary>
     ///     Gets the device type of the ArtemisDevice
@@ -389,6 +389,14 @@ public class ArtemisDevice : CorePropertyChanged
     public event EventHandler? DeviceUpdated;
 
     /// <summary>
+    ///     Occurs when the device provider replaced the RGB.NET device with a new one, for example because the device came
+    ///     back with different LEDs. <see cref="RgbDevice" />, <see cref="Leds" /> and the layout are new, everything else is
+    ///     kept.
+    ///     <para>Note: Raised on the thread of the device service, see <see cref="IDeviceService" /></para>
+    /// </summary>
+    public event EventHandler? RgbDeviceChanged;
+
+    /// <summary>
     ///     Applies the default categories for this device to the <see cref="Categories" /> list
     /// </summary>
     public void ApplyDefaultCategories()
@@ -465,6 +473,37 @@ public class ArtemisDevice : CorePropertyChanged
     internal void OnColorsRendered()
     {
         Interlocked.Increment(ref _renderedFrames);
+    }
+
+    /// <summary>
+    ///     Takes over a new RGB.NET device of the same device: the device provider replaced the old one. Afterwards the device
+    ///     has its color correction, LEDs, input mappings and placement again, its layout has to be loaded again.
+    /// </summary>
+    internal void Rebind(IRGBDevice rgbDevice)
+    {
+        // The LEDs and their input mappings are recreated from the entity, keep what changed since it was last saved
+        Save();
+
+        RgbDevice = rgbDevice;
+        _originalLeds = new List<OriginalLed>(rgbDevice.Leds.Select(l => new OriginalLed(l)));
+        _originalSize = rgbDevice.Size;
+        Layout = null;
+
+        RgbDevice.ColorCorrections.Clear();
+        RgbDevice.ColorCorrections.Add(new ScaleColorCorrection(this));
+
+        CreateArtemisLeds(true);
+        ApplyKeyboardLayout();
+        ApplyPlacement();
+        OnPropertyChanged(nameof(RgbDevice));
+    }
+
+    /// <summary>
+    ///     Invokes the <see cref="RgbDeviceChanged" /> event
+    /// </summary>
+    internal void OnRgbDeviceChanged()
+    {
+        RgbDeviceChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
