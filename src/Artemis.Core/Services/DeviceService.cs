@@ -413,7 +413,9 @@ internal class DeviceService : IDeviceService, IDisposable
     // Worker: the provider started, add the devices it has so far and follow its changes from now on
     private void AddProviderDevices(DeviceProvider deviceProvider, IRGBDeviceProvider rgbDeviceProvider)
     {
-        List<ArtemisDevice> added = GetNewRgbDevices(rgbDeviceProvider).Select(r => CreateDevice(r, deviceProvider)).ToList();
+        List<ArtemisDevice> newDevices = [];
+        List<ArtemisDevice> added = GetNewRgbDevices(rgbDeviceProvider).Select(r => CreateDevice(r, deviceProvider, newDevices)).ToList();
+        PlaceNewDevices(newDevices, _deviceList.Concat(added));
         _runningProviders[rgbDeviceProvider] = deviceProvider;
         _deviceList = _deviceList.AddRange(added);
         PublishDevices();
@@ -460,6 +462,7 @@ internal class DeviceService : IDeviceService, IDisposable
         ImmutableArray<IRGBDevice> rgbDevices = rgbDeviceProvider.Devices;
         List<ArtemisDevice> removed = _deviceList.Where(d => d.DeviceProvider == deviceProvider && !rgbDevices.Any(r => ReferenceEquals(r, d.RgbDevice))).ToList();
         List<ArtemisDevice> added = [];
+        List<ArtemisDevice> newDevices = [];
         List<ArtemisDevice> rebound = [];
         foreach (IRGBDevice rgbDevice in GetNewRgbDevices(rgbDeviceProvider))
         {
@@ -473,8 +476,10 @@ internal class DeviceService : IDeviceService, IDisposable
                 rebound.Add(replaced);
             }
             else
-                added.Add(CreateDevice(rgbDevice, deviceProvider));
+                added.Add(CreateDevice(rgbDevice, deviceProvider, newDevices));
         }
+
+        PlaceNewDevices(newDevices, _deviceList.Except(removed).Concat(added));
 
         if (removed.Count == 0 && added.Count == 0 && rebound.Count == 0)
             return;
@@ -514,12 +519,32 @@ internal class DeviceService : IDeviceService, IDisposable
             .ToList();
     }
 
-    // Worker
-    private ArtemisDevice CreateDevice(IRGBDevice rgbDevice, DeviceProvider deviceProvider)
+    // Worker: a device without stored settings is added to newDevices
+    private ArtemisDevice CreateDevice(IRGBDevice rgbDevice, DeviceProvider deviceProvider, List<ArtemisDevice> newDevices)
     {
-        ArtemisDevice device = GetArtemisDevice(rgbDevice, deviceProvider);
+        ArtemisDevice device = GetArtemisDevice(rgbDevice, deviceProvider, out bool isNew);
+        if (isNew)
+            newDevices.Add(device);
         _logger.Debug("Device provider {deviceProvider} added {deviceName}", deviceProvider.GetType().Name, rgbDevice.DeviceInfo.DeviceName);
         return device;
+    }
+
+    // Worker: devices seen for the first time are placed next to the others instead of on top of them at 0,0. Devices
+    // that have stored settings keep their place, they are part of the surface the new ones are placed next to
+    private void PlaceNewDevices(List<ArtemisDevice> newDevices, IEnumerable<ArtemisDevice> devices)
+    {
+        if (newDevices.Count == 0)
+            return;
+
+        List<ArtemisDevice> existingDevices = devices.Where(d => !newDevices.Contains(d)).ToList();
+        SurfaceArrangement.GetDefaultArrangement(false).ArrangeNew(newDevices, existingDevices);
+        foreach (ArtemisDevice artemisDevice in newDevices)
+        {
+            _logger.Debug("Placed new device {deviceName} at {X},{Y}", artemisDevice.RgbDevice.DeviceInfo.DeviceName, artemisDevice.X, artemisDevice.Y);
+            artemisDevice.Save();
+        }
+
+        _deviceRepository.SaveRange(newDevices.Select(d => d.DeviceEntity));
     }
 
     // Worker: the device provider replaced the RGB.NET device of an Artemis device, the old one is detached already
@@ -627,12 +652,13 @@ internal class DeviceService : IDeviceService, IDisposable
         };
     }
 
-    private ArtemisDevice GetArtemisDevice(IRGBDevice rgbDevice, DeviceProvider deviceProvider)
+    private ArtemisDevice GetArtemisDevice(IRGBDevice rgbDevice, DeviceProvider deviceProvider, out bool isNew)
     {
         string deviceIdentifier = rgbDevice.GetDeviceIdentifier();
         DeviceEntity? deviceEntity = _deviceRepository.Get(deviceIdentifier);
 
         ArtemisDevice device;
+        isNew = deviceEntity == null;
         if (deviceEntity != null)
             device = new ArtemisDevice(rgbDevice, deviceProvider, deviceEntity);
         // Fall back on creating a new device

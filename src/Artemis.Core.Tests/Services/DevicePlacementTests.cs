@@ -73,13 +73,14 @@ public class DevicePlacementTests : ServiceTestBase
         AddDeviceProvider(TestLayouts.KeyboardAnsi);
         ArtemisDevice keyboard = Devices.Devices.Single();
         Devices.DisableDevice(keyboard);
+        float startX = keyboard.X;
         float escapeLeft = keyboard.LedIds[LedId.Keyboard_Escape].AbsoluteRectangle.Left;
 
         keyboard.X = 300;
 
         keyboard.RgbDevice.Location.X.ShouldBe(300);
         keyboard.Rectangle.Left.ShouldBe(300);
-        keyboard.LedIds[LedId.Keyboard_Escape].AbsoluteRectangle.Left.ShouldBe(escapeLeft + 300);
+        keyboard.LedIds[LedId.Keyboard_Escape].AbsoluteRectangle.Left.ShouldBe(escapeLeft + 300 - startX);
     }
 
     [Fact]
@@ -87,6 +88,8 @@ public class DevicePlacementTests : ServiceTestBase
     {
         AddDeviceProvider(TestLayouts.KeyboardAnsi);
         ArtemisDevice keyboard = Devices.Devices.Single();
+        keyboard.X = 0;
+        keyboard.Y = 0;
         Size size = keyboard.RgbDevice.Size;
 
         keyboard.Rotation = 90;
