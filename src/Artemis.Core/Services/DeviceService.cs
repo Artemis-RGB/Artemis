@@ -86,14 +86,14 @@ internal class DeviceService : IDeviceService, IDisposable
         {
             // Before starting, so no change during the start is missed. Until the devices are added below, changes are
             // ignored, adding reads all devices the provider has at that point
-            rgbDeviceProvider.DevicesChanged += RgbDeviceProviderOnDevicesChanged;
+            FollowProvider(rgbDeviceProvider);
 
             _logger.Verbose("[AddDeviceProvider] Starting device provider");
             ProviderStartResult startResult = StartDeviceProvider(rgbDeviceProvider);
             deviceProvider.StartProblems = startResult.Problems;
             if (startResult.Problems.Any(FailsDeviceProvider))
             {
-                rgbDeviceProvider.DevicesChanged -= RgbDeviceProviderOnDevicesChanged;
+                UnfollowProvider(rgbDeviceProvider);
                 StopDeviceProvider(rgbDeviceProvider);
                 throw CreateStartException(startResult);
             }
@@ -115,7 +115,7 @@ internal class DeviceService : IDeviceService, IDisposable
             }
             catch
             {
-                rgbDeviceProvider.DevicesChanged -= RgbDeviceProviderOnDevicesChanged;
+                UnfollowProvider(rgbDeviceProvider);
                 _worker.Run(() => RemoveProviderDevices(deviceProvider, rgbDeviceProvider));
                 StopDeviceProvider(rgbDeviceProvider);
                 throw;
@@ -140,7 +140,7 @@ internal class DeviceService : IDeviceService, IDisposable
         try
         {
             if (rgbDeviceProvider != null)
-                rgbDeviceProvider.DevicesChanged -= RgbDeviceProviderOnDevicesChanged;
+                UnfollowProvider(rgbDeviceProvider);
 
             // When a device event handler disables the feature, this only queues the removal, the handler is waiting for
             // the feature. The provider still stops right away and the devices follow once the handler returned
@@ -359,11 +359,55 @@ internal class DeviceService : IDeviceService, IDisposable
         }
     }
 
+    // Follows the device changes of a provider, until the devices are added the changes are ignored
+    private void FollowProvider(IRGBDeviceProvider rgbDeviceProvider)
+    {
+        rgbDeviceProvider.DevicesChanged += RgbDeviceProviderOnDevicesChanged;
+        rgbDeviceProvider.DeviceConnectionChanged += RgbDeviceProviderOnDeviceConnectionChanged;
+    }
+
+    private void UnfollowProvider(IRGBDeviceProvider rgbDeviceProvider)
+    {
+        rgbDeviceProvider.DevicesChanged -= RgbDeviceProviderOnDevicesChanged;
+        rgbDeviceProvider.DeviceConnectionChanged -= RgbDeviceProviderOnDeviceConnectionChanged;
+    }
+
     // Runs on an RGB.NET thread, only post
     private void RgbDeviceProviderOnDevicesChanged(object? sender, DevicesChangedEventArgs e)
     {
         if (sender is IRGBDeviceProvider rgbDeviceProvider)
             _worker.Post(() => UpdateProviderDevices(rgbDeviceProvider));
+    }
+
+    // Runs on an RGB.NET thread, only post. RGB.NET raises these before the device changes of the same batch
+    private void RgbDeviceProviderOnDeviceConnectionChanged(object? sender, DeviceConnectionChangedEventArgs e)
+    {
+        _worker.Post(() => UpdateDeviceState(e));
+    }
+
+    // Worker: a device of a provider connected, disconnected or was suspended. Nothing else changes: a device that isn't
+    // connected stays attached, so it keeps its LEDs in profiles and shows the current frame when it returns
+    private void UpdateDeviceState(DeviceConnectionChangedEventArgs e)
+    {
+        // A device that isn't added yet gets its state when it is
+        ArtemisDevice? device = _deviceList.FirstOrDefault(d => ReferenceEquals(d.RgbDevice, e.Device));
+        if (device != null)
+            SetDeviceState(device, ArtemisDevice.GetState(e.NewState), e.Reason, e.Exception);
+    }
+
+    // Worker
+    private void SetDeviceState(ArtemisDevice device, ArtemisDeviceState state, ConnectionChangeReason reason, Exception? exception)
+    {
+        ArtemisDeviceState? oldState = device.SetState(state, reason, exception);
+        if (oldState == null)
+            return;
+
+        // Unplugging a device or stopping a provider is normal, failing writes aren't
+        if (exception == null)
+            _logger.Information("Device {deviceName} is {state} ({reason})", device.RgbDevice.DeviceInfo.DeviceName, state, reason);
+        else
+            _logger.Warning(exception, "Device {deviceName} is {state} ({reason})", device.RgbDevice.DeviceInfo.DeviceName, state, reason);
+        OnDeviceStateChanged(new DeviceStateEventArgs(device, oldState.Value, state, reason, exception));
     }
 
     // Worker: the provider started, add the devices it has so far and follow its changes from now on
@@ -391,7 +435,11 @@ internal class DeviceService : IDeviceService, IDisposable
         List<ArtemisDevice> removed = _deviceList.Where(d => d.DeviceProvider.Id == deviceProvider.Id).ToList();
         _logger.Verbose("[RemoveDeviceProvider] Removing {Count} device(s)", removed.Count);
         foreach (ArtemisDevice artemisDevice in removed)
+        {
             DetachDevice(artemisDevice);
+            SetDeviceState(artemisDevice, ArtemisDeviceState.Offline, ConnectionChangeReason.Removed, null);
+        }
+
         _deviceList = _deviceList.RemoveRange(removed);
         PublishDevices();
 
@@ -503,7 +551,7 @@ internal class DeviceService : IDeviceService, IDisposable
         }
         catch
         {
-            rgbDeviceProvider.DevicesChanged -= RgbDeviceProviderOnDevicesChanged;
+            UnfollowProvider(rgbDeviceProvider);
             StopDeviceProvider(rgbDeviceProvider);
             throw;
         }
@@ -620,6 +668,9 @@ internal class DeviceService : IDeviceService, IDisposable
     public event EventHandler<DeviceEventArgs>? DeviceDisabled;
 
     /// <inheritdoc />
+    public event EventHandler<DeviceStateEventArgs>? DeviceStateChanged;
+
+    /// <inheritdoc />
     public event EventHandler<DeviceProviderEventArgs>? DeviceProviderAdded;
 
     /// <inheritdoc />
@@ -646,6 +697,11 @@ internal class DeviceService : IDeviceService, IDisposable
     protected virtual void OnDeviceDisabled(DeviceEventArgs e)
     {
         DeviceDisabled?.Invoke(this, e);
+    }
+
+    protected virtual void OnDeviceStateChanged(DeviceStateEventArgs e)
+    {
+        DeviceStateChanged?.Invoke(this, e);
     }
 
     protected virtual void OnDeviceProviderAdded(DeviceProviderEventArgs e)

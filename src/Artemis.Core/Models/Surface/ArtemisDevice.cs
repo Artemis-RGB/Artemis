@@ -31,6 +31,7 @@ public class ArtemisDevice : CorePropertyChanged
 
         RgbDevice = rgbDevice;
         Identifier = rgbDevice.GetDeviceIdentifier();
+        State = GetState(rgbDevice.ConnectionState);
         DeviceEntity = new DeviceEntity();
         DeviceProvider = deviceProvider;
 
@@ -65,6 +66,7 @@ public class ArtemisDevice : CorePropertyChanged
 
         RgbDevice = rgbDevice;
         Identifier = rgbDevice.GetDeviceIdentifier();
+        State = GetState(rgbDevice.ConnectionState);
         DeviceEntity = deviceEntity;
         DeviceProvider = deviceProvider;
 
@@ -287,6 +289,24 @@ public class ArtemisDevice : CorePropertyChanged
             OnPropertyChanged(nameof(IsEnabled));
         }
     }
+
+    /// <summary>
+    ///     Gets whether the device can currently be written to. A device that isn't connected keeps its place on the surface
+    ///     and in profiles.
+    ///     <para>Note: Changes on the thread of the device service, see <see cref="IDeviceService" /></para>
+    /// </summary>
+    public ArtemisDeviceState State { get; private set; }
+
+    /// <summary>
+    ///     Gets the reason of the last change of <see cref="State" />, <see langword="null" /> if it didn't change since the
+    ///     device was added
+    /// </summary>
+    public ConnectionChangeReason? StateReason { get; private set; }
+
+    /// <summary>
+    ///     Gets the exception that caused the last change of <see cref="State" />, if any
+    /// </summary>
+    public Exception? StateException { get; private set; }
 
     /// <summary>
     ///     Gets or sets the physical layout of the device e.g. ISO or ANSI.
@@ -571,6 +591,35 @@ public class ArtemisDevice : CorePropertyChanged
             LogicalLayout = DeviceProvider.GetLogicalLayout(RgbDevice);
         else
             LogicalLayout = DeviceEntity.LogicalLayout;
+    }
+
+    /// <summary>
+    ///     Changes the state, returns the state it was in before or <see langword="null" /> if it didn't change
+    /// </summary>
+    internal ArtemisDeviceState? SetState(ArtemisDeviceState state, ConnectionChangeReason reason, Exception? exception)
+    {
+        ArtemisDeviceState oldState = State;
+        if (oldState == state)
+            return null;
+
+        State = state;
+        StateReason = reason;
+        StateException = exception;
+        OnPropertyChanged(nameof(State));
+        OnPropertyChanged(nameof(StateReason));
+        OnPropertyChanged(nameof(StateException));
+        return oldState;
+    }
+
+    internal static ArtemisDeviceState GetState(DeviceConnectionState connectionState)
+    {
+        return connectionState switch
+        {
+            DeviceConnectionState.Connected => ArtemisDeviceState.Connected,
+            DeviceConnectionState.Disconnected => ArtemisDeviceState.Disconnected,
+            DeviceConnectionState.Suspended => ArtemisDeviceState.Suspended,
+            _ => ArtemisDeviceState.Offline
+        };
     }
 
     // Applies the stored placement to the RGB.NET device. It doesn't need to be attached to a surface for that, so a device

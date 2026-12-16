@@ -32,6 +32,7 @@ public class TestDeviceService : IDeviceService
     public event EventHandler<DeviceEventArgs>? DeviceRemoved;
     public event EventHandler<DeviceEventArgs>? DeviceEnabled;
     public event EventHandler<DeviceEventArgs>? DeviceDisabled;
+    public event EventHandler<DeviceStateEventArgs>? DeviceStateChanged;
     public event EventHandler<DeviceProviderEventArgs>? DeviceProviderAdded;
     public event EventHandler<DeviceProviderEventArgs>? DeviceProviderRemoved;
     public event EventHandler? LedsChanged;

@@ -102,6 +102,12 @@ public interface IDeviceService : IArtemisService
     event EventHandler<DeviceEventArgs> DeviceDisabled;
 
     /// <summary>
+    ///     Occurs when the <see cref="ArtemisDevice.State" /> of a device changed, for example because it was unplugged. A
+    ///     device that disconnects stays in <see cref="Devices" />, it's only removed when its provider removes it.
+    /// </summary>
+    event EventHandler<DeviceStateEventArgs> DeviceStateChanged;
+
+    /// <summary>
     ///     Occurs when a device provider was added.
     /// </summary>
     event EventHandler<DeviceProviderEventArgs> DeviceProviderAdded;
