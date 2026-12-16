@@ -226,6 +226,7 @@ internal class DeviceService : IDeviceService, IDisposable
             device.Save();
             _deviceRepository.Save(device.DeviceEntity);
             PublishDevices();
+            AttachDevice(device);
 
             OnDeviceEnabled(new DeviceEventArgs(device));
             UpdateLeds();
@@ -240,6 +241,7 @@ internal class DeviceService : IDeviceService, IDisposable
             if (!device.IsEnabled)
                 return;
 
+            DetachDevice(device);
             device.IsEnabled = false;
             device.Save();
             _deviceRepository.Save(device.DeviceEntity);
@@ -371,6 +373,8 @@ internal class DeviceService : IDeviceService, IDisposable
         _runningProviders[rgbDeviceProvider] = deviceProvider;
         _deviceList = _deviceList.AddRange(added);
         PublishDevices();
+        foreach (ArtemisDevice artemisDevice in added)
+            AttachDevice(artemisDevice);
 
         OnDeviceProviderAdded(new DeviceProviderEventArgs(deviceProvider, added));
         foreach (ArtemisDevice artemisDevice in added)
@@ -386,6 +390,8 @@ internal class DeviceService : IDeviceService, IDisposable
 
         List<ArtemisDevice> removed = _deviceList.Where(d => d.DeviceProvider.Id == deviceProvider.Id).ToList();
         _logger.Verbose("[RemoveDeviceProvider] Removing {Count} device(s)", removed.Count);
+        foreach (ArtemisDevice artemisDevice in removed)
+            DetachDevice(artemisDevice);
         _deviceList = _deviceList.RemoveRange(removed);
         PublishDevices();
 
@@ -409,9 +415,14 @@ internal class DeviceService : IDeviceService, IDisposable
         if (removed.Count == 0 && added.Count == 0)
             return;
 
-        // A device RGB.NET replaced with a new object (same device, different LEDs) becomes a new Artemis device for now
+        // A device RGB.NET replaced with a new object (same device, different LEDs) becomes a new Artemis device for now.
+        // The surface detached the removed devices already, doing it again makes sure
+        foreach (ArtemisDevice artemisDevice in removed)
+            DetachDevice(artemisDevice);
         _deviceList = _deviceList.RemoveRange(removed).AddRange(added);
         PublishDevices();
+        foreach (ArtemisDevice artemisDevice in added)
+            AttachDevice(artemisDevice);
 
         foreach (ArtemisDevice artemisDevice in removed)
         {
@@ -439,6 +450,31 @@ internal class DeviceService : IDeviceService, IDisposable
         }
 
         return added;
+    }
+
+    // Worker: attaches an enabled device to the surface, so it gets rendered and written. The surface manager samples the
+    // enabled devices, so this comes after they were published, a device detaches before it no longer is
+    private void AttachDevice(ArtemisDevice device)
+    {
+        // A device its provider already removed can't be attached anymore, the provider is on its way out
+        if (!device.IsEnabled || device.RgbDevice.Surface != null || device.RgbDevice.ConnectionState == DeviceConnectionState.Removed)
+            return;
+
+        try
+        {
+            _renderService.Value.Surface.Attach(device.RgbDevice);
+        }
+        catch (InvalidOperationException e)
+        {
+            // Removed by its provider in the meantime, processing that removal comes next
+            _logger.Debug(e, "Could not attach device {deviceName}", device.RgbDevice.DeviceInfo.DeviceName);
+        }
+    }
+
+    // Worker: detaches a device from the surface, from then on it's no longer written
+    private void DetachDevice(ArtemisDevice device)
+    {
+        _renderService.Value.Surface.Detach(device.RgbDevice);
     }
 
     // Worker: publishes new snapshots of the device lists

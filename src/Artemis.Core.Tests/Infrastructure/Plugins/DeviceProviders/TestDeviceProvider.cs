@@ -66,6 +66,14 @@ public class TestDeviceProvider : DeviceProvider
     }
 
     /// <summary>
+    ///     Lets the device added at the given index arrive again with the same ID, after it departed or was removed
+    /// </summary>
+    public DeviceId? ReturnDevice(int index)
+    {
+        return (RgbDeviceProvider as DebugDeviceProvider)?.SimulateArrive(_layouts[index], GetHardwareKey(index));
+    }
+
+    /// <summary>
     ///     Creates a device simulated from the provided layout on an RGB.NET provider of its own, without enabling the feature
     ///     or using the device service, and waits for it.
     /// </summary>
@@ -86,7 +94,8 @@ public class TestDeviceProvider : DeviceProvider
         CreatedProviders++;
         LastContext = context;
 
-        DebugDeviceProvider provider = new(context.Configure(new DebugDeviceProviderOptions {Name = Name}), context.LoggerFactory);
+        // Writes are recorded so tests can check which devices got written
+        DebugDeviceProvider provider = new(context.Configure(new DebugDeviceProviderOptions {Name = Name, RecordWrites = true}), context.LoggerFactory);
         for (int i = 0; i < _layouts.Count; i++)
             provider.SimulateArrive(_layouts[i], GetHardwareKey(i));
         if (FailNextStart)

@@ -322,7 +322,6 @@ public class DeviceServiceTests : ServiceTestBase
     public void AutoArrangeDevices_PlacesDevicesAroundTheKeyboard()
     {
         AddDeviceProvider(TestLayouts.KeyboardAnsi, TestLayouts.SmallLedStrip, Headset);
-        using RGBSurface surface = AttachToSurface();
         ArtemisDevice keyboard = Devices.Devices.Single(d => d.DeviceType == RGBDeviceType.Keyboard);
         ArtemisDevice headset = Devices.Devices.Single(d => d.DeviceType == RGBDeviceType.Headset);
         ArtemisDevice strip = Devices.Devices.Single(d => d.DeviceType == RGBDeviceType.LedStripe);
@@ -345,7 +344,6 @@ public class DeviceServiceTests : ServiceTestBase
     public void AutoArrangeDevices_StacksWideDevicesOfTheSameTypeVertically()
     {
         AddDeviceProvider(TestLayouts.KeyboardAnsi, KeyboardTkl);
-        using RGBSurface surface = AttachToSurface();
 
         Devices.AutoArrangeDevices(false);
 
@@ -360,7 +358,6 @@ public class DeviceServiceTests : ServiceTestBase
     public void AutoArrangeDevices_LeftHanded_PlacesTheHeadsetTheSameWay()
     {
         AddDeviceProvider(TestLayouts.KeyboardAnsi, Headset);
-        using RGBSurface surface = AttachToSurface();
         ArtemisDevice headset = Devices.Devices.Single(d => d.DeviceType == RGBDeviceType.Headset);
 
         Devices.AutoArrangeDevices(true);
@@ -373,7 +370,6 @@ public class DeviceServiceTests : ServiceTestBase
     public void AutoArrangeDevices_AppliesDefaultCategoriesAndStoresTheDevices()
     {
         AddDeviceProvider(TestLayouts.KeyboardAnsi, TestLayouts.SmallLedStrip);
-        using RGBSurface surface = AttachToSurface();
 
         Devices.AutoArrangeDevices(false);
 
@@ -382,20 +378,6 @@ public class DeviceServiceTests : ServiceTestBase
         string stripId = Devices.Devices.Single(d => d.DeviceType == RGBDeviceType.LedStripe).Identifier;
         using var context = Services.CreateDbContext();
         context.Devices.Single(d => d.Id == stripId).X.ShouldBe(461);
-    }
-
-    [Fact]
-    public void AutoArrangeDevices_WithoutASurface_UsesTheOldPositions()
-    {
-        AddDeviceProvider(TestLayouts.KeyboardAnsi, TestLayouts.SmallLedStrip);
-        ArtemisDevice strip = Devices.Devices.Single(d => d.DeviceType == RGBDeviceType.LedStripe);
-
-        Devices.AutoArrangeDevices(false);
-
-        // Arranging measures where devices are on the RGB.NET surface, which only follows the Artemis position while the
-        // device is attached to one. Artemis attaches devices when it starts rendering, here the keyboard is still at 0
-        // on the surface, so the strip ends up 10 closer than with a surface (461)
-        strip.X.ShouldBe(451);
     }
 
     [Fact]
@@ -428,16 +410,5 @@ public class DeviceServiceTests : ServiceTestBase
     {
         using var context = Services.CreateDbContext();
         return context.Devices.Single();
-    }
-
-    /// <summary>
-    ///     Attaches the devices to an RGB.NET surface, like the render service does when Artemis starts rendering
-    /// </summary>
-    private RGBSurface AttachToSurface()
-    {
-        RGBSurface surface = new();
-        foreach (ArtemisDevice device in Devices.Devices)
-            surface.Attach(device.RgbDevice);
-        return surface;
     }
 }

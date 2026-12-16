@@ -14,12 +14,20 @@ namespace Artemis.Core.Services.Core;
 /// An engine drivers an update loop for a set of devices using a graphics context. Every frame it renders the canvas and
 /// samples the colors of the attached devices from it.
 /// </summary>
+/// <remarks>
+/// The surface manager doesn't attach devices, whoever owns them does. It samples the LEDs of the devices it gets from
+/// the device source, which must hand out a new collection whenever the devices change. A device must be in that
+/// collection before it is attached and stay in it until it is detached, otherwise its LEDs would go black for a frame.
+/// </remarks>
 internal sealed class SurfaceManager : ISurfaceRenderer, IDisposable
 {
     private readonly IRenderer _renderer;
+    private readonly Func<IReadOnlyCollection<ArtemisDevice>> _getDevices;
     private readonly TimerUpdateTrigger _updateTrigger;
-    private readonly List<ArtemisDevice> _devices = [];
     private readonly RenderOverlays _overlays = new();
+
+    // The devices whose LEDs the canvas is sampled for, only used on the render thread
+    private IReadOnlyCollection<ArtemisDevice> _sampledDevices = [];
 
     // The Artemis LED of each LED of the device being sampled, only used on the render thread
     private ArtemisLed?[] _artemisLeds = [];
@@ -28,9 +36,21 @@ internal sealed class SurfaceManager : ISurfaceRenderer, IDisposable
     private volatile bool _ledsChanged;
     private long _lastRenderDurationTicks;
 
-    public SurfaceManager(IRenderer renderer, IManagedGraphicsContext? graphicsContext, int targetFrameRate, float renderScale, ILoggerFactory? loggerFactory = null)
+    /// <param name="renderer">Draws the canvas every frame</param>
+    /// <param name="getDevices">Gets the devices to sample, see the remarks of the class</param>
+    /// <param name="graphicsContext">The graphics context to draw with, software if null</param>
+    /// <param name="targetFrameRate">The frame rate to render at</param>
+    /// <param name="renderScale">The scale of the canvas relative to the surface</param>
+    /// <param name="loggerFactory">The logger factory for RGB.NET</param>
+    public SurfaceManager(IRenderer renderer,
+        Func<IReadOnlyCollection<ArtemisDevice>> getDevices,
+        IManagedGraphicsContext? graphicsContext,
+        int targetFrameRate,
+        float renderScale,
+        ILoggerFactory? loggerFactory = null)
     {
         _renderer = renderer;
+        _getDevices = getDevices;
         _updateTrigger = TimerUpdateTrigger.FromRate(targetFrameRate, loggerFactory: loggerFactory);
 
         GraphicsContext = graphicsContext;
@@ -71,57 +91,6 @@ internal sealed class SurfaceManager : ISurfaceRenderer, IDisposable
     public IDisposable AddOverlay(IEnumerable<ArtemisLed> leds, SKColor color)
     {
         return _overlays.Add(leds, color);
-    }
-
-    public void AddDevices(IEnumerable<ArtemisDevice> devices)
-    {
-        List<IRGBDevice> newDevices = [];
-        lock (_devices)
-        {
-            foreach (ArtemisDevice artemisDevice in devices)
-            {
-                if (_devices.Contains(artemisDevice))
-                    continue;
-                _devices.Add(artemisDevice);
-                newDevices.Add(artemisDevice.RgbDevice);
-                artemisDevice.DeviceUpdated += ArtemisDeviceOnDeviceUpdated;
-            }
-        }
-
-        if (!newDevices.Any())
-            return;
-
-        // A device its provider already removed can't be attached anymore, the provider is on its way out
-        foreach (IRGBDevice device in newDevices)
-        {
-            if (device.Surface == null && device.ConnectionState != DeviceConnectionState.Removed)
-                Surface.Attach(device);
-        }
-
-        _ledsChanged = true;
-    }
-
-    public void RemoveDevices(IEnumerable<ArtemisDevice> devices)
-    {
-        List<IRGBDevice> removedDevices = [];
-        lock (_devices)
-        {
-            foreach (ArtemisDevice artemisDevice in devices)
-            {
-                if (!_devices.Remove(artemisDevice))
-                    continue;
-                artemisDevice.DeviceUpdated -= ArtemisDeviceOnDeviceUpdated;
-                removedDevices.Add(artemisDevice.RgbDevice);
-                _devices.Remove(artemisDevice);
-            }
-        }
-
-        if (!removedDevices.Any())
-            return;
-
-        foreach (IRGBDevice device in removedDevices)
-            Surface.Detach(device);
-        _ledsChanged = true;
     }
 
     public bool SetPaused(bool paused)
@@ -167,33 +136,45 @@ internal sealed class SurfaceManager : ISurfaceRenderer, IDisposable
         _updateTrigger.Dispose();
         _texture?.Dispose();
         Surface.Dispose();
+        FollowDevices([]);
     }
 
     private SKTexture GetTexture()
     {
         SKTexture? texture = _texture;
-        if (texture != null && !texture.IsInvalid && !_ledsChanged)
+        IReadOnlyCollection<ArtemisDevice> devices = _getDevices();
+        bool devicesChanged = !ReferenceEquals(devices, _sampledDevices);
+        if (texture != null && !texture.IsInvalid && !_ledsChanged && !devicesChanged)
             return texture;
 
         // Cleared before reading the devices, a change that comes in while this runs is picked up next frame
         _ledsChanged = false;
+        if (devicesChanged)
+            FollowDevices(devices);
         (int width, int height) = GetTextureSize();
 
-        lock (_devices)
+        // The canvas only has to be replaced if its size, scale or graphics context changed, otherwise only the LEDs
+        // sampled from it did
+        if (texture == null || texture.IsInvalid || texture.ImageInfo.Width != width || texture.ImageInfo.Height != height)
         {
-            // The canvas only has to be replaced if its size, scale or graphics context changed, otherwise only the LEDs
-            // sampled from it did
-            if (texture == null || texture.IsInvalid || texture.ImageInfo.Width != width || texture.ImageInfo.Height != height)
-            {
-                texture?.Dispose();
-                texture = new SKTexture(GraphicsContext, width, height, RenderScale, _devices);
-                _texture = texture;
-            }
-            else
-                texture.UpdateLeds(_devices);
+            texture?.Dispose();
+            texture = new SKTexture(GraphicsContext, width, height, RenderScale, devices);
+            _texture = texture;
         }
+        else
+            texture.UpdateLeds(devices);
 
         return texture;
+    }
+
+    // Follows changes to the LEDs of the devices that are sampled
+    private void FollowDevices(IReadOnlyCollection<ArtemisDevice> devices)
+    {
+        foreach (ArtemisDevice device in _sampledDevices.Except(devices))
+            device.DeviceUpdated -= ArtemisDeviceOnDeviceUpdated;
+        foreach (ArtemisDevice device in devices.Except(_sampledDevices))
+            device.DeviceUpdated += ArtemisDeviceOnDeviceUpdated;
+        _sampledDevices = devices;
     }
 
     private (int Width, int Height) GetTextureSize()

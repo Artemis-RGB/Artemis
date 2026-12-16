@@ -51,7 +51,8 @@ internal class RenderService : IRenderService, IRenderer, IDisposable
 
         Utilities.ShutdownRequested += UtilitiesOnShutdownRequested;
         ApplyRenderScaleMultiplier();
-        _surfaceManager = new SurfaceManager(this, GraphicsContext, _targetFrameRateSetting.Value, (float) _renderScaleSetting.Value, loggerFactory);
+        // The device service attaches the enabled devices itself, the surface manager samples them
+        _surfaceManager = new SurfaceManager(this, () => _deviceService.EnabledDevices, GraphicsContext, _targetFrameRateSetting.Value, (float) _renderScaleSetting.Value, loggerFactory);
         _surfaceManager.FrameRendered += SurfaceManagerOnFrameRendered;
     }
 
@@ -176,27 +177,6 @@ internal class RenderService : IRenderService, IRenderer, IDisposable
         _updateExceptions.Clear();
     }
 
-    private void DeviceServiceOnDeviceAdded(object? sender, DeviceEventArgs e)
-    {
-        if (e.Device.IsEnabled)
-            _surfaceManager.AddDevices([e.Device]);
-    }
-
-    private void DeviceServiceOnDeviceRemoved(object? sender, DeviceEventArgs e)
-    {
-        _surfaceManager.RemoveDevices([e.Device]);
-    }
-
-    private void DeviceServiceOnDeviceEnabled(object? sender, DeviceEventArgs e)
-    {
-        _surfaceManager.AddDevices(new List<ArtemisDevice> {e.Device});
-    }
-
-    private void DeviceServiceOnDeviceDisabled(object? sender, DeviceEventArgs e)
-    {
-        _surfaceManager.RemoveDevices(new List<ArtemisDevice> {e.Device});
-    }
-
     private void OnRenderSettingsChanged(object? sender, EventArgs e)
     {
         _surfaceManager.UpdateTargetFrameRate(_targetFrameRateSetting.Value);
@@ -244,14 +224,6 @@ internal class RenderService : IRenderService, IRenderer, IDisposable
             return;
         
         SetGraphicsContext();
-
-        // Subscribe first so no device added in between is missed, adding a device twice does nothing
-        _deviceService.DeviceAdded += DeviceServiceOnDeviceAdded;
-        _deviceService.DeviceRemoved += DeviceServiceOnDeviceRemoved;
-        _deviceService.DeviceEnabled += DeviceServiceOnDeviceEnabled;
-        _deviceService.DeviceDisabled += DeviceServiceOnDeviceDisabled;
-        _surfaceManager.AddDevices(_deviceService.EnabledDevices);
-        
         IsPaused = false;
         _initialized = true;
     }

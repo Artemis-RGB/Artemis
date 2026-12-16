@@ -30,6 +30,8 @@ public sealed class RenderHarness : IRenderer, IDisposable
     private readonly TestLayerEffectProvider _effectProvider;
     private readonly SurfaceManager _surfaceManager;
     private readonly List<ArtemisDevice> _devices = [];
+    // A new collection on every change, like the device service publishes them
+    private IReadOnlyCollection<ArtemisDevice> _sampledDevices = [];
     private readonly List<Exception> _renderExceptions = [];
     private readonly Dictionary<Led, SKColor> _deviceColors = [];
     private readonly Dictionary<Profile, TimeSpan> _elapsed = [];
@@ -51,7 +53,7 @@ public sealed class RenderHarness : IRenderer, IDisposable
 
         _brushProvider = _plugin.AddFeature(new TestLayerBrushProvider());
         _effectProvider = _plugin.AddFeature(new TestLayerEffectProvider());
-        _surfaceManager = new SurfaceManager(this, null, 30, renderScale);
+        _surfaceManager = new SurfaceManager(this, () => _sampledDevices, null, 30, renderScale);
         _surfaceManager.FrameRendered += SurfaceManagerOnFrameRendered;
 
         // RGB.NET catches exceptions thrown by renderers, collect them so they can fail the test
@@ -79,8 +81,10 @@ public sealed class RenderHarness : IRenderer, IDisposable
         rgbDevice.FrameCommitted += CaptureLedColors;
 
         ArtemisDevice device = new(rgbDevice, deviceProvider) {X = x, Y = y};
+        // Published before attaching, like the device service does
         _devices.Add(device);
-        _surfaceManager.AddDevices([device]);
+        _sampledDevices = _devices.ToArray();
+        _surfaceManager.Surface.Attach(rgbDevice);
         return device;
     }
 
@@ -110,8 +114,10 @@ public sealed class RenderHarness : IRenderer, IDisposable
     /// </summary>
     public void RemoveDevice(ArtemisDevice device)
     {
-        _surfaceManager.RemoveDevices([device]);
+        // Detached before it's no longer published, like the device service does
+        _surfaceManager.Surface.Detach(device.RgbDevice);
         _devices.Remove(device);
+        _sampledDevices = _devices.ToArray();
     }
 
     /// <summary>
