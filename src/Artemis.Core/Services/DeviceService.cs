@@ -462,7 +462,9 @@ internal class DeviceService : IDeviceService, IDisposable
     private void AddProviderDevices(DeviceProvider deviceProvider, IRGBDeviceProvider rgbDeviceProvider)
     {
         List<ArtemisDevice> newDevices = [];
-        List<ArtemisDevice> added = GetNewRgbDevices(rgbDeviceProvider).Select(r => CreateDevice(r, deviceProvider, newDevices)).ToList();
+        List<IRGBDevice> rgbDevices = GetNewRgbDevices(rgbDeviceProvider);
+        Dictionary<IRGBDevice, DeviceEntity> deviceEntities = FindDeviceEntities(rgbDevices, deviceProvider);
+        List<ArtemisDevice> added = rgbDevices.Select(r => CreateDevice(r, deviceProvider, deviceEntities.GetValueOrDefault(r), newDevices)).ToList();
         PlaceNewDevices(newDevices, _deviceList.Concat(added));
         _runningProviders[rgbDeviceProvider] = deviceProvider;
         _deviceList = _deviceList.AddRange(added);
@@ -517,6 +519,7 @@ internal class DeviceService : IDeviceService, IDisposable
         List<ArtemisDevice> added = [];
         List<ArtemisDevice> newDevices = [];
         List<ArtemisDevice> rebound = [];
+        List<IRGBDevice> arrived = [];
         foreach (IRGBDevice rgbDevice in GetNewRgbDevices(rgbDeviceProvider))
         {
             // RGB.NET replaces a device with a new object when it comes back with different LEDs, the same device keeps
@@ -529,8 +532,11 @@ internal class DeviceService : IDeviceService, IDisposable
                 rebound.Add(replaced);
             }
             else
-                added.Add(CreateDevice(rgbDevice, deviceProvider, newDevices));
+                arrived.Add(rgbDevice);
         }
+
+        Dictionary<IRGBDevice, DeviceEntity> deviceEntities = FindDeviceEntities(arrived, deviceProvider);
+        added.AddRange(arrived.Select(r => CreateDevice(r, deviceProvider, deviceEntities.GetValueOrDefault(r), newDevices)));
 
         PlaceNewDevices(newDevices, _deviceList.Except(removed).Concat(added));
 
@@ -573,9 +579,9 @@ internal class DeviceService : IDeviceService, IDisposable
     }
 
     // Worker: a device without stored settings is added to newDevices
-    private ArtemisDevice CreateDevice(IRGBDevice rgbDevice, DeviceProvider deviceProvider, List<ArtemisDevice> newDevices)
+    private ArtemisDevice CreateDevice(IRGBDevice rgbDevice, DeviceProvider deviceProvider, DeviceEntity? deviceEntity, List<ArtemisDevice> newDevices)
     {
-        ArtemisDevice device = GetArtemisDevice(rgbDevice, deviceProvider, out bool isNew);
+        ArtemisDevice device = GetArtemisDevice(rgbDevice, deviceProvider, deviceEntity, out bool isNew);
         if (isNew)
             newDevices.Add(device);
         _logger.Debug("Device provider {deviceProvider} added {deviceName}", deviceProvider.GetType().Name, rgbDevice.DeviceInfo.DeviceName);
@@ -712,11 +718,8 @@ internal class DeviceService : IDeviceService, IDisposable
         };
     }
 
-    private ArtemisDevice GetArtemisDevice(IRGBDevice rgbDevice, DeviceProvider deviceProvider, out bool isNew)
+    private ArtemisDevice GetArtemisDevice(IRGBDevice rgbDevice, DeviceProvider deviceProvider, DeviceEntity? deviceEntity, out bool isNew)
     {
-        string deviceIdentifier = rgbDevice.Id.ToString();
-        DeviceEntity? deviceEntity = _deviceRepository.Get(deviceIdentifier) ?? ClaimLegacyDevice(rgbDevice, deviceProvider);
-
         ArtemisDevice device;
         isNew = deviceEntity == null;
         if (deviceEntity != null)
@@ -728,13 +731,37 @@ internal class DeviceService : IDeviceService, IDisposable
         // Fall back on creating a new device
         else
         {
-            _logger.Information("No device config found for {DeviceInfo}, device ID: {DeviceId}. Adding a new entry", rgbDevice.DeviceInfo, deviceIdentifier);
+            _logger.Information("No device config found for {DeviceInfo}, device ID: {DeviceId}. Adding a new entry", rgbDevice.DeviceInfo, rgbDevice.Id);
             device = new ArtemisDevice(rgbDevice, deviceProvider);
             _deviceRepository.Add(device.DeviceEntity);
         }
 
         LoadDeviceLayout(device);
         return device;
+    }
+
+    // Worker: finds the stored settings of devices that just arrived, taking over settings stored before RGB.NET 4 where
+    // possible. All devices get the settings stored under their own identifiers first, so which settings are left to match
+    // by model doesn't depend on the order the devices arrived in
+    private Dictionary<IRGBDevice, DeviceEntity> FindDeviceEntities(List<IRGBDevice> rgbDevices, DeviceProvider deviceProvider)
+    {
+        Dictionary<IRGBDevice, DeviceEntity> deviceEntities = new(ReferenceEqualityComparer.Instance);
+        foreach (IRGBDevice rgbDevice in rgbDevices)
+        {
+            DeviceEntity? deviceEntity = _deviceRepository.Get(rgbDevice.Id.ToString());
+            if (deviceEntity != null)
+                deviceEntities[rgbDevice] = deviceEntity;
+        }
+
+        foreach (IRGBDevice rgbDevice in rgbDevices.Where(r => !deviceEntities.ContainsKey(r)))
+        {
+            DeviceEntity? deviceEntity = ClaimLegacyDevice(rgbDevice, deviceProvider);
+            if (deviceEntity != null)
+                deviceEntities[rgbDevice] = deviceEntity;
+        }
+
+        ClaimLegacyDevicesByModel(rgbDevices.Where(r => !deviceEntities.ContainsKey(r)).ToList(), deviceProvider, deviceEntities);
+        return deviceEntities;
     }
 
     // Worker: moves the settings a device was stored under before RGB.NET 4 to its device ID. Only the device provider's own
@@ -755,6 +782,40 @@ internal class DeviceService : IDeviceService, IDisposable
         }
 
         return null;
+    }
+
+    // Worker: devices whose name changed since their settings were stored before RGB.NET 4 can still be recognized by their
+    // manufacturer, model and type, which end the legacy identifier. That's only certain while there's one device of the
+    // model and one stored device it can be; identical devices are left alone rather than mixed up
+    private void ClaimLegacyDevicesByModel(List<IRGBDevice> rgbDevices, DeviceProvider deviceProvider, Dictionary<IRGBDevice, DeviceEntity> deviceEntities)
+    {
+        if (rgbDevices.Count == 0)
+            return;
+
+        string pluginGuid = deviceProvider.Plugin.Guid.ToString();
+        List<DeviceEntity> legacyDeviceEntities = _deviceRepository.GetAll().Where(d => d.IdKind == DeviceIdKind.Legacy && d.DeviceProvider == pluginGuid).ToList();
+        foreach (IGrouping<(string Manufacturer, string Model, RGBDeviceType DeviceType), IRGBDevice> model in rgbDevices.GroupBy(r => (r.DeviceInfo.Manufacturer, r.DeviceInfo.Model, r.DeviceInfo.DeviceType)))
+        {
+            string suffix = $"-{model.Key.Manufacturer}-{model.Key.Model}-{model.Key.DeviceType}";
+            List<DeviceEntity> candidates = legacyDeviceEntities.Where(d => d.Id.EndsWith(suffix, StringComparison.Ordinal)).ToList();
+            if (candidates.Count == 0)
+                continue;
+
+            if (candidates.Count != 1 || model.Count() != 1)
+            {
+                _logger.Information("Not taking over the settings of {LegacyCount} stored {Model} device(s) for {Count} present one(s), it's not clear which is which: {LegacyIds}",
+                    candidates.Count, model.Key.Model, model.Count(), candidates.Select(c => c.Id));
+                continue;
+            }
+
+            IRGBDevice rgbDevice = model.Single();
+            DeviceEntity deviceEntity = candidates[0];
+            string legacyIdentifier = deviceEntity.Id;
+            string deviceIdentifier = rgbDevice.Id.ToString();
+            _deviceRepository.ChangeToDeviceId(deviceEntity, deviceIdentifier);
+            _logger.Information("Moved the settings of {DeviceName} from the legacy ID {LegacyId} of the same model to {DeviceId}", rgbDevice.DeviceInfo.DeviceName, legacyIdentifier, deviceIdentifier);
+            deviceEntities[rgbDevice] = deviceEntity;
+        }
     }
 
     private IEnumerable<string> GetLegacyIdentifiers(IRGBDevice rgbDevice, DeviceProvider deviceProvider)

@@ -170,6 +170,85 @@ public class DeviceIdentityTests : ServiceTestBase
         Repository.Get("Old name").ShouldNotBeNull().IdKind.ShouldBe(DeviceIdKind.Legacy);
     }
 
+    [Fact]
+    public void LegacyDeviceOfTheSameModel_IsClaimedWhenThereIsOneOfEach()
+    {
+        (TestDeviceProvider provider, List<StoredDevice> devices) = StoreAndForget(TestLayouts.KeyboardAnsi);
+        string legacyId = "Old keyboard name" + devices[0].ModelSuffix;
+        Repository.Add(CreateLegacyEntity(legacyId, 120));
+        Repository.Add(CreateLegacyEntity("Old mouse name-Logitech-G502-Mouse", 200));
+
+        EnableFeature(provider);
+
+        ArtemisDevice keyboard = Devices.Devices.ShouldHaveSingleItem();
+        keyboard.X.ShouldBe(120);
+        keyboard.LegacyIdentifier.ShouldBe(legacyId);
+        DeviceEntity stored = Repository.Get(devices[0].DeviceId).ShouldNotBeNull();
+        stored.LegacyId.ShouldBe(legacyId);
+        Repository.Get(legacyId).ShouldBeNull();
+        Repository.Get("Old mouse name-Logitech-G502-Mouse").ShouldNotBeNull().IdKind.ShouldBe(DeviceIdKind.Legacy);
+    }
+
+    [Fact]
+    public void TwoLegacyDevicesOfTheSameModel_AreLeftAloneForOnePresentDevice()
+    {
+        (TestDeviceProvider provider, List<StoredDevice> devices) = StoreAndForget(TestLayouts.KeyboardAnsi);
+        Repository.Add(CreateLegacyEntity("Old name" + devices[0].ModelSuffix, 120));
+        Repository.Add(CreateLegacyEntity("Old name (2)" + devices[0].ModelSuffix, 200));
+
+        EnableFeature(provider);
+
+        Devices.Devices.ShouldHaveSingleItem().X.ShouldNotBeOneOf(120, 200);
+        Repository.GetAll().Count(d => d.IdKind == DeviceIdKind.Legacy).ShouldBe(2);
+    }
+
+    [Fact]
+    public void OneLegacyDeviceOfTheSameModel_IsLeftAloneForTwoPresentDevices()
+    {
+        (TestDeviceProvider provider, List<StoredDevice> devices) = StoreAndForget(TestLayouts.KeyboardAnsi, TestLayouts.KeyboardAnsi);
+        devices[0].ModelSuffix.ShouldBe(devices[1].ModelSuffix);
+        Repository.Add(CreateLegacyEntity("Old name" + devices[0].ModelSuffix, 120));
+
+        EnableFeature(provider);
+
+        Devices.Devices.Count.ShouldBe(2);
+        Devices.Devices.ShouldAllBe(d => d.X != 120);
+        Repository.Get("Old name" + devices[0].ModelSuffix).ShouldNotBeNull().IdKind.ShouldBe(DeviceIdKind.Legacy);
+    }
+
+    [Fact]
+    public void ExactLegacyIdentifiers_AreClaimedBeforeDevicesAreMatchedByModel()
+    {
+        // Both keyboards are of the same model. The second is stored under its exact legacy identifier, which leaves one
+        // stored device of the model for the first
+        (TestDeviceProvider provider, List<StoredDevice> devices) = StoreAndForget(TestLayouts.KeyboardAnsi, TestLayouts.KeyboardAnsi);
+        Repository.Add(CreateLegacyEntity("Old name" + devices[0].ModelSuffix, 120));
+        Repository.Add(CreateLegacyEntity(devices[1].LegacyId, 50));
+
+        EnableFeature(provider);
+
+        Devices.Devices.Single(d => d.Identifier == devices[0].DeviceId).X.ShouldBe(120);
+        Devices.Devices.Single(d => d.Identifier == devices[1].DeviceId).X.ShouldBe(50);
+        Repository.GetAll().ShouldAllBe(d => d.IdKind == DeviceIdKind.DeviceId);
+    }
+
+    [Fact]
+    public void DevicesOfTheSameModelThatAreNotLegacyDevicesOfTheDeviceProvider_AreLeftAlone()
+    {
+        (TestDeviceProvider provider, List<StoredDevice> devices) = StoreAndForget(TestLayouts.KeyboardAnsi);
+        DeviceEntity ofAnotherPlugin = CreateLegacyEntity("Old name" + devices[0].ModelSuffix, 120);
+        ofAnotherPlugin.DeviceProvider = Guid.NewGuid().ToString();
+        Repository.Add(ofAnotherPlugin);
+        DeviceEntity notLegacy = CreateLegacyEntity("Other:key" + devices[0].ModelSuffix, 200);
+        notLegacy.IdKind = DeviceIdKind.DeviceId;
+        Repository.Add(notLegacy);
+
+        EnableFeature(provider);
+
+        Devices.Devices.ShouldHaveSingleItem().X.ShouldNotBeOneOf(120, 200);
+        Repository.GetAll().Count.ShouldBe(3);
+    }
+
     // Stores the keyboard of a new device provider the way Artemis did before RGB.NET 4, the provider is left disabled
     private (TestDeviceProvider Provider, string LegacyId, string DeviceId) StoreAsLegacyDevice(Action<DeviceEntity> configure)
     {
@@ -180,19 +259,31 @@ public class DeviceIdentityTests : ServiceTestBase
         return (provider, legacyId, deviceId);
     }
 
-    // Adds the keyboard of a new device provider once to learn its IDs, then disables the provider and removes what was stored
     private (TestDeviceProvider Provider, string LegacyId, string DeviceId) StoreKeyboardAndForgetIt()
     {
-        TestDeviceProvider provider = AddDeviceProvider(TestLayouts.KeyboardAnsi);
-        ArtemisDevice keyboard = Devices.Devices.Single();
-        IRGBDeviceInfo info = keyboard.RgbDevice.DeviceInfo;
-        string legacyId = $"{info.DeviceName}-{info.Manufacturer}-{info.Model}-{info.DeviceType}";
-        string deviceId = keyboard.Identifier;
-        DisableFeature(provider);
-
-        Repository.Remove(Repository.Get(deviceId)!);
-        return (provider, legacyId, deviceId);
+        (TestDeviceProvider provider, List<StoredDevice> devices) = StoreAndForget(TestLayouts.KeyboardAnsi);
+        return (provider, devices[0].LegacyId, devices[0].DeviceId);
     }
+
+    // Adds the devices of a new device provider once to learn their IDs, then disables the provider and removes what was stored
+    private (TestDeviceProvider Provider, List<StoredDevice> Devices) StoreAndForget(params string[] layoutPaths)
+    {
+        TestDeviceProvider provider = AddDeviceProvider(layoutPaths);
+        List<StoredDevice> devices = [];
+        foreach (ArtemisDevice device in Devices.Devices.OrderBy(d => d.RgbDevice.DeviceInfo.DeviceName))
+        {
+            IRGBDeviceInfo info = device.RgbDevice.DeviceInfo;
+            string modelSuffix = $"-{info.Manufacturer}-{info.Model}-{info.DeviceType}";
+            devices.Add(new StoredDevice(info.DeviceName + modelSuffix, device.Identifier, modelSuffix));
+        }
+
+        DisableFeature(provider);
+        foreach (DeviceEntity deviceEntity in Repository.GetAll())
+            Repository.Remove(deviceEntity);
+        return (provider, devices);
+    }
+
+    private sealed record StoredDevice(string LegacyId, string DeviceId, string ModelSuffix);
 
     private DeviceEntity CreateLegacyEntity(string id, float x)
     {
