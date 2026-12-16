@@ -20,6 +20,7 @@ namespace Artemis.UI.Screens.ProfileEditor.VisualEditor;
 
 public partial class VisualEditorViewModel : ActivatableViewModelBase
 {
+    private readonly IDeviceService _deviceService;
     private readonly SourceList<IVisualizerViewModel> _visualizers;
     private readonly IProfileEditorVmFactory _vmFactory;
     private ObservableAsPropertyHelper<ProfileConfiguration?>? _profileConfiguration;
@@ -28,6 +29,7 @@ public partial class VisualEditorViewModel : ActivatableViewModelBase
 
     public VisualEditorViewModel(IProfileEditorService profileEditorService, IDeviceService deviceService, IProfileEditorVmFactory vmFactory)
     {
+        _deviceService = deviceService;
         _vmFactory = vmFactory;
         _visualizers = new SourceList<IVisualizerViewModel>();
         _visualizers.Connect()
@@ -40,6 +42,18 @@ public partial class VisualEditorViewModel : ActivatableViewModelBase
 
         this.WhenActivated(d =>
         {
+            // Device events are raised on the device worker
+            Observable.Merge(
+                    Observable.FromEventPattern<DeviceEventArgs>(x => deviceService.DeviceAdded += x, x => deviceService.DeviceAdded -= x),
+                    Observable.FromEventPattern<DeviceEventArgs>(x => deviceService.DeviceRemoved += x, x => deviceService.DeviceRemoved -= x),
+                    Observable.FromEventPattern<DeviceEventArgs>(x => deviceService.DeviceEnabled += x, x => deviceService.DeviceEnabled -= x),
+                    Observable.FromEventPattern<DeviceEventArgs>(x => deviceService.DeviceDisabled += x, x => deviceService.DeviceDisabled -= x))
+                .ObserveOn(RxApp.MainThreadScheduler)
+                .Subscribe(_ => UpdateDevices())
+                .DisposeWith(d);
+            // Devices may have changed while the editor wasn't shown, the surface editor may have changed their order
+            UpdateDevices();
+
             _profileConfiguration = profileEditorService.ProfileConfiguration.ToProperty(this, vm => vm.ProfileConfiguration).DisposeWith(d);
             _suspendedEditing = profileEditorService.SuspendedEditing.ToProperty(this, vm => vm.SuspendedEditing).DisposeWith(d);
             profileEditorService.ProfileConfiguration.Subscribe(CreateVisualizers).DisposeWith(d);
@@ -85,6 +99,27 @@ public partial class VisualEditorViewModel : ActivatableViewModelBase
     }
 
     public event EventHandler? AutoFitRequested;
+
+    private void UpdateDevices()
+    {
+        List<ArtemisDevice> devices = _deviceService.EnabledDevices.OrderBy(d => d.ZIndex).ToList();
+
+        // Change only what changed, so the visualizers of the other devices are kept
+        for (int index = Devices.Count - 1; index >= 0; index--)
+        {
+            if (!devices.Contains(Devices[index]))
+                Devices.RemoveAt(index);
+        }
+
+        for (int index = 0; index < devices.Count; index++)
+        {
+            int current = Devices.IndexOf(devices[index]);
+            if (current == -1)
+                Devices.Insert(index, devices[index]);
+            else if (current != index)
+                Devices.Move(current, index);
+        }
+    }
 
     private void RemoveElement(EventPattern<ProfileElementEventArgs> eventPattern)
     {
