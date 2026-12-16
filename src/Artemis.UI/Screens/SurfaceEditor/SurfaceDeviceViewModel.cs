@@ -11,6 +11,8 @@ using Artemis.Core.Services;
 using Artemis.UI.Screens.Device;
 using Artemis.UI.Shared;
 using Artemis.UI.Shared.Services;
+using Artemis.UI.Shared.Utilities;
+using Avalonia.Threading;
 using PropertyChanged.SourceGenerator;
 using ReactiveUI;
 using RGB.NET.Core;
@@ -27,6 +29,7 @@ public partial class SurfaceDeviceViewModel : ActivatableViewModelBase
     private double _dragOffsetX;
     private double _dragOffsetY;
     [Notify] private bool _isSelected;
+    [Notify] private DeviceStateDescription? _stateDescription;
     [Notify] private float _x;
     [Notify] private float _y;
 
@@ -41,7 +44,8 @@ public partial class SurfaceDeviceViewModel : ActivatableViewModelBase
         DetectInput = ReactiveCommand.CreateFromTask(ExecuteDetectInput, this.WhenAnyValue(vm => vm.CanDetectInput));
         X = device.X;
         Y = device.Y;
-        
+        StateDescription = DeviceStateDescription.For(device);
+
         this.WhenActivated(d =>
         {
             Device.PropertyChanged += DeviceOnPropertyChanged;
@@ -129,17 +133,26 @@ public partial class SurfaceDeviceViewModel : ActivatableViewModelBase
             _deviceService.SaveDevice(Device);
     }
 
+    /// <summary>
+    ///     Updates the state shown for the device, call it on the UI thread
+    /// </summary>
+    public void UpdateState()
+    {
+        StateDescription = DeviceStateDescription.For(Device);
+    }
+
     public void Apply()
     {
         Device.X = X;
         Device.Y = Y;
     }
     
+    // The device service changes devices on a thread of its own, auto-arranging for example
     private void DeviceOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(Device.X))
-            X = Device.X;
+            Dispatcher.UIThread.Post(() => X = Device.X);
         if (e.PropertyName == nameof(Device.Y))
-            Y = Device.Y;
+            Dispatcher.UIThread.Post(() => Y = Device.Y);
     }
 }

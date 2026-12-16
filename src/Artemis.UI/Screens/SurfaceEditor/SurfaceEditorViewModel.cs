@@ -68,11 +68,13 @@ public partial class SurfaceEditorViewModel : RoutableScreen, IMainScreenViewMod
             _renderService.FrameRendering += RenderServiceOnFrameRendering;
             _deviceService.DeviceAdded += DeviceServiceOnDeviceAdded;
             _deviceService.DeviceRemoved += DeviceServiceOnDeviceRemoved;
+            _deviceService.DeviceStateChanged += DeviceServiceOnDeviceStateChanged;
             Disposable.Create(() =>
             {
                 _renderService.FrameRendering -= RenderServiceOnFrameRendering;
                 _deviceService.DeviceAdded -= DeviceServiceOnDeviceAdded;
                 _deviceService.DeviceRemoved -= DeviceServiceOnDeviceRemoved;
+                _deviceService.DeviceStateChanged -= DeviceServiceOnDeviceStateChanged;
             }).DisposeWith(d);
         });
     }
@@ -169,6 +171,17 @@ public partial class SurfaceEditorViewModel : RoutableScreen, IMainScreenViewMod
     private void DeviceServiceOnDeviceRemoved(object? sender, DeviceEventArgs e)
     {
         Dispatcher.UIThread.Post(() => RemoveDevice(e.Device));
+    }
+
+    private void DeviceServiceOnDeviceStateChanged(object? sender, DeviceStateEventArgs e)
+    {
+        Dispatcher.UIThread.Post(() => UpdateDeviceState(e.Device));
+    }
+
+    private void UpdateDeviceState(ArtemisDevice device)
+    {
+        SurfaceDeviceViewModels.FirstOrDefault(vm => vm.Device == device)?.UpdateState();
+        ListDeviceViewModels.FirstOrDefault(vm => vm.Device == device)?.UpdateState();
     }
 
     private void AddDevice(ArtemisDevice device)

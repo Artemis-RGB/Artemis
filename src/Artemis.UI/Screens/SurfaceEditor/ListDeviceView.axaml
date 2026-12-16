@@ -4,14 +4,38 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:shared="clr-namespace:Artemis.UI.Shared;assembly=Artemis.UI.Shared"
              xmlns:surfaceEditor="clr-namespace:Artemis.UI.Screens.SurfaceEditor"
+             xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Artemis.UI.Screens.SurfaceEditor.ListDeviceView"
              x:DataType="surfaceEditor:ListDeviceViewModel">
     <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="*,*">
+        <Grid.Styles>
+            <Style Selector="shared|DeviceVisualizer.not-connected">
+                <Setter Property="Opacity" Value="0.35" />
+            </Style>
+        </Grid.Styles>
         <Border Grid.Column="0" Grid.RowSpan="2" Width="64" Height="50" Margin="0 0 10 0">
-            <shared:DeviceVisualizer Device="{CompiledBinding Device}" ShowColors="True" VerticalAlignment="Center" HorizontalAlignment="Center" RenderOptions.BitmapInterpolationMode="MediumQuality"/>
+            <shared:DeviceVisualizer Device="{CompiledBinding Device}"
+                                     ShowColors="True"
+                                     VerticalAlignment="Center"
+                                     HorizontalAlignment="Center"
+                                     RenderOptions.BitmapInterpolationMode="MediumQuality"
+                                     Classes.not-connected="{CompiledBinding StateDescription, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </Border>
         <TextBlock Grid.Column="1" Grid.Row="0" Text="{CompiledBinding Device.RgbDevice.DeviceInfo.Model}" VerticalAlignment="Bottom" />
         <TextBlock Grid.Column="1" Grid.Row="1" Classes="subtitle" Text="{CompiledBinding Device.RgbDevice.DeviceInfo.Manufacturer}" VerticalAlignment="Top" />
+        <StackPanel Grid.Column="2"
+                    Grid.Row="0"
+                    Grid.RowSpan="2"
+                    Orientation="Horizontal"
+                    Spacing="4"
+                    VerticalAlignment="Center"
+                    Margin="10 0 0 0"
+                    Background="Transparent"
+                    IsVisible="{CompiledBinding StateDescription, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    ToolTip.Tip="{CompiledBinding StateDescription.Description, FallbackValue={x:Null}}">
+            <avalonia:MaterialIcon Kind="{CompiledBinding StateDescription.Icon, FallbackValue=HelpCircleOutline}" Width="16" Height="16" />
+            <TextBlock Classes="subtitle" Text="{CompiledBinding StateDescription.Label, FallbackValue={x:Null}}" VerticalAlignment="Center" />
+        </StackPanel>
     </Grid>
 </UserControl>
