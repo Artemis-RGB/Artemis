@@ -197,7 +197,7 @@ internal class ProfileService : IProfileService
         }
 
         Profile profile = new(profileConfiguration, profileConfiguration.Entity.Profile);
-        profile.PopulateLeds(GetEnabledDevices());
+        profile.PopulateLeds(_deviceService.EnabledDevices);
 
         if (profile.IsFreshImport)
         {
@@ -500,7 +500,7 @@ internal class ProfileService : IProfileService
     /// </summary>
     private void ActiveProfilesPopulateLeds()
     {
-        List<ArtemisDevice> devices = GetEnabledDevices();
+        List<ArtemisDevice> devices = _deviceService.EnabledDevices.ToList();
         foreach (ProfileCategory profileCategory in ProfileCategories)
         {
             foreach (ProfileConfiguration profileConfiguration in profileCategory.ProfileConfigurations)
@@ -513,18 +513,6 @@ internal class ProfileService : IProfileService
                 AdaptProfile(profileConfiguration.Profile);
             }
         }
-    }
-
-    /// <summary>
-    ///     Copies the enabled devices, which another thread may change while a frame reads them. A copy made during such a
-    ///     change can be off by that device, the change raises <see cref="IDeviceService.LedsChanged" /> afterwards so the
-    ///     next frame populates again
-    /// </summary>
-    private List<ArtemisDevice> GetEnabledDevices()
-    {
-        // ToArray copies the backing array without enumerating it, so it can't throw on a concurrent change
-        ArtemisDevice?[] devices = _deviceService.EnabledDevices.ToArray();
-        return devices.Where(d => d != null).ToList()!;
     }
 
     private void UpdateModules()

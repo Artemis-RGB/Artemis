@@ -1,10 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using Artemis.Core.DeviceProviders;
 using Artemis.Core.Providers;
+using Artemis.Core.Services.Core;
 using Artemis.Core.Services.Models;
 using Artemis.Storage.Entities.Surface;
 using Artemis.Storage.Repositories.Interfaces;
@@ -14,17 +16,32 @@ using SkiaSharp;
 
 namespace Artemis.Core.Services;
 
-internal class DeviceService : IDeviceService
+/// <summary>
+///     Keeps the devices of all running device providers.
+///     <para>
+///         Every change to the device lists runs on one worker, in the order it was requested, and every event is raised
+///         there. RGB.NET's handlers only post to the worker. The lists are immutable snapshots: whoever reads them can
+///         enumerate them on any thread while the worker publishes new ones.
+///     </para>
+/// </summary>
+internal class DeviceService : IDeviceService, IDisposable
 {
     private readonly ILogger _logger;
     private readonly IPluginManagementService _pluginManagementService;
     private readonly IDeviceRepository _deviceRepository;
     private readonly Lazy<IRenderService> _renderService;
     private readonly Func<List<ILayoutProvider>> _getLayoutProviders;
-    private readonly List<ArtemisDevice> _enabledDevices = [];
-    private readonly List<ArtemisDevice> _devices = [];
+    private readonly DeviceWorker _worker;
     private readonly List<DeviceProvider> _suspendedDeviceProviders = [];
     private readonly object _suspensionLock = new();
+
+    // Only used on the worker
+    private readonly Dictionary<IRGBDeviceProvider, DeviceProvider> _runningProviders = [];
+    private ImmutableArray<ArtemisDevice> _deviceList = [];
+
+    // Written on the worker, read anywhere
+    private volatile IReadOnlyCollection<ArtemisDevice> _devices = ImmutableArray<ArtemisDevice>.Empty;
+    private volatile IReadOnlyCollection<ArtemisDevice> _enabledDevices = ImmutableArray<ArtemisDevice>.Empty;
 
     public DeviceService(ILogger logger,
         IPluginManagementService pluginManagementService,
@@ -37,17 +54,16 @@ internal class DeviceService : IDeviceService
         _deviceRepository = deviceRepository;
         _renderService = renderService;
         _getLayoutProviders = getLayoutProviders;
+        _worker = new DeviceWorker(logger);
 
         SuspendedDeviceProviders = new ReadOnlyCollection<DeviceProvider>(_suspendedDeviceProviders);
-        EnabledDevices = new ReadOnlyCollection<ArtemisDevice>(_enabledDevices);
-        Devices = new ReadOnlyCollection<ArtemisDevice>(_devices);
 
         RenderScale.RenderScaleMultiplierChanged += RenderScaleOnRenderScaleMultiplierChanged;
     }
 
     public IReadOnlyCollection<DeviceProvider> SuspendedDeviceProviders { get; }
-    public IReadOnlyCollection<ArtemisDevice> EnabledDevices { get; }
-    public IReadOnlyCollection<ArtemisDevice> Devices { get; }
+    public IReadOnlyCollection<ArtemisDevice> EnabledDevices => _enabledDevices;
+    public IReadOnlyCollection<ArtemisDevice> Devices => _devices;
 
     /// <inheritdoc />
     public void IdentifyDevice(ArtemisDevice device)
@@ -57,7 +73,8 @@ internal class DeviceService : IDeviceService
 
     /// <summary>
     ///     Starts the RGB.NET provider of the given device provider and adds its devices. Called by the
-    ///     <see cref="DeviceProvider" /> base class when the feature is enabled.
+    ///     <see cref="DeviceProvider" /> base class when the feature is enabled. Devices the provider finds later are added
+    ///     when it reports them.
     /// </summary>
     internal void AddDeviceProvider(DeviceProvider deviceProvider)
     {
@@ -67,21 +84,16 @@ internal class DeviceService : IDeviceService
 
         try
         {
-            // Can't see why this would happen, RgbService used to do this though
-            List<ArtemisDevice> toRemove = _devices.Where(a => a.DeviceProvider.Id == deviceProvider.Id).ToList();
-            _logger.Verbose("[AddDeviceProvider] Removing {Count} old device(s)", toRemove.Count);
-            foreach (ArtemisDevice device in toRemove)
-            {
-                _devices.Remove(device);
-                _enabledDevices.Remove(device);
-                OnDeviceRemoved(new DeviceEventArgs(device));
-            }
+            // Before starting, so no change during the start is missed. Until the devices are added below, changes are
+            // ignored, adding reads all devices the provider has at that point
+            rgbDeviceProvider.DevicesChanged += RgbDeviceProviderOnDevicesChanged;
 
             _logger.Verbose("[AddDeviceProvider] Starting device provider");
             ProviderStartResult startResult = StartDeviceProvider(rgbDeviceProvider);
             deviceProvider.StartProblems = startResult.Problems;
             if (startResult.Problems.Any(FailsDeviceProvider))
             {
+                rgbDeviceProvider.DevicesChanged -= RgbDeviceProviderOnDevicesChanged;
                 StopDeviceProvider(rgbDeviceProvider);
                 throw CreateStartException(startResult);
             }
@@ -91,40 +103,23 @@ internal class DeviceService : IDeviceService
             foreach (ProviderProblem problem in startResult.Problems)
                 _logger.Warning(problem.Exception, "Device provider {deviceProvider} reported a problem: {problem}", deviceProvider.GetType().Name, problem.Message);
 
-            _logger.Verbose("[AddDeviceProvider] Attaching devices of device provider");
-
             if (startResult.State != ProviderState.Ready)
-            {
                 _logger.Warning("Device provider {deviceProvider} isn't available yet ({state}), RGB.NET keeps trying to connect", deviceProvider.GetType().Name, startResult.State);
-                if (!rgbDeviceProvider.Devices.Any())
-                    return;
-            }
-            else if (!rgbDeviceProvider.Devices.Any())
-            {
+            else if (startResult.Devices.IsEmpty)
                 _logger.Warning("Device provider {deviceProvider} has no devices", deviceProvider.GetType().Name);
-                return;
-            }
 
-            List<ArtemisDevice> addedDevices = [];
-            foreach (IRGBDevice rgbDevice in rgbDeviceProvider.Devices)
+            _logger.Verbose("[AddDeviceProvider] Adding devices of device provider");
+            try
             {
-                ArtemisDevice artemisDevice = GetArtemisDevice(rgbDevice, deviceProvider);
-                addedDevices.Add(artemisDevice);
-                _devices.Add(artemisDevice);
-                if (artemisDevice.IsEnabled)
-                    _enabledDevices.Add(artemisDevice);
-
-                _logger.Debug("Device provider {deviceProvider} added {deviceName}", deviceProvider.GetType().Name, rgbDevice.DeviceInfo.DeviceName);
+                _worker.Run(() => AddProviderDevices(deviceProvider, rgbDeviceProvider));
             }
-
-            _devices.Sort((a, b) => a.ZIndex - b.ZIndex);
-            _enabledDevices.Sort((a, b) => a.ZIndex - b.ZIndex);
-
-            OnDeviceProviderAdded(new DeviceProviderEventArgs(deviceProvider, addedDevices));
-            foreach (ArtemisDevice artemisDevice in addedDevices)
-                OnDeviceAdded(new DeviceEventArgs(artemisDevice));
-
-            UpdateLeds();
+            catch
+            {
+                rgbDeviceProvider.DevicesChanged -= RgbDeviceProviderOnDevicesChanged;
+                _worker.Run(() => RemoveProviderDevices(deviceProvider, rgbDeviceProvider));
+                StopDeviceProvider(rgbDeviceProvider);
+                throw;
+            }
         }
         catch (Exception e)
         {
@@ -139,29 +134,21 @@ internal class DeviceService : IDeviceService
     /// </summary>
     internal void RemoveDeviceProvider(DeviceProvider deviceProvider)
     {
-        _logger.Verbose("[RemoveDeviceProvider] Pausing rendering to remove {DeviceProvider}", deviceProvider.GetType().Name);
-        List<ArtemisDevice> toRemove = _devices.Where(a => a.DeviceProvider.Id == deviceProvider.Id).ToList();
+        _logger.Verbose("[RemoveDeviceProvider] Removing {DeviceProvider}", deviceProvider.GetType().Name);
+        IRGBDeviceProvider? rgbDeviceProvider = deviceProvider.RgbDeviceProvider;
 
         try
         {
-            _logger.Verbose("[RemoveDeviceProvider] Removing {Count} old device(s)", toRemove.Count);
-            foreach (ArtemisDevice device in toRemove)
-            {
-                _devices.Remove(device);
-                _enabledDevices.Remove(device);
-            }
+            if (rgbDeviceProvider != null)
+                rgbDeviceProvider.DevicesChanged -= RgbDeviceProviderOnDevicesChanged;
 
-            _devices.Sort((a, b) => a.ZIndex - b.ZIndex);
-
-            OnDeviceProviderRemoved(new DeviceProviderEventArgs(deviceProvider, toRemove));
-            foreach (ArtemisDevice artemisDevice in toRemove)
-                OnDeviceRemoved(new DeviceEventArgs(artemisDevice));
-
-            UpdateLeds();
+            // When a device event handler disables the feature, this only queues the removal, the handler is waiting for
+            // the feature. The provider still stops right away and the devices follow once the handler returned
+            _worker.Run(() => RemoveProviderDevices(deviceProvider, rgbDeviceProvider));
 
             _logger.Verbose("[RemoveDeviceProvider] Stopping device provider");
-            if (deviceProvider.RgbDeviceProvider != null)
-                StopDeviceProvider(deviceProvider.RgbDeviceProvider);
+            if (rgbDeviceProvider != null)
+                StopDeviceProvider(rgbDeviceProvider);
         }
         catch (Exception e)
         {
@@ -170,93 +157,120 @@ internal class DeviceService : IDeviceService
         }
     }
 
+    /// <summary>
+    ///     Returns a task that completes once all device changes requested or reported so far are processed and their events
+    ///     raised. Don't wait for it from a handler of a device event.
+    /// </summary>
+    internal Task WhenIdleAsync()
+    {
+        return _worker.WhenIdleAsync();
+    }
+
     /// <param name="leftHanded"></param>
     /// <inheritdoc />
     public void AutoArrangeDevices(bool leftHanded)
     {
-        SurfaceArrangement surfaceArrangement = SurfaceArrangement.GetDefaultArrangement(leftHanded);
-        surfaceArrangement.Arrange(_devices);
-        foreach (ArtemisDevice artemisDevice in _devices)
-            artemisDevice.ApplyDefaultCategories();
+        _worker.Run(() =>
+        {
+            SurfaceArrangement surfaceArrangement = SurfaceArrangement.GetDefaultArrangement(leftHanded);
+            surfaceArrangement.Arrange(_deviceList.ToList());
+            foreach (ArtemisDevice artemisDevice in _deviceList)
+                artemisDevice.ApplyDefaultCategories();
 
-        SaveDevices();
+            SaveDevices();
+        });
     }
 
     /// <inheritdoc />
     public void LoadDeviceLayout(ArtemisDevice device)
     {
-        ILayoutProvider? provider = _getLayoutProviders().FirstOrDefault(p => p.IsMatch(device));
-        if (provider == null)
-            _logger.Warning("Could not find a layout provider for type {LayoutType} of device {Device}", device.LayoutSelection.Type, device);
-
-        ArtemisLayout? layout = provider?.GetDeviceLayout(device);
-        if (layout != null && !layout.IsValid)
+        _worker.Run(() =>
         {
-            _logger.Warning("Got an invalid layout {Layout} from {LayoutProvider}", layout, provider!.GetType().FullName);
-            layout = null;
-        }
+            ILayoutProvider? provider = _getLayoutProviders().FirstOrDefault(p => p.IsMatch(device));
+            if (provider == null)
+                _logger.Warning("Could not find a layout provider for type {LayoutType} of device {Device}", device.LayoutSelection.Type, device);
 
-        try
-        {
-            if (layout == null)
-                device.ApplyLayout(null, false, false);
-            else
-                provider?.ApplyLayout(device, layout);
+            ArtemisLayout? layout = provider?.GetDeviceLayout(device);
+            if (layout != null && !layout.IsValid)
+            {
+                _logger.Warning("Got an invalid layout {Layout} from {LayoutProvider}", layout, provider!.GetType().FullName);
+                layout = null;
+            }
 
-            UpdateLeds();
-        }
-        catch (Exception e)
-        {
-            device.LayoutSelection.ErrorState = e.Message;
-            _logger.Error(e, "Failed to apply device layout");
-        }
+            try
+            {
+                if (layout == null)
+                    device.ApplyLayout(null, false, false);
+                else
+                    provider?.ApplyLayout(device, layout);
+
+                UpdateLeds();
+            }
+            catch (Exception e)
+            {
+                device.LayoutSelection.ErrorState = e.Message;
+                _logger.Error(e, "Failed to apply device layout");
+            }
+        });
     }
 
     /// <inheritdoc />
     public void EnableDevice(ArtemisDevice device)
     {
-        if (device.IsEnabled)
-            return;
+        _worker.Run(() =>
+        {
+            if (device.IsEnabled)
+                return;
 
-        _enabledDevices.Add(device);
-        device.IsEnabled = true;
-        device.Save();
-        _deviceRepository.Save(device.DeviceEntity);
+            device.IsEnabled = true;
+            device.Save();
+            _deviceRepository.Save(device.DeviceEntity);
+            PublishDevices();
 
-        OnDeviceEnabled(new DeviceEventArgs(device));
-        UpdateLeds();
+            OnDeviceEnabled(new DeviceEventArgs(device));
+            UpdateLeds();
+        });
     }
 
     /// <inheritdoc />
     public void DisableDevice(ArtemisDevice device)
     {
-        if (!device.IsEnabled)
-            return;
+        _worker.Run(() =>
+        {
+            if (!device.IsEnabled)
+                return;
 
-        _enabledDevices.Remove(device);
-        device.IsEnabled = false;
-        device.Save();
-        _deviceRepository.Save(device.DeviceEntity);
+            device.IsEnabled = false;
+            device.Save();
+            _deviceRepository.Save(device.DeviceEntity);
+            PublishDevices();
 
-        OnDeviceDisabled(new DeviceEventArgs(device));
-        UpdateLeds();
+            OnDeviceDisabled(new DeviceEventArgs(device));
+            UpdateLeds();
+        });
     }
 
     /// <inheritdoc />
     public void SaveDevice(ArtemisDevice artemisDevice)
     {
-        artemisDevice.Save();
-        _deviceRepository.Save(artemisDevice.DeviceEntity);
-        UpdateLeds();
+        _worker.Run(() =>
+        {
+            artemisDevice.Save();
+            _deviceRepository.Save(artemisDevice.DeviceEntity);
+            UpdateLeds();
+        });
     }
 
     /// <inheritdoc />
     public void SaveDevices()
     {
-        foreach (ArtemisDevice artemisDevice in _devices)
-            artemisDevice.Save();
-        _deviceRepository.SaveRange(_devices.Select(d => d.DeviceEntity));
-        UpdateLeds();
+        _worker.Run(() =>
+        {
+            foreach (ArtemisDevice artemisDevice in _deviceList)
+                artemisDevice.Save();
+            _deviceRepository.SaveRange(_deviceList.Select(d => d.DeviceEntity));
+            UpdateLeds();
+        });
     }
 
     /// <inheritdoc />
@@ -301,6 +315,13 @@ internal class DeviceService : IDeviceService
         }
     }
 
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        RenderScale.RenderScaleMultiplierChanged -= RenderScaleOnRenderScaleMultiplierChanged;
+        _worker.Dispose();
+    }
+
     private void SuspendDeviceProvider(DeviceProvider deviceProvider)
     {
         if (_suspendedDeviceProviders.Contains(deviceProvider))
@@ -336,6 +357,98 @@ internal class DeviceService : IDeviceService
         }
     }
 
+    // Runs on an RGB.NET thread, only post
+    private void RgbDeviceProviderOnDevicesChanged(object? sender, DevicesChangedEventArgs e)
+    {
+        if (sender is IRGBDeviceProvider rgbDeviceProvider)
+            _worker.Post(() => UpdateProviderDevices(rgbDeviceProvider));
+    }
+
+    // Worker: the provider started, add the devices it has so far and follow its changes from now on
+    private void AddProviderDevices(DeviceProvider deviceProvider, IRGBDeviceProvider rgbDeviceProvider)
+    {
+        List<ArtemisDevice> added = CreateNewDevices(deviceProvider, rgbDeviceProvider);
+        _runningProviders[rgbDeviceProvider] = deviceProvider;
+        _deviceList = _deviceList.AddRange(added);
+        PublishDevices();
+
+        OnDeviceProviderAdded(new DeviceProviderEventArgs(deviceProvider, added));
+        foreach (ArtemisDevice artemisDevice in added)
+            OnDeviceAdded(new DeviceEventArgs(artemisDevice));
+        UpdateLeds();
+    }
+
+    // Worker: the provider is stopping, remove all its devices
+    private void RemoveProviderDevices(DeviceProvider deviceProvider, IRGBDeviceProvider? rgbDeviceProvider)
+    {
+        if (rgbDeviceProvider != null)
+            _runningProviders.Remove(rgbDeviceProvider);
+
+        List<ArtemisDevice> removed = _deviceList.Where(d => d.DeviceProvider.Id == deviceProvider.Id).ToList();
+        _logger.Verbose("[RemoveDeviceProvider] Removing {Count} device(s)", removed.Count);
+        _deviceList = _deviceList.RemoveRange(removed);
+        PublishDevices();
+
+        OnDeviceProviderRemoved(new DeviceProviderEventArgs(deviceProvider, removed));
+        foreach (ArtemisDevice artemisDevice in removed)
+            OnDeviceRemoved(new DeviceEventArgs(artemisDevice));
+        UpdateLeds();
+    }
+
+    // Worker: the provider reported a change, bring its devices in line with what it has now. Several reports may have
+    // been queued, the first one brings everything in line and the others find nothing to do
+    private void UpdateProviderDevices(IRGBDeviceProvider rgbDeviceProvider)
+    {
+        // Not added yet, adding reads all devices, or already removed
+        if (!_runningProviders.TryGetValue(rgbDeviceProvider, out DeviceProvider? deviceProvider))
+            return;
+
+        ImmutableArray<IRGBDevice> rgbDevices = rgbDeviceProvider.Devices;
+        List<ArtemisDevice> removed = _deviceList.Where(d => d.DeviceProvider == deviceProvider && !rgbDevices.Any(r => ReferenceEquals(r, d.RgbDevice))).ToList();
+        List<ArtemisDevice> added = CreateNewDevices(deviceProvider, rgbDeviceProvider);
+        if (removed.Count == 0 && added.Count == 0)
+            return;
+
+        // A device RGB.NET replaced with a new object (same device, different LEDs) becomes a new Artemis device for now
+        _deviceList = _deviceList.RemoveRange(removed).AddRange(added);
+        PublishDevices();
+
+        foreach (ArtemisDevice artemisDevice in removed)
+        {
+            _logger.Debug("Device provider {deviceProvider} removed {deviceName}", deviceProvider.GetType().Name, artemisDevice.RgbDevice.DeviceInfo.DeviceName);
+            OnDeviceRemoved(new DeviceEventArgs(artemisDevice));
+        }
+
+        foreach (ArtemisDevice artemisDevice in added)
+            OnDeviceAdded(new DeviceEventArgs(artemisDevice));
+        UpdateLeds();
+    }
+
+    // Worker: creates Artemis devices for the devices of the provider that don't have one yet
+    private List<ArtemisDevice> CreateNewDevices(DeviceProvider deviceProvider, IRGBDeviceProvider rgbDeviceProvider)
+    {
+        List<ArtemisDevice> added = [];
+        foreach (IRGBDevice rgbDevice in rgbDeviceProvider.Devices)
+        {
+            // A device its provider already removed is on its way out
+            if (rgbDevice.ConnectionState == DeviceConnectionState.Removed || _deviceList.Any(d => ReferenceEquals(d.RgbDevice, rgbDevice)))
+                continue;
+
+            added.Add(GetArtemisDevice(rgbDevice, deviceProvider));
+            _logger.Debug("Device provider {deviceProvider} added {deviceName}", deviceProvider.GetType().Name, rgbDevice.DeviceInfo.DeviceName);
+        }
+
+        return added;
+    }
+
+    // Worker: publishes new snapshots of the device lists
+    private void PublishDevices()
+    {
+        _deviceList = _deviceList.Sort((a, b) => a.ZIndex - b.ZIndex);
+        _devices = _deviceList;
+        _enabledDevices = _deviceList.Where(d => d.IsEnabled).ToImmutableArray();
+    }
+
     private ProviderStartResult StartDeviceProvider(IRGBDeviceProvider rgbDeviceProvider)
     {
         RGBSurface surface = _renderService.Value.Surface;
@@ -354,6 +467,7 @@ internal class DeviceService : IDeviceService
         }
         catch
         {
+            rgbDeviceProvider.DevicesChanged -= RgbDeviceProviderOnDevicesChanged;
             StopDeviceProvider(rgbDeviceProvider);
             throw;
         }
@@ -436,13 +550,15 @@ internal class DeviceService : IDeviceService
         });
     }
 
+    // Worker
     private void CalculateRenderProperties()
     {
-        foreach (ArtemisDevice artemisDevice in Devices)
+        foreach (ArtemisDevice artemisDevice in _deviceList)
             artemisDevice.CalculateRenderProperties();
         UpdateLeds();
     }
 
+    // Worker
     private void UpdateLeds()
     {
         OnLedsChanged();
@@ -450,7 +566,7 @@ internal class DeviceService : IDeviceService
 
     private void RenderScaleOnRenderScaleMultiplierChanged(object? sender, EventArgs e)
     {
-        CalculateRenderProperties();
+        _worker.Post(CalculateRenderProperties);
     }
 
     #region Events

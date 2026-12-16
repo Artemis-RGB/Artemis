@@ -107,7 +107,7 @@ public class DeviceProviderStateTests : ServiceTestBase
     }
 
     [Fact]
-    public void AnUnavailableDeviceProvider_BecomesReadyWhenItCanConnect()
+    public void AnUnavailableDeviceProvider_BecomesReadyAndAddsItsDevicesWhenItCanConnect()
     {
         TestDeviceProvider provider = new() {FailNextStart = true};
         provider.AddDevice(DeviceLayoutSerializer.Load(TestLayouts.KeyboardAnsi));
@@ -120,7 +120,9 @@ public class DeviceProviderStateTests : ServiceTestBase
         // RGB.NET retries after a second
         Wait.Until(() => provider.State == ProviderState.Ready, Timeout).ShouldBeTrue();
         provider.Problem.ShouldBeNull();
-        provider.RgbDeviceProvider!.Devices.ShouldHaveSingleItem();
+        IRGBDevice rgbDevice = provider.RgbDeviceProvider!.Devices.ShouldHaveSingleItem();
+        Wait.Until(() => Devices.Devices.Count == 1, Timeout).ShouldBeTrue();
+        Devices.Devices.ShouldHaveSingleItem().RgbDevice.ShouldBeSameAs(rgbDevice);
     }
 
     [Fact]

@@ -209,10 +209,7 @@ internal class InputService : IInputService
 
     public void BustIdentifierCache()
     {
-        // Copies the device list without enumerating it, another thread may be changing it. A copy made during such a change
-        // can be off by that device, the change raises a device event afterwards which busts the cache again
-        ArtemisDevice?[] devices = _deviceService.Devices.ToArray();
-        _inputDevices = new InputDevices(devices.Where(d => d != null && d.IsEnabled).ToList()!);
+        _inputDevices = new InputDevices(_deviceService.Devices.Where(d => d.IsEnabled).ToList());
     }
     
     private void InputProviderOnIdentifierReceived(object? sender, InputProviderIdentifierEventArgs e)

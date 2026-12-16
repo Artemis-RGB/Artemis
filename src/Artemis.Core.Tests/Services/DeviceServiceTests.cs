@@ -77,15 +77,16 @@ public class DeviceServiceTests : ServiceTestBase
     }
 
     [Fact]
-    public void EnablingADeviceProvider_WithoutDevices_AddsNothing()
+    public void EnablingADeviceProvider_WithoutDevices_AddsTheProviderWithoutDevices()
     {
-        int providersAdded = 0;
-        Devices.DeviceProviderAdded += (_, _) => providersAdded++;
+        // Devices can still arrive later, the provider runs
+        List<DeviceProviderEventArgs> providersAdded = [];
+        Devices.DeviceProviderAdded += (_, e) => providersAdded.Add(e);
 
         AddDeviceProvider();
 
         Devices.Devices.ShouldBeEmpty();
-        providersAdded.ShouldBe(0);
+        providersAdded.ShouldHaveSingleItem().Devices.ShouldBeEmpty();
     }
 
     [Fact]
@@ -312,6 +313,7 @@ public class DeviceServiceTests : ServiceTestBase
 
         // Keep the current value, other tests rely on it
         RenderScale.SetRenderScaleMultiplier(RenderScale.RenderScaleMultiplier);
+        WaitForDeviceService();
 
         ledsChanged.ShouldBe(1);
     }

@@ -6,6 +6,10 @@ namespace Artemis.Core.Services;
 
 /// <summary>
 ///     A service that allows you manage an <see cref="ArtemisDevice" />
+///     <para>
+///         The service processes all device changes one at a time on a thread of its own and raises its events there.
+///         Handlers must return quickly and must not wait for the UI thread, post UI work to it instead.
+///     </para>
 /// </summary>
 public interface IDeviceService : IArtemisService
 {
@@ -15,12 +19,14 @@ public interface IDeviceService : IArtemisService
     IReadOnlyCollection<DeviceProvider> SuspendedDeviceProviders { get; }
 
     /// <summary>
-    ///     Gets a read-only collection containing all enabled devices
+    ///     Gets a read-only collection containing all enabled devices. The collection is a snapshot that never changes, a
+    ///     change to the devices replaces it.
     /// </summary>
     IReadOnlyCollection<ArtemisDevice> EnabledDevices { get; }
 
     /// <summary>
-    ///     Gets a read-only collection containing all registered devices
+    ///     Gets a read-only collection containing all registered devices. The collection is a snapshot that never changes, a
+    ///     change to the devices replaces it.
     /// </summary>
     IReadOnlyCollection<ArtemisDevice> Devices { get; }
 

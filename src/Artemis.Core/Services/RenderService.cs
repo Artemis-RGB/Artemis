@@ -176,14 +176,15 @@ internal class RenderService : IRenderService, IRenderer, IDisposable
         _updateExceptions.Clear();
     }
 
-    private void DeviceServiceOnDeviceProviderAdded(object? sender, DeviceProviderEventArgs e)
+    private void DeviceServiceOnDeviceAdded(object? sender, DeviceEventArgs e)
     {
-        _surfaceManager.AddDevices(e.Devices.Where(d => d.IsEnabled));
+        if (e.Device.IsEnabled)
+            _surfaceManager.AddDevices([e.Device]);
     }
 
-    private void DeviceServiceOnDeviceProviderRemoved(object? sender, DeviceProviderEventArgs e)
+    private void DeviceServiceOnDeviceRemoved(object? sender, DeviceEventArgs e)
     {
-        _surfaceManager.RemoveDevices(e.Devices);
+        _surfaceManager.RemoveDevices([e.Device]);
     }
 
     private void DeviceServiceOnDeviceEnabled(object? sender, DeviceEventArgs e)
@@ -243,12 +244,13 @@ internal class RenderService : IRenderService, IRenderer, IDisposable
             return;
         
         SetGraphicsContext();
-        _surfaceManager.AddDevices(_deviceService.EnabledDevices);
-        
-        _deviceService.DeviceProviderAdded += DeviceServiceOnDeviceProviderAdded;
-        _deviceService.DeviceProviderRemoved += DeviceServiceOnDeviceProviderRemoved;
+
+        // Subscribe first so no device added in between is missed, adding a device twice does nothing
+        _deviceService.DeviceAdded += DeviceServiceOnDeviceAdded;
+        _deviceService.DeviceRemoved += DeviceServiceOnDeviceRemoved;
         _deviceService.DeviceEnabled += DeviceServiceOnDeviceEnabled;
         _deviceService.DeviceDisabled += DeviceServiceOnDeviceDisabled;
+        _surfaceManager.AddDevices(_deviceService.EnabledDevices);
         
         IsPaused = false;
         _initialized = true;

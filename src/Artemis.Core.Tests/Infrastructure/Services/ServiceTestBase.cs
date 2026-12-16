@@ -80,6 +80,15 @@ public abstract class ServiceTestBase : IDisposable
     }
 
     /// <summary>
+    ///     Waits until the device service processed every device change requested or reported so far. It processes them on a
+    ///     worker of its own, changes RGB.NET reports or that it gets from the render scale only reach it there.
+    /// </summary>
+    protected void WaitForDeviceService()
+    {
+        ((DeviceService) Resolve<IDeviceService>()).WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+    }
+
+    /// <summary>
     ///     Disables the feature through the plugin management service, like a user disabling it in the settings does.
     /// </summary>
     protected void DisableFeature(PluginFeature feature)
