@@ -27,6 +27,7 @@ public class TestDeviceService : IDeviceService
     public bool IsControlReleased => false;
     public Task ReleaseControlAsync() => throw new NotSupportedException();
     public Task ResumeControlAsync() => throw new NotSupportedException();
+    public Task StopAllAsync(TimeSpan timeout) => throw new NotSupportedException();
 
 #pragma warning disable CS0067 // Events are part of the interface but never raised here
     public event EventHandler<DeviceEventArgs>? DeviceAdded;

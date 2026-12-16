@@ -338,6 +338,26 @@ internal class DeviceService : IDeviceService, IDisposable
     }
 
     /// <inheritdoc />
+    public async Task StopAllAsync(TimeSpan timeout)
+    {
+        List<KeyValuePair<IRGBDeviceProvider, DeviceProvider>> providers = [];
+        _worker.Run(() => providers.AddRange(_runningProviders));
+        if (providers.Count == 0)
+            return;
+
+        _logger.Information("Stopping {Count} device provider(s)", providers.Count);
+        foreach ((IRGBDeviceProvider rgbDeviceProvider, DeviceProvider deviceProvider) in providers)
+        {
+            UnfollowProvider(rgbDeviceProvider);
+            _worker.Run(() => RemoveProviderDevices(deviceProvider, rgbDeviceProvider));
+        }
+
+        Task stopping = Task.WhenAll(providers.Select(p => StopDeviceProviderAsync(p.Key)));
+        if (await Task.WhenAny(stopping, Task.Delay(timeout)).ConfigureAwait(false) != stopping)
+            _logger.Warning("Not all device providers stopped within {Timeout}, the rest keep stopping in the background", timeout);
+    }
+
+    /// <inheritdoc />
     public void Dispose()
     {
         RenderScale.RenderScaleMultiplierChanged -= RenderScaleOnRenderScaleMultiplierChanged;
@@ -462,10 +482,12 @@ internal class DeviceService : IDeviceService, IDisposable
     // Worker: the provider is stopping, remove all its devices
     private void RemoveProviderDevices(DeviceProvider deviceProvider, IRGBDeviceProvider? rgbDeviceProvider)
     {
-        if (rgbDeviceProvider != null)
-            _runningProviders.Remove(rgbDeviceProvider);
-
+        bool wasRunning = rgbDeviceProvider == null || _runningProviders.Remove(rgbDeviceProvider);
         List<ArtemisDevice> removed = _deviceList.Where(d => d.DeviceProvider.Id == deviceProvider.Id).ToList();
+        // Removed already, like by StopAllAsync, or its devices were never added
+        if (!wasRunning && removed.Count == 0)
+            return;
+
         _logger.Verbose("[RemoveDeviceProvider] Removing {Count} device(s)", removed.Count);
         foreach (ArtemisDevice artemisDevice in removed)
         {
@@ -646,11 +668,17 @@ internal class DeviceService : IDeviceService, IDisposable
 
     private void StopDeviceProvider(IRGBDeviceProvider rgbDeviceProvider)
     {
+        // On the thread pool, so a caller on the UI thread can't deadlock the wait
+        Task.Run(() => StopDeviceProviderAsync(rgbDeviceProvider)).GetAwaiter().GetResult();
+    }
+
+    // Stopping a provider that's stopped already does nothing
+    private async Task StopDeviceProviderAsync(IRGBDeviceProvider rgbDeviceProvider)
+    {
         try
         {
             _renderService.Value.Surface.RemoveProvider(rgbDeviceProvider);
-            // On the thread pool, so a caller on the UI thread can't deadlock the wait
-            Task.Run(() => rgbDeviceProvider.StopAsync()).GetAwaiter().GetResult();
+            await rgbDeviceProvider.StopAsync().ConfigureAwait(false);
         }
         catch (Exception e)
         {

@@ -96,6 +96,14 @@ public interface IDeviceService : IArtemisService
     Task ResumeControlAsync();
 
     /// <summary>
+    ///     Removes the devices of all device providers and stops the providers at the same time, like when Artemis exits.
+    ///     Disabling the device provider features afterwards finds nothing left to stop. Doesn't wait longer than the given
+    ///     timeout, providers that take longer keep stopping in the background.
+    /// </summary>
+    /// <param name="timeout">The longest time to wait for the providers to stop</param>
+    Task StopAllAsync(TimeSpan timeout);
+
+    /// <summary>
     ///     Occurs when a single device was added.
     /// </summary>
     event EventHandler<DeviceEventArgs> DeviceAdded;

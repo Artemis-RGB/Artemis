@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Threading;
+using System.Threading.Tasks;
 using Artemis.Core;
 using Artemis.Core.Services;
 using Artemis.UI.Shared.Services;
@@ -128,6 +129,10 @@ public class ApplicationStateManager
         _logger.Information("Application lifetime exiting, disposing container and friends");
         
         RunForcedShutdownIfEnabled();
+
+        // Stop all device providers at once, disabling the plugins would stop them one after another. On the thread pool,
+        // the UI thread is blocked until it's done
+        Task.Run(() => _container.Resolve<IDeviceService>().StopAllAsync(TimeSpan.FromSeconds(4))).GetAwaiter().GetResult();
 
         // Dispose plugins before disposing the IOC container because plugins might access services during dispose
         _container.Resolve<IPluginManagementService>().Dispose();

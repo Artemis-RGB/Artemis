@@ -43,6 +43,12 @@ public class EnumeratingDeviceProvider : DeviceProvider
     }
 
     /// <summary>
+    ///     Gets or sets how long the RGB.NET provider takes to disconnect when it stops, like a vendor SDK that's slow to let
+    ///     go
+    /// </summary>
+    public TimeSpan StopDelay { get; set; }
+
+    /// <summary>
     ///     Adds a device simulated from the provided layout. The provider finds it the next time it enumerates its devices.
     /// </summary>
     public void AddDevice(DeviceLayout layout)
@@ -72,7 +78,7 @@ public class EnumeratingDeviceProvider : DeviceProvider
     {
         protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
-        protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+        protected override async ValueTask DisconnectSessionAsync(CancellationToken cancellationToken) => await Task.Delay(feature.StopDelay, CancellationToken.None);
 
         protected override IDeviceWatcher<Descriptor> CreateWatcher() => new Watcher(feature);
 
