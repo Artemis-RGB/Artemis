@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Artemis.Core;
 using Artemis.UI.Shared.Events;
@@ -19,7 +20,9 @@ namespace Artemis.UI.Shared;
 /// </summary>
 public class DeviceVisualizer : Control
 {
-    internal static readonly Dictionary<string, RenderTargetBitmap?> BitmapCache = new();
+    // Visualizers load their device image on background threads
+    private static readonly Lock BitmapCacheLock = new();
+    private static readonly Dictionary<DeviceImageKey, RenderTargetBitmap> BitmapCache = new();
 
     // One timer for all visualizers, only used on the UI thread
     private static readonly TimeSpan ColorUpdateInterval = TimeSpan.FromSeconds(1.0 / 30);
@@ -302,12 +305,44 @@ public class DeviceVisualizer : Control
         if (layout == null)
             return null;
 
-        if (BitmapCache.TryGetValue(layout.FilePath, out RenderTargetBitmap? existingBitmap))
-            return existingBitmap;
-        
+        DeviceImageKey key = GetDeviceImageKey(device, layout);
+        lock (BitmapCacheLock)
+        {
+            if (BitmapCache.TryGetValue(key, out RenderTargetBitmap? existingBitmap))
+                return existingBitmap;
+        }
+
         RenderTargetBitmap renderTargetBitmap = layout.RenderLayout(false);
-        BitmapCache[layout.FilePath] = renderTargetBitmap;
-        return renderTargetBitmap;
+        RenderTargetBitmap? cachedBitmap;
+        lock (BitmapCacheLock)
+        {
+            // Another visualizer of the same device image may have been faster, then it's the one everybody uses
+            if (!BitmapCache.TryGetValue(key, out cachedBitmap))
+            {
+                BitmapCache[key] = renderTargetBitmap;
+                return renderTargetBitmap;
+            }
+        }
+
+        renderTargetBitmap.Dispose();
+        return cachedBitmap;
+    }
+
+    /// <summary>
+    ///     Gets the key of the image of a device in the bitmap cache. Devices with the same layout file share an image only if
+    ///     they use the same variant of it and the same logical layout, which picks the images of the LEDs.
+    /// </summary>
+    internal static DeviceImageKey GetDeviceImageKey(ArtemisDevice device, ArtemisLayout layout)
+    {
+        return new DeviceImageKey(layout.FilePath, layout.Variant, device.LogicalLayout);
+    }
+
+    internal static void ClearBitmapCache()
+    {
+        lock (BitmapCacheLock)
+        {
+            BitmapCache.Clear();
+        }
     }
 
     /// <inheritdoc />
@@ -324,4 +359,6 @@ public class DeviceVisualizer : Control
     }
 
     #endregion
+
+    internal readonly record struct DeviceImageKey(string FilePath, KeyboardLayoutType? Variant, string? LogicalLayout);
 }

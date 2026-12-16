@@ -67,6 +67,6 @@ public static class UI
 
     internal static void ClearCache()
     {
-        DeviceVisualizer.BitmapCache.Clear();
+        DeviceVisualizer.ClearBitmapCache();
     }
 }
