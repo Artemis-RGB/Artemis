@@ -49,7 +49,15 @@ public abstract class DeviceProvider : PluginFeature
     ///     problem that keeps the provider from working at all, a missing SDK, denied access or an invalid configuration,
     ///     fails enabling the feature.
     /// </summary>
-    public IReadOnlyList<ProviderProblem> StartProblems { get; internal set; } = [];
+    public IReadOnlyList<ProviderProblem> StartProblems
+    {
+        get;
+        internal set
+        {
+            field = value;
+            StartProblemsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    } = [];
 
     /// <summary>
     ///     Occurs when the <see cref="State" /> of the RGB.NET provider changes.
@@ -59,6 +67,15 @@ public abstract class DeviceProvider : PluginFeature
     ///     </para>
     /// </summary>
     public event EventHandler<ProviderStateChangedEventArgs>? StateChanged;
+
+    /// <summary>
+    ///     Occurs when <see cref="StartProblems" /> changed, each time the RGB.NET provider started. That's after its
+    ///     <see cref="StateChanged" /> to <see cref="ProviderState.Ready" />, if it got that far.
+    ///     <para>
+    ///         Raised on the thread that enabled or restarted the device provider. Post to the UI thread to update a view.
+    ///     </para>
+    /// </summary>
+    public event EventHandler? StartProblemsChanged;
 
     /// <summary>
     ///     A boolean indicating whether this device provider detects the physical layout of connected keyboards.

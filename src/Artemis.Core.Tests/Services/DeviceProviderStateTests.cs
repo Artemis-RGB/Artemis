@@ -60,6 +60,32 @@ public class DeviceProviderStateTests : ServiceTestBase
     }
 
     [Fact]
+    public void EnablingADeviceProvider_ReportsItsStartProblemsOnceItIsReady()
+    {
+        TestDeviceProvider provider = new();
+        List<(object? Sender, ProviderState State, int Problems)> changes = [];
+        provider.StartProblemsChanged += (sender, _) => changes.Add((sender, provider.State, provider.StartProblems.Count));
+
+        AddDeviceProvider(provider, TestLayouts.KeyboardAnsi);
+
+        changes.ShouldHaveSingleItem().ShouldBe((provider, ProviderState.Ready, 0));
+    }
+
+    [Fact]
+    public async Task RestartingADeviceProvider_ReportsItsNewStartProblems()
+    {
+        TestDeviceProvider provider = AddDeviceProvider(TestLayouts.KeyboardAnsi);
+        List<IReadOnlyList<ProviderProblem>> changes = [];
+        provider.StartProblemsChanged += (_, _) => changes.Add(provider.StartProblems);
+        provider.FailNextStart = true;
+
+        await provider.Restart();
+
+        changes.ShouldHaveSingleItem().ShouldHaveSingleItem().Kind.ShouldBe(ProviderProblemKind.ServiceUnavailable);
+        provider.StartProblems.ShouldBeSameAs(changes[0]);
+    }
+
+    [Fact]
     public void DisablingADeviceProvider_StopsIt()
     {
         TestDeviceProvider provider = AddDeviceProvider(TestLayouts.KeyboardAnsi);
