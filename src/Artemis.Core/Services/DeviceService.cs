@@ -229,6 +229,61 @@ internal class DeviceService : IDeviceService, IDisposable
     }
 
     /// <inheritdoc />
+    public IReadOnlyList<ArtemisOfflineDevice> GetOfflineDevices()
+    {
+        // Read without the worker so the UI isn't kept waiting, the device list is a snapshot
+        HashSet<string> present = _deviceList.Select(d => d.Identifier).ToHashSet();
+        return _deviceRepository.GetAll()
+            .Where(d => !present.Contains(d.Id))
+            .Select(d => new ArtemisOfflineDevice(d))
+            .ToList();
+    }
+
+    /// <inheritdoc />
+    public bool ForgetDevice(ArtemisOfflineDevice device)
+    {
+        bool forgotten = false;
+        _worker.Run(() =>
+        {
+            if (_deviceList.Any(d => d.Identifier == device.Identifier))
+                return;
+
+            DeviceEntity? deviceEntity = _deviceRepository.Get(device.Identifier);
+            if (deviceEntity == null)
+                return;
+
+            _deviceRepository.Remove(deviceEntity);
+            _logger.Information("Forgot the offline device {DeviceName} ({DeviceId})", device.Name ?? device.Identifier, device.Identifier);
+            forgotten = true;
+        });
+        return forgotten;
+    }
+
+    /// <inheritdoc />
+    public bool ForgetDevice(ArtemisDevice device)
+    {
+        bool forgotten = false;
+        _worker.Run(() =>
+        {
+            if (!_deviceList.Contains(device) || device.RgbDevice.ConnectionState != DeviceConnectionState.Disconnected)
+                return;
+
+            // RGB.NET keeps a disconnected device in case it returns, it only removes it on request
+            IRGBDeviceProvider? rgbDeviceProvider = _runningProviders.FirstOrDefault(p => p.Value == device.DeviceProvider && p.Key.Devices.Contains(device.RgbDevice)).Key;
+            if (rgbDeviceProvider == null || !rgbDeviceProvider.Remove(device.RgbDevice))
+                return;
+
+            // RGB.NET reports the removal, the device is removed now instead so its settings can't be saved again in between
+            SetDeviceState(device, ArtemisDeviceState.Offline, ConnectionChangeReason.Removed, null);
+            UpdateProviderDevices(rgbDeviceProvider);
+            _deviceRepository.Remove(device.DeviceEntity);
+            _logger.Information("Forgot the disconnected device {DeviceName} ({DeviceId})", device.RgbDevice.DeviceInfo.DeviceName, device.Identifier);
+            forgotten = true;
+        });
+        return forgotten;
+    }
+
+    /// <inheritdoc />
     public void EnableDevice(ArtemisDevice device)
     {
         _worker.Run(() =>

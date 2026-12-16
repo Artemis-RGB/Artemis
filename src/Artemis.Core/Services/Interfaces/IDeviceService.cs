@@ -33,6 +33,33 @@ public interface IDeviceService : IArtemisService
     IReadOnlyCollection<ArtemisDevice> Devices { get; }
 
     /// <summary>
+    ///     Gets the devices Artemis has settings for that aren't present, including devices stored before RGB.NET 4 that
+    ///     haven't been seen since. The list is read when called and doesn't change.
+    /// </summary>
+    IReadOnlyList<ArtemisOfflineDevice> GetOfflineDevices();
+
+    /// <summary>
+    ///     Removes the stored settings of a device that isn't present. If the device shows up again it's a new device.
+    /// </summary>
+    /// <param name="device">The device to forget, from <see cref="GetOfflineDevices" /></param>
+    /// <returns>
+    ///     <see langword="true" /> if the settings were removed; <see langword="false" /> if the device is present again or
+    ///     its settings are gone already
+    /// </returns>
+    bool ForgetDevice(ArtemisOfflineDevice device);
+
+    /// <summary>
+    ///     Removes a disconnected device and its stored settings right away, instead of keeping them for the case the device
+    ///     comes back. If it does, it's a new device.
+    /// </summary>
+    /// <param name="device">The disconnected device to forget</param>
+    /// <returns>
+    ///     <see langword="true" /> if the device was removed; <see langword="false" /> if it isn't disconnected or no longer
+    ///     part of <see cref="Devices" />
+    /// </returns>
+    bool ForgetDevice(ArtemisDevice device);
+
+    /// <summary>
     ///     Identifies the device by making it blink white 5 times
     /// </summary>
     /// <param name="device"></param>
