@@ -34,8 +34,8 @@ public class ArtemisDevice : CorePropertyChanged
         DeviceEntity = new DeviceEntity();
         DeviceProvider = deviceProvider;
 
-        Rotation = 0;
-        Scale = 1;
+        DeviceEntity.Rotation = 0;
+        DeviceEntity.Scale = 1;
         ZIndex = 1;
         RedScale = 1;
         GreenScale = 1;
@@ -54,10 +54,8 @@ public class ArtemisDevice : CorePropertyChanged
 
         CreateArtemisLeds(false);
         ApplyKeyboardLayout();
-        CalculateRenderProperties();
+        ApplyPlacement();
         Save();
-
-        RgbDevice.PropertyChanged += RgbDeviceOnPropertyChanged;
     }
 
     internal ArtemisDevice(IRGBDevice rgbDevice, DeviceProvider deviceProvider, DeviceEntity deviceEntity)
@@ -86,9 +84,7 @@ public class ArtemisDevice : CorePropertyChanged
         CreateArtemisLeds(false);
         Load();
         ApplyKeyboardLayout();
-        CalculateRenderProperties();
-
-        RgbDevice.PropertyChanged += RgbDeviceOnPropertyChanged;
+        ApplyPlacement();
     }
 
     /// <summary>
@@ -175,8 +171,8 @@ public class ArtemisDevice : CorePropertyChanged
         set
         {
             DeviceEntity.X = value;
-            if (RgbDevice.Surface != null)
-                ApplyLocation(DeviceEntity.X, DeviceEntity.Y);
+            RgbDevice.Location = new Point(DeviceEntity.X, DeviceEntity.Y);
+            CalculateRenderProperties();
             OnPropertyChanged(nameof(X));
         }
     }
@@ -190,8 +186,8 @@ public class ArtemisDevice : CorePropertyChanged
         set
         {
             DeviceEntity.Y = value;
-            if (RgbDevice.Surface != null)
-                ApplyLocation(DeviceEntity.X, DeviceEntity.Y);
+            RgbDevice.Location = new Point(DeviceEntity.X, DeviceEntity.Y);
+            CalculateRenderProperties();
             OnPropertyChanged(nameof(Y));
         }
     }
@@ -205,12 +201,8 @@ public class ArtemisDevice : CorePropertyChanged
         set
         {
             DeviceEntity.Rotation = value;
-            if (RgbDevice.Surface != null)
-            {
-                RgbDevice.Rotation = DeviceEntity.Rotation;
-                CalculateRenderProperties();
-            }
-
+            RgbDevice.Rotation = DeviceEntity.Rotation;
+            CalculateRenderProperties();
             OnPropertyChanged(nameof(Rotation));
         }
     }
@@ -224,12 +216,8 @@ public class ArtemisDevice : CorePropertyChanged
         set
         {
             DeviceEntity.Scale = value;
-            if (RgbDevice.Surface != null)
-            {
-                RgbDevice.Scale = DeviceEntity.Scale;
-                CalculateRenderProperties();
-            }
-
+            RgbDevice.Scale = DeviceEntity.Scale;
+            CalculateRenderProperties();
             OnPropertyChanged(nameof(Scale));
         }
     }
@@ -557,12 +545,6 @@ public class ArtemisDevice : CorePropertyChanged
             LoadInputMappings();
     }
 
-    private void UpdateArtemisLeds()
-    {
-        foreach (ArtemisLed artemisLed in Leds)
-            artemisLed.CalculateRectangles();
-    }
-
     private void LoadInputMappings()
     {
         InputMappings.Clear();
@@ -591,24 +573,13 @@ public class ArtemisDevice : CorePropertyChanged
             LogicalLayout = DeviceEntity.LogicalLayout;
     }
 
-    private void RgbDeviceOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    // Applies the stored placement to the RGB.NET device. It doesn't need to be attached to a surface for that, so a device
+    // is in place before it's attached and a disabled device is where it was stored
+    private void ApplyPlacement()
     {
-        if (e.PropertyName != nameof(IRGBDevice.Surface) || RgbDevice.Surface == null)
-            return;
-
         RgbDevice.Rotation = DeviceEntity.Rotation;
         RgbDevice.Scale = DeviceEntity.Scale;
-        ApplyLocation(DeviceEntity.X, DeviceEntity.Y);
-    }
-
-    private void ApplyLocation(float x, float y)
-    {
-        // Workaround for device rotation not applying
-        if (x == 0 && y == 0)
-            RgbDevice.Location = new Point(1, 1);
-        RgbDevice.Location = new Point(x, y);
-
-        UpdateArtemisLeds();
+        RgbDevice.Location = new Point(DeviceEntity.X, DeviceEntity.Y);
         CalculateRenderProperties();
     }
 }
