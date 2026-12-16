@@ -468,6 +468,7 @@ public class ArtemisDevice : CorePropertyChanged
         // If a valid layout was supplied, apply the layout to the device
         if (layout != null && layout.IsValid)
         {
+            layout.ResolveVariant(PhysicalLayout);
             layout.ApplyToDevice(RgbDevice, createMissingLeds, removeExcessiveLeds);
             Layout = layout;
         }

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using RGB.NET.Core;
 using RGB.NET.Layout;
+using RgbKeyboardLayoutType = RGB.NET.Core.KeyboardLayoutType;
 
 namespace Artemis.Core;
 
@@ -43,14 +44,26 @@ public class ArtemisLayout
     public Uri? Image { get; private set; }
 
     /// <summary>
-    ///     Gets a list of LEDs this layout contains
+    ///     Gets a list of LEDs this layout contains, those of <see cref="ResolvedLayout" />
     /// </summary>
     public List<ArtemisLedLayout> Leds { get; }
 
     /// <summary>
-    ///     Gets the RGB.NET device layout
+    ///     Gets the RGB.NET device layout as it was loaded, including the variants for keyboards with other physical layouts
     /// </summary>
     public DeviceLayout RgbLayout { get; private set; } = null!;
+
+    /// <summary>
+    ///     Gets the RGB.NET device layout that is applied to devices: <see cref="RgbLayout" /> with the changes of
+    ///     <see cref="Variant" />
+    /// </summary>
+    public DeviceLayout ResolvedLayout { get; private set; } = null!;
+
+    /// <summary>
+    ///     Gets the physical layout of the variant in <see cref="ResolvedLayout" />, or <see langword="null" /> if no variant
+    ///     is applied
+    /// </summary>
+    public KeyboardLayoutType? Variant { get; private set; }
 
     /// <summary>
     ///     Gets the custom layout data embedded in the RGB.NET layout
@@ -63,20 +76,43 @@ public class ArtemisLayout
     public bool IsDefaultLayout { get; private set; }
 
     /// <summary>
+    ///     Resolves the layout for a keyboard with the provided physical layout: <see cref="ResolvedLayout" /> and
+    ///     <see cref="Leds" /> become those of the matching variant, or of the layout itself if it has none
+    /// </summary>
+    /// <remarks>
+    ///     JIS and ABNT keyboards are based on ISO and get the ISO variant if the layout has none of their own.
+    /// </remarks>
+    /// <param name="physicalLayout">The physical layout of the keyboard</param>
+    public void ResolveVariant(KeyboardLayoutType physicalLayout)
+    {
+        if (!IsValid)
+            return;
+
+        KeyboardLayoutType? variant = GetVariant(physicalLayout);
+        if (variant == Variant)
+            return;
+
+        Variant = variant;
+        ResolvedLayout = variant != null ? RgbLayout.GetVariant((RgbKeyboardLayoutType) variant.Value) : RgbLayout;
+        Leds.Clear();
+        Leds.AddRange(ResolvedLayout.Leds.Select(l => new ArtemisLedLayout(this, l)));
+    }
+
+    /// <summary>
     ///     Applies the layout to the provided device
     /// </summary>
     public void ApplyToDevice(IRGBDevice device, bool createMissingLeds = false, bool removeExcessiveLeds = false)
     {
-        Size deviceSize = new(MathF.Round(RgbLayout.Width), MathF.Round(RgbLayout.Height));
+        Size deviceSize = new(MathF.Round(ResolvedLayout.Width), MathF.Round(ResolvedLayout.Height));
 
         // All changes go through one configuration, so the device never renders a half-applied layout
         device.ConfigureLeds(builder =>
         {
             builder.SetDeviceSize(deviceSize);
-            builder.SetMetadata(RgbLayout.CustomData);
+            builder.SetMetadata(ResolvedLayout.CustomData);
 
             HashSet<LedId> ledIds = [];
-            foreach (LedLayout layoutLed in RgbLayout.Leds)
+            foreach (LedLayout layoutLed in ResolvedLayout.Leds)
             {
                 if (layoutLed.LedId is not { } ledId)
                     continue;
@@ -187,6 +223,7 @@ public class ArtemisLayout
             IsValid = false;
         }
 
+        ResolvedLayout = RgbLayout;
         if (IsValid)
             Leds.AddRange(RgbLayout.Leds.Select(l => new ArtemisLedLayout(this, l)));
 
@@ -207,6 +244,15 @@ public class ArtemisLayout
             Image = new Uri(layoutDirectory, new Uri(LayoutCustomDeviceData.DeviceImage, UriKind.Relative));
         else
             Image = null;
+    }
+
+    private KeyboardLayoutType? GetVariant(KeyboardLayoutType physicalLayout)
+    {
+        if (physicalLayout != KeyboardLayoutType.Unknown && RgbLayout.Variants.ContainsKey((RgbKeyboardLayoutType) physicalLayout))
+            return physicalLayout;
+        if (physicalLayout is KeyboardLayoutType.JIS or KeyboardLayoutType.ABNT && RgbLayout.Variants.ContainsKey(RgbKeyboardLayoutType.ISO))
+            return KeyboardLayoutType.ISO;
+        return null;
     }
 
     /// <inheritdoc />
