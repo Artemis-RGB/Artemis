@@ -54,7 +54,7 @@ public class LayoutEntryInstallationHandler : IEntryInstallationHandler
         using ZipArchive archive = new(stream);
         archive.ExtractToDirectory(releaseDirectory.FullName, true);
 
-        ArtemisLayout layout = new(Path.Combine(releaseDirectory.FullName, "layout.xml"));
+        ArtemisLayout layout = new(installedEntry.GetLayoutPath(release));
         if (layout.IsValid)
         {
             installedEntry.ApplyRelease(release);

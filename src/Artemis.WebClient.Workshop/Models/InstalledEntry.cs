@@ -188,6 +188,19 @@ public class InstalledEntry : CorePropertyChanged
     }
 
     /// <summary>
+    ///     Returns the path of the layout file in a release of this layout entry: <c>layout.json</c> if the release has one,
+    ///     otherwise <c>layout.xml</c>.
+    /// </summary>
+    /// <param name="release">The release to use, if none provided the current release is used.</param>
+    /// <returns>The path of the layout file, which may not exist.</returns>
+    public string GetLayoutPath(IRelease? release = null)
+    {
+        string releaseDirectory = GetReleaseDirectory(release).FullName;
+        string jsonPath = Path.Combine(releaseDirectory, "layout.json");
+        return File.Exists(jsonPath) ? jsonPath : Path.Combine(releaseDirectory, "layout.xml");
+    }
+
+    /// <summary>
     ///     Applies the provided release to the installed entry.
     /// </summary>
     /// <param name="release">The release to apply.</param>
