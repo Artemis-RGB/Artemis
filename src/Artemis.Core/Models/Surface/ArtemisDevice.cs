@@ -462,20 +462,34 @@ public class ArtemisDevice : CorePropertyChanged
         if (layout != null && layout.IsValid && removeExcessiveLeds && !DeviceProvider.RemoveExcessiveLedsSupported)
             throw new ArtemisCoreException($"Cannot apply layout with {nameof(removeExcessiveLeds)} set to true because the device provider does not support it");
 
-        // Always clear the current layout
-        ClearLayout();
+        if (layout != null && !layout.IsValid)
+            layout = null;
+        layout?.ResolveVariant(PhysicalLayout);
 
-        // If a valid layout was supplied, apply the layout to the device
-        if (layout != null && layout.IsValid)
+        // The LEDs as the device provider created them and the layout on top, in one configuration: renderers see the old or the
+        // new LEDs, never a mix, and LEDs both have are moved instead of recreated
+        RgbDevice.ConfigureLeds(builder =>
         {
-            layout.ResolveVariant(PhysicalLayout);
-            layout.ApplyToDevice(RgbDevice, createMissingLeds, removeExcessiveLeds);
-            Layout = layout;
-        }
-        else
-        {
-            Layout = null;
-        }
+            HashSet<LedId> originalLedIds = [];
+            foreach (OriginalLed originalLed in _originalLeds)
+            {
+                originalLedIds.Add(originalLed.Id);
+                Led led = builder[originalLed.Id] ?? builder.Add(originalLed.Id, originalLed.Location, originalLed.Size);
+                builder.Place(led, originalLed.Location, originalLed.Size, originalLed.Shape, originalLed.ShapeData);
+                builder.SetMetadata(led, null);
+            }
+
+            builder.SetDeviceSize(_originalSize);
+            builder.SetMetadata(null);
+
+            HashSet<LedId> createdLeds = builder.Leds.Select(l => l.Id).Where(id => !originalLedIds.Contains(id)).ToHashSet();
+            if (layout != null)
+                layout.ApplyTo(builder, createMissingLeds, removeExcessiveLeds, createdLeds);
+            else
+                foreach (LedId ledId in createdLeds)
+                    builder.Remove(ledId);
+        });
+        Layout = layout;
 
         // Recreate Artemis LEDs
         CreateArtemisLeds(true);
@@ -538,29 +552,6 @@ public class ArtemisDevice : CorePropertyChanged
         DeviceEntity.Model = deviceInfo.Model;
         DeviceEntity.DeviceType = (int) deviceInfo.DeviceType;
         DeviceEntity.LastSeen = DateTimeOffset.UtcNow;
-    }
-
-    private void ClearLayout()
-    {
-        if (Layout == null)
-            return;
-
-        Layout = null;
-
-        // Put the LEDs back as the device provider created them, the hardware keys are kept by the device per LED id
-        RgbDevice.ConfigureLeds(builder =>
-        {
-            foreach (Led led in builder.Leds.ToList())
-                builder.Remove(led.Id);
-            foreach (OriginalLed originalLed in _originalLeds)
-            {
-                Led led = builder.Add(originalLed.Id, originalLed.Location, originalLed.Size);
-                builder.Place(led, originalLed.Location, originalLed.Size, originalLed.Shape, originalLed.ShapeData);
-            }
-
-            builder.SetDeviceSize(_originalSize);
-            builder.SetMetadata(null);
-        });
     }
 
     internal void Save()

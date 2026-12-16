@@ -99,64 +99,77 @@ public class ArtemisLayout
     }
 
     /// <summary>
-    ///     Applies the layout to the provided device
+    ///     Applies the layout inside a LED configuration of the device, on top of the LEDs as the device provider created them
     /// </summary>
-    public void ApplyToDevice(IRGBDevice device, bool createMissingLeds = false, bool removeExcessiveLeds = false)
+    /// <param name="builder">The builder of the configuration</param>
+    /// <param name="createMissingLeds">Whether to add LEDs of the layout the device doesn't have</param>
+    /// <param name="removeExcessiveLeds">Whether to remove LEDs of the device the layout doesn't have</param>
+    /// <param name="createdLeds">
+    ///     LEDs a previous layout created, which the device provider doesn't have: they're used again if this layout creates them
+    ///     too and removed otherwise
+    /// </param>
+    internal void ApplyTo(LedCollection.Builder builder, bool createMissingLeds, bool removeExcessiveLeds, ISet<LedId> createdLeds)
     {
         Size deviceSize = new(MathF.Round(ResolvedLayout.Width), MathF.Round(ResolvedLayout.Height));
 
-        // All changes go through one configuration, so the device never renders a half-applied layout
-        device.ConfigureLeds(builder =>
+        builder.SetDeviceSize(deviceSize);
+        builder.SetMetadata(ResolvedLayout.CustomData);
+
+        HashSet<LedId> ledIds = [];
+        foreach (LedLayout layoutLed in ResolvedLayout.Leds)
         {
-            builder.SetDeviceSize(deviceSize);
-            builder.SetMetadata(ResolvedLayout.CustomData);
+            if (layoutLed.LedId is not { } ledId)
+                continue;
 
-            HashSet<LedId> ledIds = [];
-            foreach (LedLayout layoutLed in ResolvedLayout.Leds)
+            ledIds.Add(ledId);
+
+            Led? led = builder[ledId];
+            if (led != null && createdLeds.Contains(ledId))
             {
-                if (layoutLed.LedId is not { } ledId)
+                // Created by a previous layout, only kept if this one creates it as well
+                if (!createMissingLeds)
                     continue;
-
-                ledIds.Add(ledId);
-
-                Led? led = builder[ledId];
-                if (led == null && createMissingLeds)
-                    led = builder.Add(ledId, new Point(), new Size());
-
-                if (led != null)
-                {
-                    builder.Place(led, new Point(layoutLed.X, layoutLed.Y), new Size(layoutLed.Width, layoutLed.Height), layoutLed.Shape, layoutLed.ShapeData);
-                    builder.SetMetadata(led, layoutLed.CustomData);
-                }
+                createdLeds.Remove(ledId);
             }
+            else if (led == null && createMissingLeds)
+                led = builder.Add(ledId, new Point(), new Size());
 
-            if (removeExcessiveLeds)
+            if (led != null)
             {
-                List<LedId> ledsToRemove = builder.Leds.Select(led => led.Id).Where(id => !ledIds.Contains(id)).ToList();
-                foreach (LedId led in ledsToRemove)
-                    builder.Remove(led);
+                builder.Place(led, new Point(layoutLed.X, layoutLed.Y), new Size(layoutLed.Width, layoutLed.Height), layoutLed.Shape, layoutLed.ShapeData);
+                builder.SetMetadata(led, layoutLed.CustomData);
             }
+        }
 
-            List<Led> deviceLeds = builder.Leds.ToList();
-            foreach (Led led in deviceLeds)
-            {
-                float x = led.Location.X;
-                float y = led.Location.Y;
+        foreach (LedId ledId in createdLeds)
+            builder.Remove(ledId);
 
-                // Try to move the LED if it falls outside the boundaries of the layout
-                if (led.Location.X + led.Size.Width > deviceSize.Width)
-                    x -= led.Location.X + led.Size.Width - deviceSize.Width;
+        if (removeExcessiveLeds)
+        {
+            List<LedId> ledsToRemove = builder.Leds.Select(led => led.Id).Where(id => !ledIds.Contains(id)).ToList();
+            foreach (LedId led in ledsToRemove)
+                builder.Remove(led);
+        }
 
-                if (led.Location.Y + led.Size.Height > deviceSize.Height)
-                    y -= led.Location.Y + led.Size.Height - deviceSize.Height;
+        List<Led> deviceLeds = builder.Leds.ToList();
+        foreach (Led led in deviceLeds)
+        {
+            float x = led.Location.X;
+            float y = led.Location.Y;
 
-                // If not possible because it's too large we'll have to drop it to avoid rendering issues
-                if (x < 0 || y < 0)
-                    builder.Remove(led.Id);
-                else
-                    builder.Place(led, new Point(x, y), led.Size);
-            }
-        });
+            // Try to move the LED if it falls outside the boundaries of the layout
+            if (led.Location.X + led.Size.Width > deviceSize.Width)
+                x -= led.Location.X + led.Size.Width - deviceSize.Width;
+
+            if (led.Location.Y + led.Size.Height > deviceSize.Height)
+                y -= led.Location.Y + led.Size.Height - deviceSize.Height;
+
+            // If not possible because it's too large we'll have to drop it to avoid rendering issues
+            if (x < 0 || y < 0)
+                builder.Remove(led.Id);
+            else
+                builder.Place(led, new Point(x, y), led.Size);
+        }
     }
 
     internal static ArtemisLayout? GetDefaultLayout(ArtemisDevice device)
