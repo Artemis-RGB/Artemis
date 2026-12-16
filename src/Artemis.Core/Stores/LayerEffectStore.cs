@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Artemis.Core.LayerEffects;
 
 namespace Artemis.Core;
@@ -8,11 +9,12 @@ namespace Artemis.Core;
 internal class LayerEffectStore
 {
     private static readonly List<LayerEffectRegistration> Registrations = [];
+    private static readonly Lock RegistrationsLock = new();
 
     public static LayerEffectRegistration Add(LayerEffectDescriptor descriptor)
     {
         LayerEffectRegistration registration;
-        lock (Registrations)
+        lock (RegistrationsLock)
         {
             if (Registrations.Any(r => r.LayerEffectDescriptor == descriptor))
                 throw new ArtemisCoreException($"Store already contains layer brush '{descriptor.DisplayName}'");
@@ -27,7 +29,7 @@ internal class LayerEffectStore
 
     public static void Remove(LayerEffectRegistration registration)
     {
-        lock (Registrations)
+        lock (RegistrationsLock)
         {
             if (!Registrations.Contains(registration))
                 throw new ArtemisCoreException($"Store does not contain layer brush '{registration.LayerEffectDescriptor.DisplayName}'");
@@ -41,7 +43,7 @@ internal class LayerEffectStore
 
     public static List<LayerEffectRegistration> GetAll()
     {
-        lock (Registrations)
+        lock (RegistrationsLock)
         {
             return [..Registrations];
         }
@@ -49,7 +51,7 @@ internal class LayerEffectStore
 
     public static LayerEffectRegistration? Get(string providerId, string typeName)
     {
-        lock (Registrations)
+        lock (RegistrationsLock)
         {
             return Registrations.FirstOrDefault(d => d.PluginFeature.Id == providerId && d.LayerEffectDescriptor.LayerEffectType?.FullName == typeName);
         }

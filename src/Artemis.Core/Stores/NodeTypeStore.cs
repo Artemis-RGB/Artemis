@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Artemis.Storage.Entities.Profile.Nodes;
 using SkiaSharp;
 
@@ -9,12 +10,14 @@ namespace Artemis.Core;
 internal class NodeTypeStore
 {
     private static readonly List<NodeTypeRegistration> Registrations = [];
+    private static readonly Lock RegistrationsLock = new();
     private static readonly List<TypeColorRegistration> ColorRegistrations = [];
+    private static readonly Lock ColorRegistrationsLock = new();
 
     public static NodeTypeRegistration Add(NodeData nodeData)
     {
         NodeTypeRegistration typeRegistration;
-        lock (Registrations)
+        lock (RegistrationsLock)
         {
             if (Registrations.Any(r => r.NodeData == nodeData))
                 throw new ArtemisCoreException($"Data binding modifier type store already contains modifier '{nodeData.Name}'");
@@ -29,7 +32,7 @@ internal class NodeTypeStore
 
     public static void Remove(NodeTypeRegistration typeRegistration)
     {
-        lock (Registrations)
+        lock (RegistrationsLock)
         {
             if (!Registrations.Contains(typeRegistration))
                 throw new ArtemisCoreException($"Node type store does not contain modifier type '{typeRegistration.NodeData.Name}'");
@@ -43,7 +46,7 @@ internal class NodeTypeStore
 
     public static IEnumerable<NodeData> GetAll()
     {
-        lock (Registrations)
+        lock (RegistrationsLock)
         {
             return Registrations.Select(r => r.NodeData).ToList();
         }
@@ -51,7 +54,7 @@ internal class NodeTypeStore
 
     public static NodeTypeRegistration? Get(NodeEntity entity)
     {
-        lock (Registrations)
+        lock (RegistrationsLock)
         {
             return Registrations.FirstOrDefault(r => r.MatchesEntity(entity));
         }
@@ -60,7 +63,7 @@ internal class NodeTypeStore
     public static TypeColorRegistration AddColor(Type type, SKColor color, PluginFeature pluginFeature)
     {
         TypeColorRegistration typeColorRegistration;
-        lock (ColorRegistrations)
+        lock (ColorRegistrationsLock)
         {
             typeColorRegistration = new TypeColorRegistration(type, color, pluginFeature) {IsInStore = true};
             ColorRegistrations.Add(typeColorRegistration);
@@ -71,7 +74,7 @@ internal class NodeTypeStore
 
     public static void RemoveColor(TypeColorRegistration typeColorRegistration)
     {
-        lock (ColorRegistrations)
+        lock (ColorRegistrationsLock)
         {
             if (!ColorRegistrations.Contains(typeColorRegistration))
                 throw new ArtemisCoreException($"Node color store does not contain modifier type '{typeColorRegistration.Type.Name}'");
@@ -83,7 +86,7 @@ internal class NodeTypeStore
 
     public static List<TypeColorRegistration> GetColors()
     {
-        lock (ColorRegistrations)
+        lock (ColorRegistrationsLock)
         {
             return [..ColorRegistrations];
         }
@@ -91,7 +94,7 @@ internal class NodeTypeStore
 
     public static TypeColorRegistration? GetColor(Type type)
     {
-        lock (ColorRegistrations)
+        lock (ColorRegistrationsLock)
         {
             return ColorRegistrations
                 .OrderByDescending(r => r.Type.ScoreCastability(type))

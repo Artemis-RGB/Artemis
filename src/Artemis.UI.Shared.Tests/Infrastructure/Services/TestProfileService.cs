@@ -25,6 +25,7 @@ public class TestProfileService : IProfileService
     ///     Gets every call to <see cref="SaveProfile" />, in order. Saving may happen on another thread.
     /// </summary>
     public List<(Profile Profile, bool IncludeChildren)> SavedProfiles { get; } = [];
+    public Lock SavedProfilesLock { get; } = new();
 
     /// <summary>
     ///     Gets or sets an exception <see cref="SaveProfile" /> should throw
@@ -56,7 +57,7 @@ public class TestProfileService : IProfileService
 
     public void SaveProfile(Profile profile, bool includeChildren)
     {
-        lock (SavedProfiles)
+        lock (SavedProfilesLock)
             SavedProfiles.Add((profile, includeChildren));
         if (SaveException != null)
             throw SaveException;

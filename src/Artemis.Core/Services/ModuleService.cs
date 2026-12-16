@@ -15,7 +15,7 @@ internal class ModuleService : IModuleService
     private readonly ILogger _logger;
     private readonly List<Module> _modules;
     private readonly IProfileService _profileService;
-    private readonly object _updateLock = new();
+    private readonly System.Threading.Lock _updateLock = new();
 
     private Module? _activationOverride;
 

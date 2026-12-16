@@ -26,13 +26,16 @@ namespace Artemis.Core.Services;
 internal class PluginManagementService : IPluginManagementService
 {
     private static readonly HashSet<AssemblyLoadContext> SharedAssemblyResolverContexts = [];
+    private static readonly Lock SharedAssemblyResolverContextsLock = new();
 
     private readonly IDeviceRepository _deviceRepository;
     private readonly IContainer _container;
     private readonly ILogger _logger;
     private readonly IPluginRepository _pluginRepository;
     private readonly List<PluginInfo> _pluginInfos;
+    private readonly Lock _pluginInfosLock = new();
     private readonly List<Plugin> _plugins;
+    private readonly Lock _pluginsLock = new();
     private FileSystemWatcher? _hotReloadWatcher;
     private bool _disposed;
     private bool _isElevated;
@@ -54,7 +57,7 @@ internal class PluginManagementService : IPluginManagementService
     /// <returns><see langword="true" /> if the resolver was registered; <see langword="false" /> if it already was.</returns>
     internal static bool RegisterSharedAssemblyResolver(AssemblyLoadContext context)
     {
-        lock (SharedAssemblyResolverContexts)
+        lock (SharedAssemblyResolverContextsLock)
         {
             if (!SharedAssemblyResolverContexts.Add(context))
                 return false;
@@ -91,7 +94,7 @@ internal class PluginManagementService : IPluginManagementService
 
     public List<PluginInfo> GetAllPluginInfo()
     {
-        lock (_pluginInfos)
+        lock (_pluginInfosLock)
         {
             return [.._pluginInfos];
         }
@@ -99,7 +102,7 @@ internal class PluginManagementService : IPluginManagementService
 
     public List<Plugin> GetAllPlugins()
     {
-        lock (_plugins)
+        lock (_pluginsLock)
         {
             return [.._plugins];
         }
@@ -107,7 +110,7 @@ internal class PluginManagementService : IPluginManagementService
 
     public List<T> GetFeaturesOfType<T>() where T : PluginFeature
     {
-        lock (_plugins)
+        lock (_pluginsLock)
         {
             return _plugins.Where(p => p.IsEnabled)
                 .SelectMany(p => p.Features.Where(f => f.Instance != null && f.Instance.IsEnabled && f.Instance is T))
@@ -121,7 +124,7 @@ internal class PluginManagementService : IPluginManagementService
     {
         if (assembly == null)
             return null;
-        lock (_plugins)
+        lock (_pluginsLock)
         {
             return _plugins.FirstOrDefault(p => p.Assembly == assembly);
         }
@@ -163,7 +166,7 @@ internal class PluginManagementService : IPluginManagementService
 
     private Plugin? GetPluginByDirectory(DirectoryInfo directory)
     {
-        lock (_plugins)
+        lock (_pluginsLock)
         {
             return _plugins.FirstOrDefault(p => p.Directory.FullName == directory.FullName);
         }
@@ -282,7 +285,7 @@ internal class PluginManagementService : IPluginManagementService
             UnloadPlugin(_plugins[0]);
         // ReSharper restore InconsistentlySynchronizedField
 
-        lock (_plugins)
+        lock (_pluginsLock)
         {
             _plugins.Clear();
         }
@@ -305,7 +308,7 @@ internal class PluginManagementService : IPluginManagementService
             return null;
         }
 
-        lock (_plugins)
+        lock (_pluginsLock)
         {
             // Ensure the plugin is not already loaded
             if (_plugins.Any(p => p.Guid == pluginInfo.Guid))
@@ -313,7 +316,7 @@ internal class PluginManagementService : IPluginManagementService
         }
         
         // There may be info on a plugin that previously failed to load, remove that
-        lock (_pluginInfos)
+        lock (_pluginInfosLock)
         {
             _pluginInfos.RemoveAll(i => i.Guid == pluginInfo.Guid);
             _pluginInfos.Add(pluginInfo);
@@ -415,7 +418,7 @@ internal class PluginManagementService : IPluginManagementService
             plugin.Bootstrapper?.InternalOnPluginLoaded(plugin);
         }
 
-        lock (_plugins)
+        lock (_pluginsLock)
         {
             _plugins.Add(plugin);
         }
@@ -528,11 +531,11 @@ internal class PluginManagementService : IPluginManagementService
         }
 
         plugin.Dispose();
-        lock (_pluginInfos)
+        lock (_pluginInfosLock)
         {
             _pluginInfos.Remove(plugin.Info);
         }
-        lock (_plugins)
+        lock (_pluginsLock)
         {
             _plugins.Remove(plugin);
             OnPluginUnloaded(new PluginEventArgs(plugin));
@@ -571,13 +574,13 @@ internal class PluginManagementService : IPluginManagementService
     private void RecordIncompatiblePlugin(PluginInfo pluginInfo)
     {
         // Listed so the UI can show why it isn't loaded, unless a loaded plugin with the same GUID is listed already
-        lock (_plugins)
+        lock (_pluginsLock)
         {
             if (_plugins.Any(p => p.Guid == pluginInfo.Guid))
                 return;
         }
 
-        lock (_pluginInfos)
+        lock (_pluginInfosLock)
         {
             _pluginInfos.RemoveAll(i => i.Guid == pluginInfo.Guid);
             _pluginInfos.Add(pluginInfo);
@@ -653,7 +656,7 @@ internal class PluginManagementService : IPluginManagementService
     public void RemovePlugin(Plugin plugin, bool removeSettings)
     {
         DirectoryInfo directory = plugin.Directory;
-        lock (_plugins)
+        lock (_pluginsLock)
         {
             if (_plugins.Contains(plugin))
                 UnloadPlugin(plugin);

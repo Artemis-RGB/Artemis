@@ -20,6 +20,7 @@ namespace Artemis.Core.Tests.Infrastructure.Services;
 public abstract class ServiceTestBase : IDisposable
 {
     private static readonly FieldInfo PluginsField = typeof(PluginManagementService).GetField("_plugins", BindingFlags.NonPublic | BindingFlags.Instance)!;
+    private static readonly FieldInfo PluginsLockField = typeof(PluginManagementService).GetField("_pluginsLock", BindingFlags.NonPublic | BindingFlags.Instance)!;
     private static readonly FieldInfo ActivationTimerField = typeof(ModuleService).GetField("_activationUpdateTimer", BindingFlags.NonPublic | BindingFlags.Instance)!;
     private static readonly MethodInfo RenderScaleHandler = typeof(DeviceService).GetMethod("RenderScaleOnRenderScaleMultiplierChanged", BindingFlags.NonPublic | BindingFlags.Instance)!;
 
@@ -41,7 +42,7 @@ public abstract class ServiceTestBase : IDisposable
         // Plugin loading reads the plugins folder, put the test plugin straight into the list of loaded plugins instead
         TestPlugin.Plugin.SetEnabled(true);
         List<Plugin> plugins = (List<Plugin>) PluginsField.GetValue(PluginManagement)!;
-        lock (plugins)
+        lock ((Lock) PluginsLockField.GetValue(PluginManagement)!)
         {
             plugins.Add(TestPlugin.Plugin);
         }
@@ -165,7 +166,7 @@ public abstract class ServiceTestBase : IDisposable
         }
 
         List<Plugin> plugins = (List<Plugin>) PluginsField.GetValue(PluginManagement)!;
-        lock (plugins)
+        lock ((Lock) PluginsLockField.GetValue(PluginManagement)!)
         {
             plugins.Remove(TestPlugin.Plugin);
         }

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Threading;
 using Artemis.Storage.Entities.Profile;
 
 namespace Artemis.Core;
@@ -8,7 +9,7 @@ namespace Artemis.Core;
 /// </summary>
 public class Timeline : CorePropertyChanged, IStorageModel
 {
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
 
     /// <summary>
     ///     Creates a new instance of the <see cref="Timeline" /> class

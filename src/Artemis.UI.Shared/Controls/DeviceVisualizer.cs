@@ -30,6 +30,7 @@ public class DeviceVisualizer : Control
     private static DispatcherTimer? _colorUpdateTimer;
 
     private readonly List<DeviceVisualizerLed> _deviceVisualizerLeds;
+    private readonly Lock _deviceVisualizerLedsLock = new();
 
     private Rect _deviceBounds;
     private RenderTargetBitmap? _deviceImage;
@@ -73,7 +74,7 @@ public class DeviceVisualizer : Control
             if (!ShowColors)
                 return;
 
-            lock (_deviceVisualizerLeds)
+            lock (_deviceVisualizerLedsLock)
             {
                 // Apply device scale
                 using DrawingContext.PushedState scalePush = drawingContext.PushTransform(Matrix.CreateScale(Device.Scale, Device.Scale));
@@ -257,7 +258,7 @@ public class DeviceVisualizer : Control
 
     private async Task SetupForDevice()
     {
-        lock (_deviceVisualizerLeds)
+        lock (_deviceVisualizerLedsLock)
         {
             _deviceVisualizerLeds.Clear();
         }
@@ -278,7 +279,7 @@ public class DeviceVisualizer : Control
         Device.DeviceUpdated += DeviceUpdated;
 
         // Create all the LEDs
-        lock (_deviceVisualizerLeds)
+        lock (_deviceVisualizerLedsLock)
         {
             foreach (ArtemisLed artemisLed in Device.Leds)
                 _deviceVisualizerLeds.Add(new DeviceVisualizerLed(artemisLed));

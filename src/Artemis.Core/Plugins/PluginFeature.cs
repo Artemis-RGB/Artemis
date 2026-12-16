@@ -113,7 +113,7 @@ public abstract class PluginFeature : CorePropertyChanged, IDisposable
         if (Plugin == null)
             throw new ArtemisCoreException("Cannot enable a plugin feature that is not associated with a plugin");
 
-        lock (Plugin)
+        lock (Plugin.FeatureLock)
         {
             if (!Plugin.IsEnabled)
                 throw new ArtemisCoreException("Cannot enable a plugin feature of a disabled plugin");

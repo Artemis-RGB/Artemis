@@ -14,7 +14,7 @@ public static partial class ProcessMonitor
 {
     #region Properties & Fields
 
-    private static readonly object LOCK = new();
+    private static readonly Lock LOCK = new();
 
     private static Timer? _timer;
 

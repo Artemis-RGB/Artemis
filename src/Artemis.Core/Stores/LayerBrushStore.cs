@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Artemis.Core.LayerBrushes;
 
 namespace Artemis.Core;
@@ -8,11 +9,12 @@ namespace Artemis.Core;
 internal class LayerBrushStore
 {
     private static readonly List<LayerBrushRegistration> Registrations = [];
+    private static readonly Lock RegistrationsLock = new();
 
     public static LayerBrushRegistration Add(LayerBrushDescriptor descriptor)
     {
         LayerBrushRegistration registration;
-        lock (Registrations)
+        lock (RegistrationsLock)
         {
             if (Registrations.Any(r => r.LayerBrushDescriptor == descriptor))
                 throw new ArtemisCoreException($"Store already contains layer brush '{descriptor.DisplayName}'");
@@ -27,7 +29,7 @@ internal class LayerBrushStore
 
     public static void Remove(LayerBrushRegistration registration)
     {
-        lock (Registrations)
+        lock (RegistrationsLock)
         {
             if (!Registrations.Contains(registration))
                 throw new ArtemisCoreException($"Store does not contain layer brush '{registration.LayerBrushDescriptor.DisplayName}'");
@@ -41,7 +43,7 @@ internal class LayerBrushStore
 
     public static List<LayerBrushRegistration> GetAll()
     {
-        lock (Registrations)
+        lock (RegistrationsLock)
         {
             return [..Registrations];
         }
@@ -49,7 +51,7 @@ internal class LayerBrushStore
 
     public static LayerBrushRegistration? Get(string id, string typeName)
     {
-        lock (Registrations)
+        lock (RegistrationsLock)
         {
             return Registrations.FirstOrDefault(d => d.PluginFeature.Id == id &&
                                                      d.LayerBrushDescriptor.LayerBrushType.Name == typeName);

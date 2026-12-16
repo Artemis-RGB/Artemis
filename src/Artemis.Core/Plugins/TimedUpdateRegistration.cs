@@ -12,7 +12,7 @@ namespace Artemis.Core;
 /// </summary>
 public sealed class TimedUpdateRegistration : IDisposable
 {
-    private readonly object _lock = new();
+    private readonly System.Threading.Lock _lock = new();
     private readonly ILogger _logger;
     private bool _disposed;
     private DateTime _lastEvent;
