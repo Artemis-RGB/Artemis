@@ -5,6 +5,7 @@
                      xmlns:shared="clr-namespace:Artemis.UI.Shared;assembly=Artemis.UI.Shared"
                      xmlns:device="clr-namespace:Artemis.UI.Screens.Device"
                      xmlns:windowing="clr-namespace:FluentAvalonia.UI.Windowing;assembly=FluentAvalonia"
+                     xmlns:controls="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia"
                      mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
                      x:Class="Artemis.UI.Screens.Device.DevicePropertiesView"
                      x:DataType="device:DevicePropertiesViewModel"
@@ -31,7 +32,13 @@
                 </VisualBrush>
             </Border.Background>
             <Grid Name="DeviceDisplayGrid" PointerReleased="DeviceDisplayGrid_OnPointerReleased">
+                <Grid.Styles>
+                    <Style Selector="shared|DeviceVisualizer.not-connected">
+                        <Setter Property="Opacity" Value="0.35" />
+                    </Style>
+                </Grid.Styles>
                 <shared:DeviceVisualizer Device="{CompiledBinding Device}"
+                                         Classes.not-connected="{CompiledBinding StateDescription, Converter={x:Static ObjectConverters.IsNotNull}}"
                                          HorizontalAlignment="Center"
                                          VerticalAlignment="Center"
                                          ShowColors="True"
@@ -54,20 +61,32 @@
         <GridSplitter Grid.Column="1" Width="15" Margin="-15 0 0 0" Background="Transparent" HorizontalAlignment="Stretch" />
 
         <Border Grid.Column="2" Classes="card-condensed" Margin="5">
-            <Panel>
-                <TabControl ItemsSource="{CompiledBinding Tabs}" IsVisible="{CompiledBinding Tabs.Count}" Padding="12">
+            <Grid RowDefinitions="Auto,Auto,*">
+                <controls:InfoBar Grid.Row="0"
+                                  Title="{CompiledBinding StateDescription.Label}"
+                                  Message="{CompiledBinding StateDescription.Description}"
+                                  IsOpen="{CompiledBinding StateDescription, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                  Severity="Warning"
+                                  IsClosable="False"
+                                  Margin="12 12 12 0" />
+                <TextBlock Grid.Row="1"
+                           IsVisible="{CompiledBinding IsOffline}"
+                           Classes="subtitle"
+                           TextWrapping="Wrap"
+                           Margin="12 6 12 0"
+                           Text="Its settings can be changed again when it's back. Artemis shows it here as soon as its device provider reports it." />
+                <TabControl Grid.Row="2"
+                            ItemsSource="{CompiledBinding Tabs}"
+                            SelectedItem="{CompiledBinding SelectedTab}"
+                            IsEnabled="{CompiledBinding !IsOffline}"
+                            Padding="12">
                     <TabControl.ItemTemplate>
                         <DataTemplate x:DataType="shared:ActivatableViewModelBase">
                             <TextBlock Text="{CompiledBinding DisplayName}" />
                         </DataTemplate>
                     </TabControl.ItemTemplate>
                 </TabControl>
-                <StackPanel IsVisible="{CompiledBinding !Tabs.Count}" VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <TextBlock TextAlignment="Center">Waiting for device...</TextBlock>
-                    <ProgressBar IsIndeterminate="True" Margin="0 15 0 0"></ProgressBar>
-                </StackPanel>
-            </Panel>
-
+            </Grid>
         </Border>
     </Grid>
 </windowing:AppWindow>

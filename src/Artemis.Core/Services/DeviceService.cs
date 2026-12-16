@@ -326,6 +326,13 @@ internal class DeviceService : IDeviceService, IDisposable
     {
         _worker.Run(() =>
         {
+            // A removed device may have come back as a new device that owns its settings now, or have been forgotten
+            if (!_deviceList.Contains(artemisDevice))
+            {
+                _logger.Debug("Not saving {deviceName}, it was removed", artemisDevice.RgbDevice.DeviceInfo.DeviceName);
+                return;
+            }
+
             artemisDevice.Save();
             _deviceRepository.Save(artemisDevice.DeviceEntity);
             UpdateLeds();

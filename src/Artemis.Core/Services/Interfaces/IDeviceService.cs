@@ -98,9 +98,10 @@ public interface IDeviceService : IArtemisService
     void DisableDevice(ArtemisDevice device);
 
     /// <summary>
-    ///     Saves the configuration of the provided device to persistent storage
+    ///     Saves the configuration of the provided device to persistent storage. A device that was removed isn't saved: its
+    ///     settings belong to the device that replaced it, or were forgotten.
     /// </summary>
-    /// <param name="artemisDevice"></param>
+    /// <param name="artemisDevice">The device to save</param>
     void SaveDevice(ArtemisDevice artemisDevice);
 
     /// <summary>
