@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Artemis.Core.Services;
 using RGB.NET.Core;
@@ -20,6 +21,9 @@ namespace Artemis.Core.DeviceProviders;
 /// </summary>
 public abstract class DeviceProvider : PluginFeature
 {
+    // Enabling, disabling and restarting one at a time
+    private readonly Lock _lifecycleLock = new();
+
     /// <summary>
     ///     Gets the RGB.NET device provider backing this Artemis device provider, or <see langword="null" /> while the feature
     ///     is disabled
@@ -189,10 +193,75 @@ public abstract class DeviceProvider : PluginFeature
     {
     }
 
+    /// <summary>
+    ///     Stops the RGB.NET provider and starts a new one created by <see cref="CreateRgbDeviceProvider" />, like after
+    ///     settings that go into the RGB.NET provider's options changed. Await it from the settings handler instead of
+    ///     disabling and enabling the feature.
+    ///     <list type="bullet">
+    ///         <item>The devices are removed and added again, they keep their stored settings.</item>
+    ///         <item><see cref="PluginFeature.Enable" /> and <see cref="PluginFeature.Disable" /> aren't called.</item>
+    ///         <item>Does nothing while the feature is disabled.</item>
+    ///         <item>
+    ///             If the new RGB.NET provider can't start for a reason that fails enabling the feature too, the feature is
+    ///             disabled and the exception is thrown.
+    ///         </item>
+    ///     </list>
+    /// </summary>
+    protected Task RestartAsync()
+    {
+        return Task.Run(() =>
+        {
+            try
+            {
+                lock (_lifecycleLock)
+                {
+                    // Without a provider it's disabled, or about to be: IsEnabled changes after the provider stopped
+                    if (!IsEnabled || RgbDeviceProvider == null)
+                        return;
+
+                    StopRgbDeviceProvider();
+                    StartRgbDeviceProvider();
+                }
+            }
+            catch (Exception e)
+            {
+                Info.LoadException = e;
+                Plugin.Resolve<IPluginManagementService>().DisablePluginFeature(this, false);
+                throw;
+            }
+        });
+    }
+
     internal override void InternalEnable()
     {
         Enable();
+        lock (_lifecycleLock)
+        {
+            StartRgbDeviceProvider();
+        }
+    }
 
+    internal override void InternalDisable()
+    {
+        if (!IsEnabled)
+            return;
+
+        try
+        {
+            lock (_lifecycleLock)
+            {
+                StopRgbDeviceProvider();
+            }
+        }
+        finally
+        {
+            Disable();
+        }
+    }
+
+    // Lifecycle lock
+    private void StartRgbDeviceProvider()
+    {
         DeviceService deviceService = GetDeviceService();
         DeviceProviderContext context = new(
             Plugin.Resolve<Microsoft.Extensions.Logging.ILoggerFactory>(),
@@ -215,23 +284,21 @@ public abstract class DeviceProvider : PluginFeature
         }
     }
 
-    internal override void InternalDisable()
+    // Lifecycle lock
+    private void StopRgbDeviceProvider()
     {
-        if (!IsEnabled)
+        IRGBDeviceProvider? rgbDeviceProvider = RgbDeviceProvider;
+        if (rgbDeviceProvider == null)
             return;
 
-        IRGBDeviceProvider? rgbDeviceProvider = RgbDeviceProvider;
         try
         {
-            if (rgbDeviceProvider != null)
-                GetDeviceService().RemoveDeviceProvider(this);
+            GetDeviceService().RemoveDeviceProvider(this);
         }
         finally
         {
             RgbDeviceProvider = null;
-            if (rgbDeviceProvider != null)
-                DisposeRgbDeviceProvider(rgbDeviceProvider);
-            Disable();
+            DisposeRgbDeviceProvider(rgbDeviceProvider);
         }
     }
 

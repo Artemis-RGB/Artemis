@@ -55,6 +55,34 @@ public class TestDeviceProvider : DeviceProvider
     public bool FailNextStart { get; set; }
 
     /// <summary>
+    ///     Gets the number of times the plugin's <see cref="Enable" /> was called
+    /// </summary>
+    public int EnableCalls { get; private set; }
+
+    /// <summary>
+    ///     Gets the number of times the plugin's <see cref="Disable" /> was called
+    /// </summary>
+    public int DisableCalls { get; private set; }
+
+    /// <summary>
+    ///     Restarts the RGB.NET provider, like a plugin does after its settings changed
+    /// </summary>
+    public Task Restart()
+    {
+        return RestartAsync();
+    }
+
+    public override void Enable()
+    {
+        EnableCalls++;
+    }
+
+    public override void Disable()
+    {
+        DisableCalls++;
+    }
+
+    /// <summary>
     ///     Adds a device simulated from the provided layout. It shows up when the provider is enabled, or right away if it
     ///     already runs.
     /// </summary>

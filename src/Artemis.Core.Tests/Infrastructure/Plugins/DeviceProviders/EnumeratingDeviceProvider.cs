@@ -49,6 +49,19 @@ public class EnumeratingDeviceProvider : DeviceProvider
     public TimeSpan StopDelay { get; set; }
 
     /// <summary>
+    ///     Gets or sets the problem the next RGB.NET provider fails to start with, like a missing SDK
+    /// </summary>
+    public ProviderProblemKind? FailNextStart { get; set; }
+
+    /// <summary>
+    ///     Restarts the RGB.NET provider, like a plugin does after its settings changed
+    /// </summary>
+    public Task Restart()
+    {
+        return RestartAsync();
+    }
+
+    /// <summary>
     ///     Adds a device simulated from the provided layout. The provider finds it the next time it enumerates its devices.
     /// </summary>
     public void AddDevice(DeviceLayout layout)
@@ -59,7 +72,9 @@ public class EnumeratingDeviceProvider : DeviceProvider
 
     protected override IRGBDeviceProvider CreateRgbDeviceProvider(DeviceProviderContext context)
     {
-        return new RgbProvider(this, context.Configure(new RGBDeviceProviderOptions()), context);
+        ProviderProblemKind? failStart = FailNextStart;
+        FailNextStart = null;
+        return new RgbProvider(this, context.Configure(new RGBDeviceProviderOptions()), context, failStart);
     }
 
     private ImmutableArray<Descriptor> Enumerate()
@@ -73,10 +88,15 @@ public class EnumeratingDeviceProvider : DeviceProvider
 
     private sealed record Descriptor(DeviceId Id, DeviceLayout Layout) : DeviceDescriptor(Id, Layout.Type, Layout.Vendor ?? "Test", Layout.Model ?? "Enumerated");
 
-    private sealed class RgbProvider(EnumeratingDeviceProvider feature, RGBDeviceProviderOptions options, DeviceProviderContext context)
+    private sealed class RgbProvider(EnumeratingDeviceProvider feature, RGBDeviceProviderOptions options, DeviceProviderContext context, ProviderProblemKind? failStart)
         : RGBDeviceProvider<RGBDeviceProviderOptions, Descriptor>(feature.Name, options, context.LoggerFactory)
     {
-        protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+        protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
+        {
+            if (failStart != null)
+                throw new RGBDeviceException("The simulated start failed") {Kind = failStart.Value};
+            return ValueTask.CompletedTask;
+        }
 
         protected override async ValueTask DisconnectSessionAsync(CancellationToken cancellationToken) => await Task.Delay(feature.StopDelay, CancellationToken.None);
 
