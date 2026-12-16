@@ -1,4 +1,4 @@
-using Artemis.Core.DeviceProviders;
+﻿using Artemis.Core.DeviceProviders;
 using Artemis.Core.Services;
 using Artemis.Core.Tests.Infrastructure.Plugins.DeviceProviders;
 using Artemis.Core.Tests.Infrastructure.Services;
@@ -201,7 +201,7 @@ public class DeviceServiceTests : ServiceTestBase
     public void DisablingADeviceProvider_OnlyRemovesItsOwnDevices()
     {
         TestDeviceProvider keyboardProvider = AddDeviceProvider(TestLayouts.KeyboardAnsi);
-        AddDeviceProvider(new SuspendableTestDeviceProvider(), TestLayouts.SmallLedStrip);
+        AddDeviceProvider(new ControlTestDeviceProvider(), TestLayouts.SmallLedStrip);
         ArtemisDevice keyboard = Devices.Devices.Single(d => d.DeviceProvider == keyboardProvider);
         List<ArtemisDevice> removed = [];
         List<DeviceProviderEventArgs> providersRemoved = [];
@@ -378,32 +378,6 @@ public class DeviceServiceTests : ServiceTestBase
         string stripId = Devices.Devices.Single(d => d.DeviceType == RGBDeviceType.LedStripe).Identifier;
         using var context = Services.CreateDbContext();
         context.Devices.Single(d => d.Id == stripId).X.ShouldBe(461);
-    }
-
-    [Fact]
-    public void SuspendAndResumeDeviceProviders_OnlyAffectProvidersThatSupportIt()
-    {
-        // The render service, which the device service pauses while suspending, needs the module service
-        ResolveModuleService();
-        SuspendableTestDeviceProvider suspendable = EnableFeature(new SuspendableTestDeviceProvider());
-        TestDeviceProvider regular = AddDeviceProvider(TestLayouts.KeyboardAnsi);
-
-        Devices.SuspendDeviceProviders();
-
-        Devices.SuspendedDeviceProviders.ShouldBe([suspendable]);
-        suspendable.Suspended.ShouldBe(1);
-        suspendable.IsEnabled.ShouldBeFalse();
-        regular.IsEnabled.ShouldBeTrue();
-
-        // Suspending again doesn't suspend it twice
-        Devices.SuspendDeviceProviders();
-        suspendable.Suspended.ShouldBe(1);
-
-        Devices.ResumeDeviceProviders();
-
-        Devices.SuspendedDeviceProviders.ShouldBeEmpty();
-        suspendable.IsEnabled.ShouldBeTrue();
-        Resolve<IRenderService>().IsPaused.ShouldBeTrue();
     }
 
     private DeviceEntity StoredDevice()

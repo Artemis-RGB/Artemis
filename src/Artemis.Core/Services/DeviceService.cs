@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Artemis.Core.DeviceProviders;
 using Artemis.Core.Providers;
@@ -32,12 +33,12 @@ internal class DeviceService : IDeviceService, IDisposable
     private readonly Lazy<IRenderService> _renderService;
     private readonly Func<List<ILayoutProvider>> _getLayoutProviders;
     private readonly DeviceWorker _worker;
-    private readonly List<DeviceProvider> _suspendedDeviceProviders = [];
-    private readonly object _suspensionLock = new();
+    private readonly SemaphoreSlim _controlSemaphore = new(1, 1);
 
     // Only used on the worker
     private readonly Dictionary<IRGBDeviceProvider, DeviceProvider> _runningProviders = [];
     private ImmutableArray<ArtemisDevice> _deviceList = [];
+    private volatile bool _controlReleased;
 
     // Written on the worker, read anywhere
     private volatile IReadOnlyCollection<ArtemisDevice> _devices = ImmutableArray<ArtemisDevice>.Empty;
@@ -56,12 +57,9 @@ internal class DeviceService : IDeviceService, IDisposable
         _getLayoutProviders = getLayoutProviders;
         _worker = new DeviceWorker(logger);
 
-        SuspendedDeviceProviders = new ReadOnlyCollection<DeviceProvider>(_suspendedDeviceProviders);
-
         RenderScale.RenderScaleMultiplierChanged += RenderScaleOnRenderScaleMultiplierChanged;
     }
 
-    public IReadOnlyCollection<DeviceProvider> SuspendedDeviceProviders { get; }
     public IReadOnlyCollection<ArtemisDevice> EnabledDevices => _enabledDevices;
     public IReadOnlyCollection<ArtemisDevice> Devices => _devices;
 
@@ -292,44 +290,50 @@ internal class DeviceService : IDeviceService, IDisposable
     }
 
     /// <inheritdoc />
-    public void SuspendDeviceProviders()
-    {
-        lock (_suspensionLock)
-        {
-            _logger.Information("Suspending all device providers");
+    public bool IsControlReleased => _controlReleased;
 
-            bool wasPaused = _renderService.Value.IsPaused;
-            try
+    /// <inheritdoc />
+    public async Task ReleaseControlAsync()
+    {
+        await _controlSemaphore.WaitAsync();
+        try
+        {
+            List<KeyValuePair<IRGBDeviceProvider, DeviceProvider>> providers = [];
+            _worker.Run(() =>
             {
-                _renderService.Value.IsPaused = true;
-                foreach (DeviceProvider deviceProvider in _pluginManagementService.GetFeaturesOfType<DeviceProvider>().Where(d => d.SuspendSupported))
-                    SuspendDeviceProvider(deviceProvider);
-            }
-            finally
-            {
-                _renderService.Value.IsPaused = wasPaused;
-            }
+                // On the worker, so a provider that's added from now on sees it and releases its control too
+                _controlReleased = true;
+                providers.AddRange(_runningProviders);
+            });
+
+            _logger.Information("Releasing the control over the devices of {Count} device provider(s)", providers.Count);
+            await Task.WhenAll(providers.Select(p => ReleaseProviderControlAsync(p.Value, p.Key)));
+        }
+        finally
+        {
+            _controlSemaphore.Release();
         }
     }
 
     /// <inheritdoc />
-    public void ResumeDeviceProviders()
+    public async Task ResumeControlAsync()
     {
-        lock (_suspensionLock)
+        await _controlSemaphore.WaitAsync();
+        try
         {
-            _logger.Information("Resuming all device providers");
+            List<KeyValuePair<IRGBDeviceProvider, DeviceProvider>> providers = [];
+            _worker.Run(() =>
+            {
+                _controlReleased = false;
+                providers.AddRange(_runningProviders);
+            });
 
-            bool wasPaused = _renderService.Value.IsPaused;
-            try
-            {
-                _renderService.Value.IsPaused = true;
-                foreach (DeviceProvider deviceProvider in _suspendedDeviceProviders.ToList())
-                    ResumeDeviceProvider(deviceProvider);
-            }
-            finally
-            {
-                _renderService.Value.IsPaused = wasPaused;
-            }
+            _logger.Information("Taking back the control over the devices of {Count} device provider(s)", providers.Count);
+            await Task.WhenAll(providers.Select(p => ResumeProviderControlAsync(p.Value, p.Key)));
+        }
+        finally
+        {
+            _controlSemaphore.Release();
         }
     }
 
@@ -340,38 +344,46 @@ internal class DeviceService : IDeviceService, IDisposable
         _worker.Dispose();
     }
 
-    private void SuspendDeviceProvider(DeviceProvider deviceProvider)
+    private async Task ReleaseProviderControlAsync(DeviceProvider deviceProvider, IRGBDeviceProvider rgbDeviceProvider)
     {
-        if (_suspendedDeviceProviders.Contains(deviceProvider))
-        {
-            _logger.Warning("Device provider {DeviceProvider} is already suspended", deviceProvider.Info.Name);
-            return;
-        }
-
         try
         {
-            _pluginManagementService.DisablePluginFeature(deviceProvider, false);
-            deviceProvider.Suspend();
-            _suspendedDeviceProviders.Add(deviceProvider);
-            _logger.Information("Device provider {DeviceProvider} suspended", deviceProvider.Info.Name);
+            await rgbDeviceProvider.ReleaseControlAsync();
+            await deviceProvider.OnControlReleasedAsync();
+            _logger.Information("Device provider {DeviceProvider} released the control over its devices", deviceProvider.GetType().Name);
         }
         catch (Exception e)
         {
-            _logger.Error(e, "Device provider {DeviceProvider} failed to suspend", deviceProvider.Info.Name);
+            _logger.Error(e, "Device provider {DeviceProvider} failed to release the control over its devices", deviceProvider.GetType().Name);
         }
     }
 
-    private void ResumeDeviceProvider(DeviceProvider deviceProvider)
+    private async Task ResumeProviderControlAsync(DeviceProvider deviceProvider, IRGBDeviceProvider rgbDeviceProvider)
     {
         try
         {
-            _pluginManagementService.EnablePluginFeature(deviceProvider, false, true);
-            _suspendedDeviceProviders.Remove(deviceProvider);
-            _logger.Information("Device provider {DeviceProvider} resumed", deviceProvider.Info.Name);
+            await deviceProvider.OnControlResumingAsync();
+            await rgbDeviceProvider.ResumeControlAsync();
+            _logger.Information("Device provider {DeviceProvider} took back the control over its devices", deviceProvider.GetType().Name);
         }
         catch (Exception e)
         {
-            _logger.Error(e, "Device provider {DeviceProvider} failed to resume", deviceProvider.Info.Name);
+            _logger.Error(e, "Device provider {DeviceProvider} failed to take back the control over its devices", deviceProvider.GetType().Name);
+        }
+    }
+
+    // A provider that was added while the control is released releases it too, unless it was taken back in the meantime
+    private async Task ReleaseAddedProviderControlAsync(DeviceProvider deviceProvider, IRGBDeviceProvider rgbDeviceProvider)
+    {
+        await _controlSemaphore.WaitAsync();
+        try
+        {
+            if (_controlReleased && rgbDeviceProvider.State != ProviderState.Stopped)
+                await ReleaseProviderControlAsync(deviceProvider, rgbDeviceProvider);
+        }
+        finally
+        {
+            _controlSemaphore.Release();
         }
     }
 
@@ -437,6 +449,9 @@ internal class DeviceService : IDeviceService, IDisposable
         PublishDevices();
         foreach (ArtemisDevice artemisDevice in added)
             AttachDevice(artemisDevice);
+
+        if (_controlReleased)
+            _ = Task.Run(() => ReleaseAddedProviderControlAsync(deviceProvider, rgbDeviceProvider));
 
         OnDeviceProviderAdded(new DeviceProviderEventArgs(deviceProvider, added));
         foreach (ArtemisDevice artemisDevice in added)

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Artemis.Core.DeviceProviders;
 
 namespace Artemis.Core.Services;
@@ -14,9 +15,10 @@ namespace Artemis.Core.Services;
 public interface IDeviceService : IArtemisService
 {
     /// <summary>
-    ///     Gets a read-only collection containing all enabled but suspended device providers
+    ///     Gets a boolean indicating whether Artemis released the control over the devices, see
+    ///     <see cref="ReleaseControlAsync" />
     /// </summary>
-    IReadOnlyCollection<DeviceProvider> SuspendedDeviceProviders { get; }
+    bool IsControlReleased { get; }
 
     /// <summary>
     ///     Gets a read-only collection containing all enabled devices. The collection is a snapshot that never changes, a
@@ -80,14 +82,18 @@ public interface IDeviceService : IArtemisService
     void SaveDevices();
 
     /// <summary>
-    ///     Suspends all active device providers
+    ///     Stops writing the devices of all device providers and hands them back to their vendor software where the provider
+    ///     can, like before the system goes to sleep or while the session is locked. Device providers that are enabled while
+    ///     the control is released release it too. The devices become <see cref="ArtemisDeviceState.Suspended" />.
     /// </summary>
-    void SuspendDeviceProviders();
+    Task ReleaseControlAsync();
 
     /// <summary>
-    ///     Resumes all previously active device providers
+    ///     Takes back the control over the devices after <see cref="ReleaseControlAsync" />. The devices are written
+    ///     completely and looked for again, which also covers devices that lost their colors or show up late after the system
+    ///     woke up.
     /// </summary>
-    void ResumeDeviceProviders();
+    Task ResumeControlAsync();
 
     /// <summary>
     ///     Occurs when a single device was added.

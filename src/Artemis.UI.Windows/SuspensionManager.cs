@@ -50,13 +50,13 @@ public class SuspensionManager
         {
             if (suspend)
             {
-                // Suspend instantly, system is going into sleep at any moment
-                _deviceService.SuspendDeviceProviders();
+                // Release instantly, system is going into sleep at any moment
+                await _deviceService.ReleaseControlAsync();
             }
             else
             {
                 await Task.Delay(TimeSpan.FromSeconds(2));
-                _deviceService.ResumeDeviceProviders();
+                await _deviceService.ResumeControlAsync();
             }
         }
         catch (Exception e)

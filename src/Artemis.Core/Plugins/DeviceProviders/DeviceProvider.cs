@@ -89,11 +89,6 @@ public abstract class DeviceProvider : PluginFeature
     public bool RemoveExcessiveLedsSupported { get; protected set; } = true;
 
     /// <summary>
-    ///     Gets or sets a boolean indicating whether suspending the device provider is supported
-    /// </summary>
-    public bool SuspendSupported { get; protected set; }
-
-    /// <summary>
     ///     Loads a layout for the specified device and wraps it in an <see cref="ArtemisLayout" />
     /// </summary>
     /// <param name="device">The device to load the layout for</param>
@@ -156,11 +151,22 @@ public abstract class DeviceProvider : PluginFeature
     }
 
     /// <summary>
-    /// Called when the device provider is being suspended, like when the system is going to sleep.
-    /// Note: This will be called while the plugin is disabled.
+    ///     Called after Artemis released the control over the devices of this provider, like before the system goes to
+    ///     sleep or while the session is locked. RGB.NET already stopped writing the devices and handed them back to the
+    ///     vendor software if the provider can. Override it for anything else the vendor software needs.
     /// </summary>
-    public virtual void Suspend()
+    public virtual Task OnControlReleasedAsync()
     {
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    ///     Called before Artemis takes back the control over the devices of this provider, like after the system woke up or
+    ///     the session was unlocked.
+    /// </summary>
+    public virtual Task OnControlResumingAsync()
+    {
+        return Task.CompletedTask;
     }
 
     /// <summary>
