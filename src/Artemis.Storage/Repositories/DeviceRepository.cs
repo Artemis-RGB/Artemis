@@ -51,6 +51,16 @@ internal class DeviceRepository(Func<ArtemisDbContext> getContext) : IDeviceRepo
 
     public void ChangeToDeviceId(DeviceEntity deviceEntity, string deviceId)
     {
+        ChangeId(deviceEntity, deviceId, DeviceIdKind.DeviceId, deviceEntity.Id);
+    }
+
+    public void ChangeId(DeviceEntity deviceEntity, string id)
+    {
+        ChangeId(deviceEntity, id, deviceEntity.IdKind, deviceEntity.LegacyId);
+    }
+
+    private void ChangeId(DeviceEntity deviceEntity, string newId, DeviceIdKind newIdKind, string? newLegacyId)
+    {
         (string id, DeviceIdKind idKind, string? legacyId) = (deviceEntity.Id, deviceEntity.IdKind, deviceEntity.LegacyId);
 
         using ArtemisDbContext dbContext = getContext();
@@ -62,9 +72,9 @@ internal class DeviceRepository(Func<ArtemisDbContext> getContext) : IDeviceRepo
             dbContext.SaveChanges();
             dbContext.ChangeTracker.Clear();
 
-            deviceEntity.Id = deviceId;
-            deviceEntity.IdKind = DeviceIdKind.DeviceId;
-            deviceEntity.LegacyId = id;
+            deviceEntity.Id = newId;
+            deviceEntity.IdKind = newIdKind;
+            deviceEntity.LegacyId = newLegacyId;
             dbContext.Devices.Add(deviceEntity);
             dbContext.SaveChanges();
 

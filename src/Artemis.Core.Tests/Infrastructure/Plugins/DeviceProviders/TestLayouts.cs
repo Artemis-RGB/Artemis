@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Text;
+using System.Text.Json.Nodes;
 using RGB.NET.Layout;
 using RgbKeyboardLayoutType = RGB.NET.Core.KeyboardLayoutType;
 
@@ -52,6 +54,17 @@ public static class TestLayouts
             DeviceLayoutSerializer.Save(DeviceLayoutSerializer.Load(Keyboard(n)).GetVariant(RgbKeyboardLayoutType.ISO), path);
             return path;
         })).Value;
+    }
+
+    /// <summary>
+    ///     Loads a layout with another model, a simulated device takes its model from its layout
+    /// </summary>
+    public static DeviceLayout LoadWithModel(string path, string model)
+    {
+        JsonObject json = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        json["model"] = model;
+        using MemoryStream stream = new(Encoding.UTF8.GetBytes(json.ToJsonString()));
+        return DeviceLayoutSerializer.Load(stream, path);
     }
 
     /// <summary>

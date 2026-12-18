@@ -4,7 +4,6 @@ using Artemis.Core.Tests.Infrastructure.Plugins.DeviceProviders;
 using Artemis.Core.Tests.Infrastructure.Plugins.LayerBrushes;
 using Artemis.Core.Tests.Infrastructure.Services;
 using RGB.NET.Core;
-using RGB.NET.Layout;
 
 namespace Artemis.Core.Tests.Services;
 
@@ -144,7 +143,8 @@ public class DeviceRebindTests : ProfileServiceTestBase
     private void ReplaceAndWait(TestDeviceProvider provider, int index, string layoutPath, ArtemisDevice device)
     {
         IRGBDevice oldRgbDevice = device.RgbDevice;
-        provider.ReplaceDevice(index, DeviceLayoutSerializer.Load(layoutPath));
+        // Only the same model is the same device, another model with the same ID is another device on the same slot
+        provider.ReplaceDevice(index, TestLayouts.LoadWithModel(layoutPath, oldRgbDevice.DeviceInfo.Model));
         Wait.Until(() => !ReferenceEquals(device.RgbDevice, oldRgbDevice), Timeout).ShouldBeTrue();
         WaitForDeviceService();
     }

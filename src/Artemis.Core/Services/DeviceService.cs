@@ -586,8 +586,8 @@ internal partial class DeviceService : IDeviceService, IDisposable
         foreach (IRGBDevice rgbDevice in GetNewRgbDevices(rgbDeviceProvider))
         {
             // RGB.NET replaces a device with a new object when it comes back with different LEDs, the same device keeps
-            // its Artemis device
-            ArtemisDevice? replaced = removed.FirstOrDefault(d => d.RgbDevice.Id == rgbDevice.Id);
+            // its Artemis device. A device of another model with the same ID is another device on the same slot
+            ArtemisDevice? replaced = removed.FirstOrDefault(d => d.RgbDevice.Id == rgbDevice.Id && d.RgbDevice.DeviceInfo.Model == rgbDevice.DeviceInfo.Model);
             if (replaced != null)
             {
                 removed.Remove(replaced);
@@ -812,6 +812,8 @@ internal partial class DeviceService : IDeviceService, IDisposable
         foreach (IRGBDevice rgbDevice in rgbDevices)
         {
             DeviceEntity? deviceEntity = _deviceRepository.Get(rgbDevice.Id.ToString());
+            if (deviceEntity != null && deviceEntity.Model != null && deviceEntity.Model != rgbDevice.DeviceInfo.Model)
+                deviceEntity = SwapDeviceOnSlot(deviceEntity, rgbDevice);
             if (deviceEntity != null)
                 deviceEntities[rgbDevice] = deviceEntity;
         }
@@ -825,6 +827,39 @@ internal partial class DeviceService : IDeviceService, IDisposable
 
         ClaimLegacyDevicesByModel(rgbDevices.Where(r => !deviceEntities.ContainsKey(r)).ToList(), deviceProvider, deviceEntities);
         return deviceEntities;
+    }
+
+    // Worker: some providers identify devices by the slot they're connected to (Logitech, Razer, SteelSeries, MSI, Cooler
+    // Master), a device of another model on the same slot gets the same device ID. The settings of the other model are kept
+    // apart under the device ID and that model, where they wait for that model to come back, and the device gets the
+    // settings kept apart for its own model, if there are any
+    private DeviceEntity? SwapDeviceOnSlot(DeviceEntity deviceEntity, IRGBDevice rgbDevice)
+    {
+        string deviceIdentifier = rgbDevice.Id.ToString();
+        string otherModel = deviceEntity.Model!;
+        string keptApartIdentifier = GetSlotIdentifier(deviceIdentifier, otherModel);
+
+        // Settings kept apart for the other model are older than the ones it has on the slot now
+        DeviceEntity? stale = _deviceRepository.Get(keptApartIdentifier);
+        if (stale != null)
+            _deviceRepository.Remove(stale);
+        _deviceRepository.ChangeId(deviceEntity, keptApartIdentifier);
+        _logger.Information("{DeviceName} has the device ID {DeviceId} of the stored {OtherModel}, keeping the settings of the {OtherModel} apart",
+            rgbDevice.DeviceInfo.DeviceName, deviceIdentifier, otherModel, otherModel);
+
+        DeviceEntity? keptApart = _deviceRepository.Get(GetSlotIdentifier(deviceIdentifier, rgbDevice.DeviceInfo.Model));
+        if (keptApart == null)
+            return null;
+
+        _deviceRepository.ChangeId(keptApart, deviceIdentifier);
+        _logger.Information("{DeviceName} got back the settings kept apart for its model under {DeviceId}", rgbDevice.DeviceInfo.DeviceName, deviceIdentifier);
+        return keptApart;
+    }
+
+    // A device ID can't contain control characters, so the identifier of settings kept apart is never a device ID
+    private static string GetSlotIdentifier(string deviceIdentifier, string model)
+    {
+        return $"{deviceIdentifier}\u001F{model}";
     }
 
     // Worker: moves the settings a device was stored under before RGB.NET 4 to its device ID. Only the device provider's own

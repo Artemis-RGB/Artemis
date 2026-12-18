@@ -187,6 +187,21 @@ public class DeviceRepositoryTests : IDisposable
         _repository.Get("Keyboard-Corsair-K95-Keyboard")!.IdKind.ShouldBe(DeviceIdKind.Legacy);
     }
 
+    [Fact]
+    public void ChangeId_StoresTheDeviceUnderTheNewIdAndKeepsItsKindAndLegacyId()
+    {
+        DeviceEntity device = CreateDevice("Logitech:slot:1");
+        (device.IdKind, device.LegacyId, device.X) = (DeviceIdKind.DeviceId, "Keyboard-Logitech-G915-Keyboard", 120);
+        _repository.Add(device);
+
+        _repository.ChangeId(device, "Logitech:slot:1\u001FG915");
+
+        (device.Id, device.IdKind, device.LegacyId).ShouldBe(("Logitech:slot:1\u001FG915", DeviceIdKind.DeviceId, "Keyboard-Logitech-G915-Keyboard"));
+        _repository.Get("Logitech:slot:1").ShouldBeNull();
+        DeviceEntity stored = _repository.GetAll().ShouldHaveSingleItem();
+        (stored.Id, stored.IdKind, stored.LegacyId, stored.X).ShouldBe(("Logitech:slot:1\u001FG915", DeviceIdKind.DeviceId, "Keyboard-Logitech-G915-Keyboard", 120f));
+    }
+
     private static DeviceEntity CreateDevice(string id)
     {
         return new DeviceEntity {Id = id, DeviceProvider = "Artemis.Plugins.Devices.Test", Scale = 1};

@@ -18,4 +18,11 @@ public interface IDeviceRepository : IRepository
     ///     transaction; if that fails, nothing changes, including <paramref name="deviceEntity" />.
     /// </summary>
     void ChangeToDeviceId(DeviceEntity deviceEntity, string deviceId);
+
+    /// <summary>
+    ///     Moves a device to another ID, keeping <see cref="DeviceEntity.IdKind" /> and <see cref="DeviceEntity.LegacyId" />.
+    ///     The device is stored under the new ID and removed under the old one in one transaction; if that fails, nothing
+    ///     changes, including <paramref name="deviceEntity" />.
+    /// </summary>
+    void ChangeId(DeviceEntity deviceEntity, string id);
 }
