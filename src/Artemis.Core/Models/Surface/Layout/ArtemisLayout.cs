@@ -46,7 +46,7 @@ public class ArtemisLayout
     public string? LoadError { get; private set; }
 
     /// <summary>
-    ///     Gets the image of the device
+    ///     Gets the image of the device, that of <see cref="ResolvedLayout" />: a variant with images of its own has its own
     /// </summary>
     public Uri? Image { get; private set; }
 
@@ -88,8 +88,9 @@ public class ArtemisLayout
     public bool IsDefaultLayout { get; private set; }
 
     /// <summary>
-    ///     Resolves the layout for a keyboard with the provided physical layout: <see cref="ResolvedLayout" /> and
-    ///     <see cref="Leds" /> become those of the matching variant, or of the layout itself if it has none
+    ///     Resolves the layout for a keyboard with the provided physical layout: <see cref="ResolvedLayout" />,
+    ///     <see cref="Leds" /> and <see cref="Image" /> become those of the matching variant, or of the layout itself if it has
+    ///     none
     /// </summary>
     /// <remarks>
     ///     JIS and ABNT keyboards are based on ISO and get the ISO variant if the layout has none of their own.
@@ -108,6 +109,7 @@ public class ArtemisLayout
         ResolvedLayout = variant != null ? RgbLayout.GetVariant((RgbKeyboardLayoutType) variant.Value) : RgbLayout;
         Leds.Clear();
         Leds.AddRange(ResolvedLayout.Leds.Select(l => new ArtemisLedLayout(this, l)));
+        ApplyDeviceImage();
     }
 
     /// <summary>
@@ -265,14 +267,14 @@ public class ArtemisLayout
 
     private void ApplyDeviceImage()
     {
-        if (!IsValid || string.IsNullOrWhiteSpace(RgbLayout.Image))
+        if (!IsValid || string.IsNullOrWhiteSpace(ResolvedLayout.Image))
         {
             Image = null;
             return;
         }
 
         Uri layoutDirectory = new(Path.GetDirectoryName(FilePath)! + "/", UriKind.Absolute);
-        Image = new Uri(layoutDirectory, new Uri(RgbLayout.Image, UriKind.Relative));
+        Image = new Uri(layoutDirectory, new Uri(ResolvedLayout.Image, UriKind.Relative));
     }
 
     // The conversion keeps the images of the logical layout most LEDs have as their images without a name, the names of

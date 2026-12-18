@@ -130,6 +130,60 @@ public class ArtemisLayoutVariantTests : IDisposable
         layout.Leds.Select(l => l.RgbLayout.Id).ShouldBe(["Keyboard_A", "Keyboard_Enter", "Keyboard_Backslash"]);
     }
 
+    [Fact]
+    public void AVariantWithAnImage_ShowsItsImage()
+    {
+        using RenderHarness harness = new();
+        ArtemisDevice keyboard = harness.AddDevice(TestLayouts.KeyboardIso);
+        ArtemisLayout layout = new(SaveLayoutWithImages("Iso.png"));
+        layout.Image.ShouldNotBeNull().LocalPath.ShouldBe(Path.Combine(_folder, "Ansi.png"));
+
+        keyboard.PhysicalLayout = KeyboardLayoutType.ISO;
+        keyboard.ApplyLayout(layout, false, false);
+        layout.Image.ShouldNotBeNull().LocalPath.ShouldBe(Path.Combine(_folder, "Iso.png"));
+
+        keyboard.PhysicalLayout = KeyboardLayoutType.ANSI;
+        keyboard.ApplyLayout(layout, false, false);
+        layout.Image.ShouldNotBeNull().LocalPath.ShouldBe(Path.Combine(_folder, "Ansi.png"));
+    }
+
+    [Fact]
+    public void AVariantWithoutImages_ShowsTheImageOfTheLayout()
+    {
+        using RenderHarness harness = new();
+        ArtemisDevice keyboard = harness.AddDevice(TestLayouts.KeyboardIso);
+        keyboard.PhysicalLayout = KeyboardLayoutType.ISO;
+        ArtemisLayout layout = new(SaveLayoutWithImages(null));
+
+        keyboard.ApplyLayout(layout, false, false);
+
+        layout.Variant.ShouldBe(KeyboardLayoutType.ISO);
+        layout.Image.ShouldNotBeNull().LocalPath.ShouldBe(Path.Combine(_folder, "Ansi.png"));
+    }
+
+    // A layout with the image Ansi.png and an ISO variant with the provided image, or without images
+    private string SaveLayoutWithImages(string? isoImage)
+    {
+        DeviceLayout layout = new()
+        {
+            Name = "Image keyboard",
+            Type = RGBDeviceType.Keyboard,
+            Width = 500,
+            Height = 200,
+            Image = "Ansi.png",
+            Leds = [new LedLayout {Id = "Keyboard_A", X = 0, Y = 0, Width = 10, Height = 10}],
+            Variants = ImmutableDictionary<RGB.NET.Core.KeyboardLayoutType, LayoutVariant>.Empty.Add(RGB.NET.Core.KeyboardLayoutType.ISO, new LayoutVariant
+            {
+                Image = isoImage,
+                Leds = [new LedLayout {Id = "Keyboard_A", X = 0, Y = 0, Width = 20, Height = 10}]
+            })
+        };
+
+        string path = Path.Combine(_folder, "Image keyboard.json");
+        DeviceLayoutSerializer.Save(layout, path);
+        return path;
+    }
+
     private static void ShouldHaveTheIsoVariant(ArtemisDevice keyboard)
     {
         ArtemisLed enter = keyboard.Leds.Single(l => l.RgbLed.Id == LedId.Keyboard_Enter);
