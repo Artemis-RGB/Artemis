@@ -22,8 +22,7 @@ public class DeviceProviderStateTests : ServiceTestBase
     public static TheoryData<string, ProviderProblemKind> PersistentProblems => new()
     {
         {nameof(DllNotFoundException), ProviderProblemKind.SdkNotFound},
-        {nameof(UnauthorizedAccessException), ProviderProblemKind.AccessDenied},
-        {nameof(ProviderProblemKind.InvalidConfiguration), ProviderProblemKind.InvalidConfiguration}
+        {nameof(UnauthorizedAccessException), ProviderProblemKind.AccessDenied}
     };
 
     public static TheoryData<string, ProviderProblemKind> TemporaryProblems => new()
@@ -161,6 +160,8 @@ public class DeviceProviderStateTests : ServiceTestBase
         DeviceService.FailsDeviceProvider(new ProviderProblem(null, ProviderProblemKind.AccessDenied, "Denied")).ShouldBeTrue();
         DeviceService.FailsDeviceProvider(new ProviderProblem(device, ProviderProblemKind.AccessDenied, "Denied")).ShouldBeFalse();
         DeviceService.FailsDeviceProvider(new ProviderProblem(device, ProviderProblemKind.DeviceFailed, "Failed")).ShouldBeFalse();
+        // RGB.NET skipped a definition and loads the others
+        DeviceService.FailsDeviceProvider(new ProviderProblem(null, ProviderProblemKind.InvalidConfiguration, "Skipped")).ShouldBeFalse();
     }
 
     private static Exception CreateException(string name)
@@ -169,7 +170,6 @@ public class DeviceProviderStateTests : ServiceTestBase
         {
             nameof(DllNotFoundException) => new DllNotFoundException("No SDK"),
             nameof(UnauthorizedAccessException) => new UnauthorizedAccessException("Denied"),
-            nameof(ProviderProblemKind.InvalidConfiguration) => new RGBDeviceException("Invalid") {Kind = ProviderProblemKind.InvalidConfiguration},
             nameof(SocketException) => new SocketException(10061),
             nameof(TimeoutException) => new TimeoutException("Too slow"),
             _ => new InvalidOperationException("Something else")

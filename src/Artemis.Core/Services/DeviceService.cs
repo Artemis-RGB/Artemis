@@ -798,12 +798,14 @@ internal partial class DeviceService : IDeviceService, IDisposable
 
     /// <summary>
     ///     Gets whether a problem the RGB.NET provider reported when starting fails enabling the device provider. Only problems
-    ///     of the provider itself that retrying can't fix do: a missing SDK, denied access or an invalid configuration. For
-    ///     anything else, like a vendor service that isn't running, the feature stays enabled while RGB.NET keeps trying.
+    ///     of the provider itself that retrying can't fix do: a missing SDK or denied access. For anything else, like a vendor
+    ///     service that isn't running, the feature stays enabled while RGB.NET keeps trying. An invalid configuration doesn't
+    ///     fail it either: RGB.NET only skips the invalid definitions and loads the others, options it can't use at all make
+    ///     creating the RGB.NET provider throw.
     /// </summary>
     internal static bool FailsDeviceProvider(ProviderProblem problem)
     {
-        return problem.Device == null && problem.Kind is ProviderProblemKind.SdkNotFound or ProviderProblemKind.AccessDenied or ProviderProblemKind.InvalidConfiguration;
+        return problem.Device == null && problem.Kind is ProviderProblemKind.SdkNotFound or ProviderProblemKind.AccessDenied;
     }
 
     private static ArtemisPluginException CreateStartException(ProviderStartResult startResult)
