@@ -198,6 +198,14 @@ public abstract class DeviceProvider : PluginFeature
     }
 
     /// <summary>
+    ///     Gets whether Artemis turns off the LEDs of this provider's devices before the provider stops: when the feature is
+    ///     disabled and when Artemis exits. Otherwise the devices keep the last colors they got, or the vendor software takes
+    ///     over. Disabled devices are left alone, and so are the devices when the provider restarts, see
+    ///     <see cref="RestartAsync" />.
+    /// </summary>
+    public virtual bool TurnOffLedsOnStop => false;
+
+    /// <summary>
     ///     Called after Artemis released the control over the devices of this provider, like before the system goes to
     ///     sleep or while the session is locked. RGB.NET already stopped writing the devices and handed them back to the
     ///     vendor software if the provider can. Override it for anything else the vendor software needs.
@@ -262,7 +270,8 @@ public abstract class DeviceProvider : PluginFeature
                     if (!IsEnabled || RgbDeviceProvider == null)
                         return;
 
-                    StopRgbDeviceProvider();
+                    // The devices come back right away, turning them off would only flash them
+                    StopRgbDeviceProvider(false);
                     StartRgbDeviceProvider();
                 }
             }
@@ -293,7 +302,7 @@ public abstract class DeviceProvider : PluginFeature
         {
             lock (_lifecycleLock)
             {
-                StopRgbDeviceProvider();
+                StopRgbDeviceProvider(TurnOffLedsOnStop);
             }
         }
         finally
@@ -328,7 +337,7 @@ public abstract class DeviceProvider : PluginFeature
     }
 
     // Lifecycle lock
-    private void StopRgbDeviceProvider()
+    private void StopRgbDeviceProvider(bool turnOffLeds)
     {
         IRGBDeviceProvider? rgbDeviceProvider = RgbDeviceProvider;
         if (rgbDeviceProvider == null)
@@ -336,7 +345,7 @@ public abstract class DeviceProvider : PluginFeature
 
         try
         {
-            GetDeviceService().RemoveDeviceProvider(this);
+            GetDeviceService().RemoveDeviceProvider(this, turnOffLeds);
         }
         finally
         {

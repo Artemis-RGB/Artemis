@@ -28,6 +28,9 @@ namespace Artemis.Core.Services;
 /// </summary>
 internal partial class DeviceService : IDeviceService, IDisposable
 {
+    // How long stopping providers wait for the LEDs to be turned off
+    private static readonly TimeSpan TurnOffTimeout = TimeSpan.FromSeconds(2);
+
     private readonly ILogger _logger;
     private readonly IPluginManagementService _pluginManagementService;
     private readonly IDeviceRepository _deviceRepository;
@@ -147,13 +150,17 @@ internal partial class DeviceService : IDeviceService, IDisposable
     ///     Removes the devices of the given device provider and stops its RGB.NET provider. Called by the
     ///     <see cref="DeviceProvider" /> base class when the feature is disabled, which disposes the RGB.NET provider afterwards.
     /// </summary>
-    internal void RemoveDeviceProvider(DeviceProvider deviceProvider)
+    internal void RemoveDeviceProvider(DeviceProvider deviceProvider, bool turnOffLeds)
     {
         _logger.Verbose("[RemoveDeviceProvider] Removing {DeviceProvider}", deviceProvider.GetType().Name);
         IRGBDeviceProvider? rgbDeviceProvider = deviceProvider.RgbDeviceProvider;
 
         try
         {
+            // On the thread pool, so a caller on the UI thread can't deadlock the wait
+            if (rgbDeviceProvider != null && turnOffLeds)
+                Task.Run(() => TurnOffLedsAsync([(deviceProvider, rgbDeviceProvider)], TurnOffTimeout)).GetAwaiter().GetResult();
+
             if (rgbDeviceProvider != null)
                 UnfollowProvider(rgbDeviceProvider);
 
@@ -409,6 +416,10 @@ internal partial class DeviceService : IDeviceService, IDisposable
             return;
 
         _logger.Information("Stopping {Count} device provider(s)", providers.Count);
+        List<(DeviceProvider, IRGBDeviceProvider)> turningOff = providers.Where(p => p.Value.TurnOffLedsOnStop).Select(p => (p.Value, p.Key)).ToList();
+        if (turningOff.Count > 0)
+            await TurnOffLedsAsync(turningOff, TimeSpan.FromTicks(Math.Min(TurnOffTimeout.Ticks, timeout.Ticks / 2))).ConfigureAwait(false);
+
         foreach ((IRGBDeviceProvider rgbDeviceProvider, DeviceProvider deviceProvider) in providers)
         {
             UnfollowProvider(rgbDeviceProvider);
@@ -733,6 +744,35 @@ internal partial class DeviceService : IDeviceService, IDisposable
             UnfollowProvider(rgbDeviceProvider);
             StopDeviceProvider(rgbDeviceProvider);
             throw;
+        }
+    }
+
+    // A stopping provider drops colors that weren't written yet. Shows black on the attached devices of the providers for one
+    // frame and waits until it was written, at most for the timeout. Disabled devices aren't attached and are left alone
+    private async Task TurnOffLedsAsync(IReadOnlyList<(DeviceProvider DeviceProvider, IRGBDeviceProvider RgbDeviceProvider)> providers, TimeSpan timeout)
+    {
+        List<ArtemisDevice> devices = _devices.Where(d => d.RgbDevice.Surface != null && providers.Any(p => p.DeviceProvider == d.DeviceProvider)).ToList();
+        if (devices.Count == 0)
+            return;
+
+        string names = string.Join(", ", providers.Select(p => p.DeviceProvider.GetType().Name));
+        IRenderService renderService = _renderService.Value;
+        using IDisposable overlay = renderService.AddOverlay(devices.SelectMany(d => d.Leds), SKColors.Black);
+        try
+        {
+            renderService.Surface.Update(UpdateFlags.FlushLeds);
+            using CancellationTokenSource cancellation = new(timeout);
+            await Task.WhenAll(providers.Select(p => p.RgbDeviceProvider.WaitForPendingWritesAsync(cancellation.Token))).ConfigureAwait(false);
+            _logger.Debug("Turned off the LEDs of {DeviceProviders}", names);
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.Warning("The LEDs of {DeviceProviders} weren't turned off within {Timeout}", names, timeout);
+        }
+        catch (Exception e)
+        {
+            // Like when a provider is disabled from within a frame, a frame can't be rendered then
+            _logger.Warning(e, "Failed to turn off the LEDs of {DeviceProviders}", names);
         }
     }
 

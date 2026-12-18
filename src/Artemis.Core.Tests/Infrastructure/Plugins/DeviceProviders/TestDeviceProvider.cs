@@ -76,6 +76,20 @@ public class TestDeviceProvider : DeviceProvider
     /// </summary>
     public Func<ArtemisDevice, string>? LayoutName { get; set; }
 
+    /// <summary>
+    ///     Gets or sets whether Artemis turns off the LEDs before the provider stops, see <see cref="TurnOffLedsOnStop" />
+    /// </summary>
+    public bool TurnOffLeds { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the minimum time between two writes to a device of the next RGB.NET provider, like a device that can
+    ///     only be written a few times a second
+    /// </summary>
+    public TimeSpan? MinUpdateInterval { get; set; }
+
+    /// <inheritdoc />
+    public override bool TurnOffLedsOnStop => TurnOffLeds;
+
     /// <inheritdoc />
     public override IEnumerable<string> GetLegacyIdentifiers(IRGBDevice device)
     {
@@ -157,7 +171,7 @@ public class TestDeviceProvider : DeviceProvider
         LastContext = context;
 
         // Writes are recorded so tests can check which devices got written
-        DebugDeviceProvider provider = new(context.Configure(new DebugDeviceProviderOptions {Name = Name, RecordWrites = true}), context.LoggerFactory);
+        DebugDeviceProvider provider = new(context.Configure(new DebugDeviceProviderOptions {Name = Name, RecordWrites = true, MinUpdateInterval = MinUpdateInterval}), context.LoggerFactory);
         for (int i = 0; i < _layouts.Count; i++)
             provider.SimulateArrive(_layouts[i], GetHardwareKey(i));
         if (FailNextStart)
