@@ -16,7 +16,7 @@ namespace Artemis.UI.Shared.Extensions;
 public static class ArtemisLayoutExtensions
 {
     /// <summary>
-    /// Renders the layout to a bitmap.
+    /// Renders the layout to a bitmap, the variant it is resolved to with the LED images of the logical layout last applied.
     /// </summary>
     /// <param name="layout">The layout to render</param>
     /// <param name="previewLeds">A value indicating whether or not to draw LEDs on the image.</param>

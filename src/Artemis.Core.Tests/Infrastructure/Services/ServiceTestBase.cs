@@ -20,21 +20,29 @@ namespace Artemis.Core.Tests.Infrastructure.Services;
 public abstract class ServiceTestBase : IDisposable
 {
     private static readonly FieldInfo PluginsField = typeof(PluginManagementService).GetField("_plugins", BindingFlags.NonPublic | BindingFlags.Instance)!;
+    private static readonly FieldInfo PluginsLockField = typeof(PluginManagementService).GetField("_pluginsLock", BindingFlags.NonPublic | BindingFlags.Instance)!;
     private static readonly FieldInfo ActivationTimerField = typeof(ModuleService).GetField("_activationUpdateTimer", BindingFlags.NonPublic | BindingFlags.Instance)!;
     private static readonly MethodInfo RenderScaleHandler = typeof(DeviceService).GetMethod("RenderScaleOnRenderScaleMultiplierChanged", BindingFlags.NonPublic | BindingFlags.Instance)!;
 
+    private readonly HashSet<PluginFeature> _registeredFeatures = [];
     private IModuleService? _moduleService;
     private bool _disposed;
 
     protected ServiceTestBase()
     {
         Services = new ServiceHarness();
-        TestPlugin = new TestPlugin();
+
+        // Like a loaded plugin, the test plugin's container can resolve the Artemis services. A child container only shares
+        // the singletons its parent created before, in the app the core services exist before plugins load. Create the
+        // ones the device provider base class resolves through its plugin, so it gets the same instances as the tests
+        Resolve<IDeviceService>();
+        Resolve<Microsoft.Extensions.Logging.ILoggerFactory>();
+        TestPlugin = new TestPlugin(Services.Container);
 
         // Plugin loading reads the plugins folder, put the test plugin straight into the list of loaded plugins instead
         TestPlugin.Plugin.SetEnabled(true);
         List<Plugin> plugins = (List<Plugin>) PluginsField.GetValue(PluginManagement)!;
-        lock (plugins)
+        lock ((Lock) PluginsLockField.GetValue(PluginManagement)!)
         {
             plugins.Add(TestPlugin.Plugin);
         }
@@ -51,22 +59,34 @@ public abstract class ServiceTestBase : IDisposable
     }
 
     /// <summary>
-    ///     Adds the feature to the test plugin and enables it through the plugin management service, like Artemis does when
-    ///     a plugin is enabled. Services that listen for enabled features pick it up.
+    ///     Adds the feature to the test plugin the first time and enables it through the plugin management service, like
+    ///     Artemis does when a plugin is enabled. Services that listen for enabled features pick it up.
     /// </summary>
     protected T EnableFeature<T>(T feature) where T : PluginFeature
     {
         // Mirrors what PluginManagementService.EnablePlugin sets up before enabling a feature
-        PluginFeatureInfo featureInfo = new(TestPlugin.Plugin, null, feature);
-        feature.Info = featureInfo;
-        feature.Plugin = TestPlugin.Plugin;
-        feature.Profiler = TestPlugin.Plugin.GetProfiler("Feature - " + featureInfo.Name);
-        feature.Entity = featureInfo.Entity;
-        TestPlugin.Plugin.AddFeature(featureInfo);
+        if (_registeredFeatures.Add(feature))
+        {
+            PluginFeatureInfo featureInfo = new(TestPlugin.Plugin, null, feature);
+            feature.Info = featureInfo;
+            feature.Plugin = TestPlugin.Plugin;
+            feature.Profiler = TestPlugin.Plugin.GetProfiler("Feature - " + featureInfo.Name);
+            feature.Entity = featureInfo.Entity;
+            TestPlugin.Plugin.AddFeature(featureInfo);
+        }
 
         // Note: enabling briefly creates a lock file next to the test assembly, the plugin's folder
         PluginManagement.EnablePluginFeature(feature, false, false);
         return feature;
+    }
+
+    /// <summary>
+    ///     Waits until the device service processed every device change requested or reported so far. It processes them on a
+    ///     worker of its own, changes RGB.NET reports or that it gets from the render scale only reach it there.
+    /// </summary>
+    protected void WaitForDeviceService()
+    {
+        ((DeviceService) Resolve<IDeviceService>()).WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
     }
 
     /// <summary>
@@ -78,8 +98,8 @@ public abstract class ServiceTestBase : IDisposable
     }
 
     /// <summary>
-    ///     Creates fake devices from layout files and adds them through the device service, the way device provider
-    ///     plugins add their devices when they are enabled.
+    ///     Simulates devices from layout files and enables a device provider with them, which adds them through the device
+    ///     service.
     /// </summary>
     /// <param name="layoutPaths">The layouts of the devices, one device per layout, see <see cref="TestLayouts" /></param>
     /// <returns>The device provider, its devices are on <see cref="IDeviceService.Devices" /></returns>
@@ -89,7 +109,8 @@ public abstract class ServiceTestBase : IDisposable
     }
 
     /// <summary>
-    ///     Enables the device provider and adds devices created from layout files through the device service.
+    ///     Gives the device provider devices created from layout files and enables it, which adds them through the device
+    ///     service.
     ///     <para>
     ///         Note: features of the same type share their ID, which the device service uses to tell providers apart, use
     ///         a different type of provider for each provider in a test.
@@ -97,15 +118,11 @@ public abstract class ServiceTestBase : IDisposable
     /// </summary>
     protected T AddDeviceProvider<T>(T deviceProvider, params string[] layoutPaths) where T : TestDeviceProvider
     {
-        EnableFeature(deviceProvider);
         foreach (string layoutPath in layoutPaths)
-        {
-            DeviceLayout layout = DeviceLayout.Load(layoutPath) ?? throw new ArgumentException($"Failed to load layout {layoutPath}", nameof(layoutPaths));
-            deviceProvider.CreateDevice(layout, (_, _) => { });
-        }
+            deviceProvider.AddDevice(DeviceLayoutSerializer.Load(layoutPath));
 
-        // The device service initializes the provider again, which recreates the devices from the same layouts
-        Resolve<IDeviceService>().AddDeviceProvider(deviceProvider);
+        // Enabling creates and starts the RGB.NET provider, which finds the devices
+        EnableFeature(deviceProvider);
         return deviceProvider;
     }
 
@@ -149,7 +166,7 @@ public abstract class ServiceTestBase : IDisposable
         }
 
         List<Plugin> plugins = (List<Plugin>) PluginsField.GetValue(PluginManagement)!;
-        lock (plugins)
+        lock ((Lock) PluginsLockField.GetValue(PluginManagement)!)
         {
             plugins.Remove(TestPlugin.Plugin);
         }

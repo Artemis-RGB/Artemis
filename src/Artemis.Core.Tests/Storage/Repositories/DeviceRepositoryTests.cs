@@ -35,6 +35,13 @@ public class DeviceRepositoryTests : IDisposable
         device.InputIdentifiers.Add(new DeviceInputIdentifierEntity {InputProvider = "Windows", Identifier = "HID#1234"});
         device.InputMappings.Add(new InputMappingEntity {OriginalLedId = 1, MappedLedId = 2});
         device.Categories.AddRange([1, 4]);
+        device.IdKind = DeviceIdKind.DeviceId;
+        device.LegacyId = "Keyboard-Corsair-K95-Keyboard";
+        device.Name = "Corsair K95";
+        device.Manufacturer = "Corsair";
+        device.Model = "K95";
+        device.DeviceType = 1;
+        device.LastSeen = new DateTimeOffset(2026, 12, 16, 12, 30, 0, TimeSpan.FromHours(1));
 
         _repository.Add(device);
 
@@ -48,6 +55,21 @@ public class DeviceRepositoryTests : IDisposable
         stored.InputIdentifiers[0].InputProvider.ShouldBe("Windows");
         stored.InputMappings.ShouldHaveSingleItem().MappedLedId.ShouldBe(2);
         stored.Categories.ShouldBe([1, 4]);
+        (stored.IdKind, stored.LegacyId).ShouldBe((DeviceIdKind.DeviceId, "Keyboard-Corsair-K95-Keyboard"));
+        (stored.Name, stored.Manufacturer, stored.Model, stored.DeviceType).ShouldBe(("Corsair K95", "Corsair", "K95", 1));
+        stored.LastSeen.ShouldBe(new DateTimeOffset(2026, 12, 16, 12, 30, 0, TimeSpan.FromHours(1)));
+    }
+
+    [Fact]
+    public void Add_DeviceWithoutIdentityDetails_IsStoredUnderALegacyIdentifier()
+    {
+        _repository.Add(CreateDevice("Keyboard"));
+
+        DeviceEntity stored = _repository.Get("Keyboard")!;
+        stored.IdKind.ShouldBe(DeviceIdKind.Legacy);
+        (stored.LegacyId, stored.Name, stored.Manufacturer, stored.Model).ShouldBe((null, null, null, null));
+        stored.DeviceType.ShouldBeNull();
+        stored.LastSeen.ShouldBeNull();
     }
 
     [Fact]
@@ -128,6 +150,56 @@ public class DeviceRepositoryTests : IDisposable
 
         stored.InputIdentifiers.ShouldBeEmpty();
         stored.InputMappings.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ChangeToDeviceId_StoresTheDeviceUnderItsDeviceIdAndKeepsTheLegacyId()
+    {
+        DeviceEntity device = CreateDevice("Keyboard-Corsair-K95-Keyboard");
+        device.X = 120;
+        _repository.Add(device);
+
+        _repository.ChangeToDeviceId(device, "Corsair:serial:1234");
+
+        (device.Id, device.IdKind, device.LegacyId).ShouldBe(("Corsair:serial:1234", DeviceIdKind.DeviceId, "Keyboard-Corsair-K95-Keyboard"));
+        _repository.Get("Keyboard-Corsair-K95-Keyboard").ShouldBeNull();
+        DeviceEntity stored = _repository.GetAll().ShouldHaveSingleItem();
+        (stored.Id, stored.IdKind, stored.LegacyId, stored.X).ShouldBe(("Corsair:serial:1234", DeviceIdKind.DeviceId, "Keyboard-Corsair-K95-Keyboard", 120f));
+
+        // Saving afterwards updates the device under its new ID
+        device.X = 200;
+        _repository.Save(device);
+        _repository.Get("Corsair:serial:1234")!.X.ShouldBe(200);
+    }
+
+    [Fact]
+    public void ChangeToDeviceId_ThatFails_ChangesNothing()
+    {
+        DeviceEntity legacy = CreateDevice("Keyboard-Corsair-K95-Keyboard");
+        _repository.Add(legacy);
+        // A device already stored under the device ID makes adding it fail, after it was removed under the old ID
+        _repository.Add(CreateDevice("Corsair:serial:1234"));
+
+        Should.Throw<DbUpdateException>(() => _repository.ChangeToDeviceId(legacy, "Corsair:serial:1234"));
+
+        (legacy.Id, legacy.IdKind, legacy.LegacyId).ShouldBe(("Keyboard-Corsair-K95-Keyboard", DeviceIdKind.Legacy, null));
+        _repository.GetAll().Select(d => d.Id).Order().ShouldBe(["Corsair:serial:1234", "Keyboard-Corsair-K95-Keyboard"]);
+        _repository.Get("Keyboard-Corsair-K95-Keyboard")!.IdKind.ShouldBe(DeviceIdKind.Legacy);
+    }
+
+    [Fact]
+    public void ChangeId_StoresTheDeviceUnderTheNewIdAndKeepsItsKindAndLegacyId()
+    {
+        DeviceEntity device = CreateDevice("Logitech:slot:1");
+        (device.IdKind, device.LegacyId, device.X) = (DeviceIdKind.DeviceId, "Keyboard-Logitech-G915-Keyboard", 120);
+        _repository.Add(device);
+
+        _repository.ChangeId(device, "Logitech:slot:1\u001FG915");
+
+        (device.Id, device.IdKind, device.LegacyId).ShouldBe(("Logitech:slot:1\u001FG915", DeviceIdKind.DeviceId, "Keyboard-Logitech-G915-Keyboard"));
+        _repository.Get("Logitech:slot:1").ShouldBeNull();
+        DeviceEntity stored = _repository.GetAll().ShouldHaveSingleItem();
+        (stored.Id, stored.IdKind, stored.LegacyId, stored.X).ShouldBe(("Logitech:slot:1\u001FG915", DeviceIdKind.DeviceId, "Keyboard-Logitech-G915-Keyboard", 120f));
     }
 
     private static DeviceEntity CreateDevice(string id)

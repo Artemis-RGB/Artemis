@@ -1,23 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Artemis.Core;
-using Artemis.Core.Services;
 using Artemis.UI.Shared.Events;
 using Artemis.UI.Shared.Extensions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
-using RGB.NET.Core;
-using DryIoc;
-using Color = RGB.NET.Core.Color;
-using Point = Avalonia.Point;
-using Size = Avalonia.Size;
 
 namespace Artemis.UI.Shared;
 
@@ -26,20 +20,27 @@ namespace Artemis.UI.Shared;
 /// </summary>
 public class DeviceVisualizer : Control
 {
-    internal static readonly Dictionary<string, RenderTargetBitmap?> BitmapCache = new();
-    private readonly IRenderService _renderService;
+    // Visualizers load their device image on background threads
+    private static readonly Lock BitmapCacheLock = new();
+    private static readonly Dictionary<DeviceImageKey, RenderTargetBitmap> BitmapCache = new();
+
+    // One timer for all visualizers, only used on the UI thread
+    private static readonly TimeSpan ColorUpdateInterval = TimeSpan.FromSeconds(1.0 / 30);
+    private static readonly List<DeviceVisualizer> ColorUpdateTargets = [];
+    private static DispatcherTimer? _colorUpdateTimer;
+
     private readonly List<DeviceVisualizerLed> _deviceVisualizerLeds;
+    private readonly Lock _deviceVisualizerLedsLock = new();
 
     private Rect _deviceBounds;
     private RenderTargetBitmap? _deviceImage;
     private ArtemisDevice? _oldDevice;
     private bool _loading;
-    private Color[] _previousState = [];
-    
+    private long _renderedFrames = -1;
+
     /// <inheritdoc />
     public DeviceVisualizer()
     {
-        _renderService = UI.Locator.Resolve<IRenderService>();
         _deviceVisualizerLeds = [];
 
         PointerReleased += OnPointerReleased;
@@ -73,7 +74,7 @@ public class DeviceVisualizer : Control
             if (!ShowColors)
                 return;
 
-            lock (_deviceVisualizerLeds)
+            lock (_deviceVisualizerLedsLock)
             {
                 // Apply device scale
                 using DrawingContext.PushedState scalePush = drawingContext.PushTransform(Matrix.CreateScale(Device.Scale, Device.Scale));
@@ -113,45 +114,49 @@ public class DeviceVisualizer : Control
         Clicked?.Invoke(this, e);
     }
 
-    private bool IsDirty()
+    private static void StartColorUpdates(DeviceVisualizer visualizer)
     {
-        if (Device == null)
-            return false;
-
-        // Device might be modified mid-check, in that case just pretend it was not dirty
-        try
+        ColorUpdateTargets.Add(visualizer);
+        if (_colorUpdateTimer == null)
         {
-            bool difference = false;
-
-            int newLedCount = Device.RgbDevice.Count();
-            if (_previousState.Length != newLedCount)
-            {
-                _previousState = new Color[newLedCount];
-                difference = true;
-            }
-
-            // Check all LEDs for differences and copy the colors to a new state
-            int index = 0;
-            foreach (Led led in Device.RgbDevice)
-            {
-                if (_previousState[index] != led.Color)
-                    difference = true;
-
-                _previousState[index] = led.Color;
-                index++;
-            }
-
-            return difference;
+            _colorUpdateTimer = new DispatcherTimer(DispatcherPriority.Background) {Interval = ColorUpdateInterval};
+            _colorUpdateTimer.Tick += OnColorUpdateTimerTick;
         }
-        catch (Exception)
-        {
-            return false;
-        }
+
+        if (!_colorUpdateTimer.IsEnabled)
+            _colorUpdateTimer.Start();
     }
 
-    private void Update()
+    private static void StopColorUpdates(DeviceVisualizer visualizer)
     {
-        InvalidateVisual();
+        ColorUpdateTargets.Remove(visualizer);
+        if (ColorUpdateTargets.Count == 0)
+            _colorUpdateTimer?.Stop();
+    }
+
+    private static void OnColorUpdateTimerTick(object? sender, EventArgs e)
+    {
+        foreach (DeviceVisualizer visualizer in ColorUpdateTargets)
+            visualizer.UpdateColors();
+    }
+
+    private void UpdateColors()
+    {
+        if (Device == null || !ShowColors || !IsVisible || Opacity <= 0)
+            return;
+
+        // Only look at the LEDs if the device got a frame since the last check
+        long renderedFrames = Device.RenderedFrames;
+        if (renderedFrames == _renderedFrames)
+            return;
+        _renderedFrames = renderedFrames;
+
+        bool changed = false;
+        foreach (DeviceVisualizerLed deviceVisualizerLed in _deviceVisualizerLeds)
+            changed |= deviceVisualizerLed.UpdateColor();
+
+        if (changed)
+            InvalidateVisual();
     }
 
     private Rect MeasureDevice()
@@ -164,15 +169,6 @@ public class DeviceVisualizer : Control
         geometry.Transform = new RotateTransform(Device.Rotation);
 
         return geometry.Bounds;
-    }
-
-    private void OnFrameRendered(object? sender, FrameRenderedEventArgs e)
-    {
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (ShowColors && IsVisible && Opacity > 0 && IsDirty())
-                Update();
-        }, DispatcherPriority.Background);
     }
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -200,7 +196,8 @@ public class DeviceVisualizer : Control
 
     private void DeviceUpdated(object? sender, EventArgs e)
     {
-        Dispatcher.UIThread.Invoke(SetupForDevice, DispatcherPriority.Background);
+        // Raised on whatever thread changed the device, don't block it while the UI thread is busy
+        Dispatcher.UIThread.Post(() => _ = SetupForDevice(), DispatcherPriority.Background);
     }
 
     #region Properties
@@ -240,8 +237,17 @@ public class DeviceVisualizer : Control
     #region Lifetime management
 
     /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        StartColorUpdates(this);
+
+        base.OnAttachedToVisualTree(e);
+    }
+
+    /// <inheritdoc />
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        StopColorUpdates(this);
         if (Device != null)
         {
             Device.DeviceUpdated -= DeviceUpdated;
@@ -250,25 +256,9 @@ public class DeviceVisualizer : Control
         base.OnDetachedFromVisualTree(e);
     }
 
-    /// <inheritdoc />
-    protected override void OnAttachedToLogicalTree(LogicalTreeAttachmentEventArgs e)
-    {
-        _renderService.FrameRendered += OnFrameRendered;
-
-        base.OnAttachedToLogicalTree(e);
-    }
-
-    /// <inheritdoc />
-    protected override void OnDetachedFromLogicalTree(LogicalTreeAttachmentEventArgs e)
-    {
-        _renderService.FrameRendered -= OnFrameRendered;
-
-        base.OnDetachedFromLogicalTree(e);
-    }
-
     private async Task SetupForDevice()
     {
-        lock (_deviceVisualizerLeds)
+        lock (_deviceVisualizerLedsLock)
         {
             _deviceVisualizerLeds.Clear();
         }
@@ -279,6 +269,7 @@ public class DeviceVisualizer : Control
         }
 
         _oldDevice = Device;
+        _renderedFrames = -1;
         if (Device == null)
             return;
 
@@ -288,7 +279,7 @@ public class DeviceVisualizer : Control
         Device.DeviceUpdated += DeviceUpdated;
 
         // Create all the LEDs
-        lock (_deviceVisualizerLeds)
+        lock (_deviceVisualizerLedsLock)
         {
             foreach (ArtemisLed artemisLed in Device.Leds)
                 _deviceVisualizerLeds.Add(new DeviceVisualizerLed(artemisLed));
@@ -315,12 +306,44 @@ public class DeviceVisualizer : Control
         if (layout == null)
             return null;
 
-        if (BitmapCache.TryGetValue(layout.FilePath, out RenderTargetBitmap? existingBitmap))
-            return existingBitmap;
-        
+        DeviceImageKey key = GetDeviceImageKey(device, layout);
+        lock (BitmapCacheLock)
+        {
+            if (BitmapCache.TryGetValue(key, out RenderTargetBitmap? existingBitmap))
+                return existingBitmap;
+        }
+
         RenderTargetBitmap renderTargetBitmap = layout.RenderLayout(false);
-        BitmapCache[layout.FilePath] = renderTargetBitmap;
-        return renderTargetBitmap;
+        RenderTargetBitmap? cachedBitmap;
+        lock (BitmapCacheLock)
+        {
+            // Another visualizer of the same device image may have been faster, then it's the one everybody uses
+            if (!BitmapCache.TryGetValue(key, out cachedBitmap))
+            {
+                BitmapCache[key] = renderTargetBitmap;
+                return renderTargetBitmap;
+            }
+        }
+
+        renderTargetBitmap.Dispose();
+        return cachedBitmap;
+    }
+
+    /// <summary>
+    ///     Gets the key of the image of a device in the bitmap cache. Devices with the same layout file share an image only if
+    ///     they use the same variant of it and the same logical layout, which picks the images of the LEDs.
+    /// </summary>
+    internal static DeviceImageKey GetDeviceImageKey(ArtemisDevice device, ArtemisLayout layout)
+    {
+        return new DeviceImageKey(layout.FilePath, layout.Variant, device.LogicalLayout);
+    }
+
+    internal static void ClearBitmapCache()
+    {
+        lock (BitmapCacheLock)
+        {
+            BitmapCache.Clear();
+        }
     }
 
     /// <inheritdoc />
@@ -337,4 +360,6 @@ public class DeviceVisualizer : Control
     }
 
     #endregion
+
+    internal readonly record struct DeviceImageKey(string FilePath, KeyboardLayoutType? Variant, string? LogicalLayout);
 }

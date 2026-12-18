@@ -1,17 +1,17 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Artemis.Core.SkiaSharp;
 using HPPH;
 using RGB.NET.Core;
-using RGB.NET.Presets.Extensions;
 using SkiaSharp;
 
 namespace Artemis.Core;
 
 /// <summary>
-///     Represents a SkiaSharp-based RGB.NET PixelTexture
+///     Represents the SkiaSharp canvas Artemis renders to and the LED colors are sampled from
 /// </summary>
-public sealed class SKTexture : ITexture, IDisposable
+internal sealed class SKTexture : IDisposable
 {
     #region Constructors
 
@@ -20,106 +20,63 @@ public sealed class SKTexture : ITexture, IDisposable
         RenderScale = scale;
         Size = new Size(width, height);
 
-        ImageInfo = new SKImageInfo(width, height);
-        Surface = graphicsContext == null
-            ? SKSurface.Create(ImageInfo)
-            : SKSurface.Create(graphicsContext.GraphicsContext, true, ImageInfo);
-        Canvas = Surface.Canvas;
-        _readback = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul));
+        // The pixels LEDs are sampled from. Software rendering draws straight into them, a GPU surface is read back into them
+        // after every frame. The array is pinned for its lifetime so Skia can hold on to its address
+        _pixelInfo = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        _pixels = GC.AllocateArray<byte>(_pixelInfo.RowBytes * height, pinned: true);
+        _pixelsAddress = Marshal.UnsafeAddrOfPinnedArrayElement(_pixels, 0);
 
-        foreach (ArtemisDevice artemisDevice in devices)
+        if (graphicsContext == null)
         {
-            // Sample the same render-grid-aligned rectangle that layers use to clip and draw the LED
-            foreach (ArtemisLed artemisLed in artemisDevice.Leds)
-                _ledRects[artemisLed.RgbLed] = CreateSampleRect(artemisLed.AbsoluteRectangle, scale, width, height);
+            ImageInfo = _pixelInfo;
+            Surface = SKSurface.Create(ImageInfo, _pixelsAddress, _pixelInfo.RowBytes);
+            _isRaster = true;
         }
+        else
+        {
+            ImageInfo = new SKImageInfo(width, height);
+            Surface = SKSurface.Create(graphicsContext.GraphicsContext, true, ImageInfo);
+        }
+
+        Canvas = Surface.Canvas;
+
+        _leds = CreateLedSamples(devices);
     }
 
     #endregion
 
-    private static SKRectI CreateSampleRect(SKRect boundary, float scale, int width, int height)
+    /// <summary>
+    ///     Samples the colors of the given LEDs of one device into <paramref name="colors" />, in the same order, and puts the
+    ///     Artemis LED of each into <paramref name="artemisLeds" />. LEDs this texture doesn't know keep their color and get
+    ///     <see langword="null" />.
+    /// </summary>
+    internal void Sample(LedCollection leds, Span<Color> colors, Span<ArtemisLed?> artemisLeds)
     {
-        (int left, int right) = ScaleSpan(boundary.Left, boundary.Width, scale, width);
-        (int top, int bottom) = ScaleSpan(boundary.Top, boundary.Height, scale, height);
-        return new SKRectI(left, top, right, bottom);
-    }
-
-    private static (int Start, int End) ScaleSpan(float location, float size, float scale, int max)
-    {
-        float start = location * scale;
-        float end = (location + size) * scale;
-        if (end <= 0 || start >= max)
-            return (0, 0);
-
-        // Always sample at least one pixel
-        int startPixel = Math.Clamp(start.RoundToInt(), 0, max - 1);
-        int endPixel = Math.Clamp(end.RoundToInt(), startPixel + 1, max);
-        return (startPixel, endPixel);
-    }
-
-    internal Color GetColorAtRenderTarget(in RenderTarget renderTarget)
-    {
-        if (!_hasPixels) return Color.Transparent;
-
-        SKRectI skRectI = _ledRects[renderTarget.Led];
-
-        if (skRectI.Width <= 0 || skRectI.Height <= 0)
-            return Color.Transparent;
-
-        return AveragePixels(_readback, skRectI);
-    }
-
-    internal static unsafe Color AveragePixels(SKBitmap bitmap, SKRectI rectangle)
-    {
-        int left = Math.Max(0, rectangle.Left);
-        int top = Math.Max(0, rectangle.Top);
-        int right = Math.Min(bitmap.Width, rectangle.Right);
-        int bottom = Math.Min(bitmap.Height, rectangle.Bottom);
-        if (left >= right || top >= bottom)
-            return Color.Transparent;
-
-        byte* pixels = (byte*)bitmap.GetPixels().ToPointer();
-        if (pixels == null)
-            return Color.Transparent;
-
-        long blue = 0;
-        long green = 0;
-        long red = 0;
-        long alpha = 0;
-        int rowBytes = bitmap.RowBytes;
-        for (int y = top; y < bottom; y++)
+        LedSamples samples = _leds;
+        if (!_hasPixels)
         {
-            byte* pixel = pixels + y * rowBytes + left * 4;
-            for (int x = left; x < right; x++, pixel += 4)
-            {
-                blue += pixel[0];
-                green += pixel[1];
-                red += pixel[2];
-                alpha += pixel[3];
-            }
+            artemisLeds.Clear();
+            return;
         }
 
-        float count = (right - left) * (bottom - top);
-        return new ColorBGRA(
-            (byte)MathF.Round(blue / count),
-            (byte)MathF.Round(green / count),
-            (byte)MathF.Round(red / count),
-            (byte)MathF.Round(alpha / count)).ToColor();
-    }
-
-    /// <inheritdoc />
-    ~SKTexture()
-    {
-        Dispose();
+        RefImage<ColorBGRA> image = RefImage<ColorBGRA>.Wrap(_pixels, _pixelInfo.Width, _pixelInfo.Height, _pixelInfo.RowBytes);
+        for (int i = 0; i < leds.Count; i++)
+        {
+            if (samples.Indices.TryGetValue(leds[i], out int index))
+            {
+                colors[i] = samples.Sampler.Sample(image, index);
+                artemisLeds[i] = samples.ArtemisLeds[index];
+            }
+            else
+                artemisLeds[i] = null;
+        }
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
         _hasPixels = false;
-        _readback.Dispose();
         Surface.Dispose();
-        GC.SuppressFinalize(this);
     }
 
     #region Methods
@@ -132,25 +89,66 @@ public sealed class SKTexture : ITexture, IDisposable
         IsInvalid = true;
     }
 
+    /// <summary>
+    ///     Replaces the LEDs sampled from the canvas, keeping the canvas itself
+    /// </summary>
+    internal void UpdateLeds(IReadOnlyCollection<ArtemisDevice> devices)
+    {
+        _leds = CreateLedSamples(devices);
+    }
+
+    private LedSamples CreateLedSamples(IReadOnlyCollection<ArtemisDevice> devices)
+    {
+        Dictionary<Led, int> indices = [];
+        List<SKRectI> rectangles = [];
+        List<ArtemisLed> artemisLeds = [];
+        foreach (ArtemisDevice artemisDevice in devices)
+        {
+            // Sample the same render-grid-aligned rectangle that layers use to clip and draw the LED
+            foreach (ArtemisLed artemisLed in artemisDevice.Leds)
+            {
+                SKRectI rectangle = LedSampleRectangle.Create(artemisLed.AbsoluteRectangle, RenderScale, _pixelInfo.Width, _pixelInfo.Height);
+                if (indices.TryGetValue(artemisLed.RgbLed, out int index))
+                {
+                    rectangles[index] = rectangle;
+                    artemisLeds[index] = artemisLed;
+                }
+                else
+                {
+                    indices[artemisLed.RgbLed] = rectangles.Count;
+                    rectangles.Add(rectangle);
+                    artemisLeds.Add(artemisLed);
+                }
+            }
+        }
+
+        return new LedSamples(indices, new LedColorSampler(rectangles.ToArray()), artemisLeds.ToArray());
+    }
+
     internal void CopyPixelData()
     {
-        _hasPixels = Surface.ReadPixels(_readback.Info, _readback.GetPixels(), _readback.RowBytes, 0, 0);
+        // A software surface draws into the pixels directly
+        _hasPixels = _isRaster || Surface.ReadPixels(_pixelInfo, _pixelsAddress, _pixelInfo.RowBytes, 0, 0);
     }
 
     #endregion
 
     #region Properties & Fields
 
-    private readonly SKBitmap _readback;
+    private readonly SKImageInfo _pixelInfo;
+    private readonly byte[] _pixels;
+    private readonly IntPtr _pixelsAddress;
+    private readonly bool _isRaster;
     private bool _hasPixels;
-    private readonly Dictionary<Led, SKRectI> _ledRects = [];
+    private LedSamples _leds;
 
-    /// <inheritdoc />
+    // Replaced together so a frame never mixes LEDs of two device states
+    private sealed record LedSamples(Dictionary<Led, int> Indices, LedColorSampler Sampler, ArtemisLed[] ArtemisLeds);
+
+    /// <summary>
+    ///     Gets the size of the texture in pixels
+    /// </summary>
     public Size Size { get; }
-    /// <inheritdoc />
-    public Color this[Point point] => Color.Transparent;
-    /// <inheritdoc />
-    public Color this[Rectangle rectangle] => Color.Transparent;
 
     /// <summary>
     ///     Gets the SKBitmap backing this texture
@@ -164,6 +162,16 @@ public sealed class SKTexture : ITexture, IDisposable
     ///     Gets the image info used to create the <see cref="Surface" />
     /// </summary>
     public SKImageInfo ImageInfo { get; }
+
+    /// <summary>
+    ///     Gets the size and format of <see cref="Pixels" />
+    /// </summary>
+    public SKImageInfo PixelInfo => _pixelInfo;
+
+    /// <summary>
+    ///     Gets the pixels of the last frame, or an empty span if it could not be read back
+    /// </summary>
+    public ReadOnlySpan<byte> Pixels => _hasPixels ? _pixels : ReadOnlySpan<byte>.Empty;
 
     /// <summary>
     ///     Gets the render scale of the texture

@@ -1,5 +1,4 @@
-﻿using System.Linq;
-using System.Text;
+﻿using System.Text;
 using RGB.NET.Core;
 using SkiaSharp;
 
@@ -7,7 +6,10 @@ namespace Artemis.Core;
 
 internal static class RgbDeviceExtensions
 {
-    public static string GetDeviceIdentifier(this IRGBDevice rgbDevice)
+    /// <summary>
+    ///     Builds the identifier Artemis used for devices before RGB.NET 4: name, manufacturer, model and type
+    /// </summary>
+    public static string GetLegacyDeviceIdentifier(this IRGBDevice rgbDevice)
     {
         StringBuilder builder = new();
         builder.Append(rgbDevice.DeviceInfo.DeviceName);
@@ -18,18 +20,6 @@ internal static class RgbDeviceExtensions
         builder.Append('-');
         builder.Append(rgbDevice.DeviceInfo.DeviceType);
         return builder.ToString();
-    }
-
-    public static void EnsureValidDimensions(this IRGBDevice rgbDevice)
-    {
-        if (rgbDevice.Location == Point.Invalid)
-            rgbDevice.Location = new Point(0, 0);
-        
-        if (rgbDevice.Size == Size.Invalid)
-        {
-            Rectangle ledRectangle = new(rgbDevice.Select(x => x.Boundary));
-            rgbDevice.Size = ledRectangle.Size + new Size(ledRectangle.Location.X, ledRectangle.Location.Y);
-        }
     }
 }
 

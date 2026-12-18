@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:shared="clr-namespace:Artemis.UI.Shared;assembly=Artemis.UI.Shared"
              xmlns:surfaceEditor="clr-namespace:Artemis.UI.Screens.SurfaceEditor"
+             xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Artemis.UI.Screens.SurfaceEditor.SurfaceDeviceView"
              x:DataType="surfaceEditor:SurfaceDeviceViewModel">
@@ -25,9 +26,29 @@
             <Style Selector="Border.selected">
                 <Setter Property="Opacity" Value="1" />
             </Style>
+            <Style Selector="shared|DeviceVisualizer.not-connected">
+                <Setter Property="Opacity" Value="0.35" />
+            </Style>
         </Grid.Styles>
 
-        <shared:DeviceVisualizer Device="{CompiledBinding Device}" ShowColors="True" RenderOptions.BitmapInterpolationMode="MediumQuality"/>
+        <!-- Devices that aren't connected keep their place and can still be moved, they're greyed out with a badge -->
+        <shared:DeviceVisualizer Device="{CompiledBinding Device}"
+                                 ShowColors="True"
+                                 RenderOptions.BitmapInterpolationMode="MediumQuality"
+                                 Classes.not-connected="{CompiledBinding StateDescription, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Border HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Margin="2"
+                Padding="4 1"
+                CornerRadius="4"
+                Background="#C0000000"
+                IsVisible="{CompiledBinding StateDescription, Converter={x:Static ObjectConverters.IsNotNull}}"
+                ToolTip.Tip="{CompiledBinding StateDescription.Description, FallbackValue={x:Null}}">
+            <StackPanel Orientation="Horizontal" Spacing="3">
+                <avalonia:MaterialIcon Kind="{CompiledBinding StateDescription.Icon, FallbackValue=HelpCircleOutline}" Width="12" Height="12" Foreground="White" />
+                <TextBlock Text="{CompiledBinding StateDescription.Label, FallbackValue={x:Null}}" FontSize="11" Foreground="White" VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
         <Border x:Name="SurfaceDeviceBorder"
                 Classes="selection-border"
                 Classes.selected="{CompiledBinding IsSelected}"

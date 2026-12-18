@@ -12,6 +12,7 @@ using Avalonia.Threading;
 using FluentAvalonia.UI.Controls;
 using ReactiveUI;
 using RGB.NET.Core;
+using SkiaSharp;
 
 namespace Artemis.UI.Screens.Device;
 
@@ -26,15 +27,11 @@ public class DeviceDetectInputViewModel : ContentDialogViewModelBase
         _notificationService = notificationService;
         Device = device;
 
-        // Create a LED group way at the top
-        ListLedGroup ledGroup = new(renderService.Surface, Device.Leds.Select(l => l.RgbLed))
-        {
-            Brush = new SolidColorBrush(new Color(255, 255, 0)),
-            ZIndex = 999
-        };
-
         this.WhenActivated(disposables =>
         {
+            // Light the device up yellow while the dialog is open
+            renderService.AddOverlay(Device.Leds, SKColors.Yellow).DisposeWith(disposables);
+
             _inputService.IdentifyDevice(device);
             Observable.FromEventPattern(x => _inputService.DeviceIdentified += x, x => _inputService.DeviceIdentified -= x)
                 .Subscribe(_ => InputServiceOnDeviceIdentified())
@@ -43,7 +40,6 @@ public class DeviceDetectInputViewModel : ContentDialogViewModelBase
             Disposable.Create(() =>
             {
                 _inputService.StopIdentify();
-                ledGroup.Detach();
             }).DisposeWith(disposables);
         });
     }

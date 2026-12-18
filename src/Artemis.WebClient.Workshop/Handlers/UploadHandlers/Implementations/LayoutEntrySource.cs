@@ -12,16 +12,6 @@ public class LayoutEntrySource : IEntrySource
     public ArtemisLayout Layout { get; set; }
     public List<LayoutInfo> LayoutInfo { get; set; } = [];
     public Core.KeyboardLayoutType PhysicalLayout { get; set; }
-
-    private List<LayoutCustomLedDataLogicalLayout> GetLogicalLayouts()
-    {
-        return Layout.Leds
-            .Where(l => l.LayoutCustomLedData.LogicalLayouts != null)
-            .SelectMany(l => l.LayoutCustomLedData.LogicalLayouts!)
-            .Where(l => !string.IsNullOrWhiteSpace(l.Name))
-            .DistinctBy(l => l.Name)
-            .ToList();
-    }
 }
 
 public class LayoutInfo

@@ -48,16 +48,16 @@ public class TextureSamplingTests : RenderTestBase
     }
 
     [Fact]
-    public void TransparentCanvasPixels_AreNotSentToTheDevice()
+    public void TransparentCanvasPixels_TurnTheLedOff()
     {
         Harness.Render(canvas => Fill(canvas, Led(LedId.Keyboard_A).AbsoluteRectangle, SKColors.Red)).Dispose();
 
         using RenderFrame frame = Harness.Render(canvas => canvas.Clear(SKColors.Transparent));
         SaveOutput(frame);
 
-        // RGB.NET only sends LEDs whose color has some alpha, so the device keeps showing red. Profiles can't cause this,
-        // the root folder is composited onto the canvas, which is cleared to opaque black every frame
-        frame.GetColor(Keyboard, LedId.Keyboard_A).ShouldBeColor(SKColors.Red);
+        // The canvas is handed to RGB.NET composited over black, so transparent is black. Profiles can't cause this, the
+        // root folder is composited onto the canvas, which is cleared to opaque black every frame
+        frame.GetColor(Keyboard, LedId.Keyboard_A).ShouldBeColor(SKColors.Black);
     }
 
     [Fact]
@@ -67,6 +67,34 @@ public class TextureSamplingTests : RenderTestBase
         SaveOutput(frame);
 
         frame.GetColor(Keyboard, LedId.Keyboard_A).ShouldBeColor(SKColors.Red.AtOpacity(50));
+    }
+
+    [Fact]
+    public void TranslucentCanvasPixels_AreBlendedOntoBlack()
+    {
+        // Only blend modes like Clear or Src can leave translucent pixels on the canvas, LEDs get them composited over
+        // black, like translucent drawing on the cleared canvas
+        using RenderFrame frame = Harness.Render(canvas => canvas.Clear(new SKColor(255, 128, 0, 128)));
+        SaveOutput(frame);
+
+        frame.GetColor(Keyboard, LedId.Keyboard_A).ShouldBeColor(new SKColor(128, 64, 0));
+    }
+
+    [Fact]
+    public void LedPartlyCoveredByTransparentPixels_IsDimmed()
+    {
+        // A is 9 canvas pixels wide at the default render scale, 4 of them are red and the rest transparent. Composited over
+        // black, the transparent pixels count as black
+        SKRect a = Led(LedId.Keyboard_A).AbsoluteRectangle;
+
+        using RenderFrame frame = Harness.Render(canvas =>
+        {
+            canvas.Clear(SKColors.Transparent);
+            Fill(canvas, new SKRect(a.Left, a.Top, a.Left + 8, a.Bottom), SKColors.Red);
+        });
+        SaveOutput(frame);
+
+        frame.GetColor(Keyboard, LedId.Keyboard_A).ShouldBeColor(new SKColor(255 * 4 / 9, 0, 0));
     }
 
     [Fact]

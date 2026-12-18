@@ -65,7 +65,7 @@ public partial class LayoutSelectionStepViewModel : SubmissionViewModel
             ArtemisLayout layout = new(selected[0]);
             if (!layout.IsValid)
             {
-                await _windowService.ShowConfirmContentDialog("Failed to load layout", "The selected file does not appear to be a valid RGB.NET layout file.", "Close", null);
+                await _windowService.ShowConfirmContentDialog("Failed to load layout", "The selected file does not appear to be a valid RGB.NET layout file.\r\n" + layout.LoadError, "Close", null);
                 return;
             }
 
@@ -111,34 +111,17 @@ public partial class LayoutSelectionStepViewModel : SubmissionViewModel
         if (layoutPath == null)
             throw new ArtemisUIException($"Could not determine directory of {layout.FilePath}");
 
-        if (layout.LayoutCustomDeviceData.DeviceImage != null && !File.Exists(Path.Combine(layoutPath, layout.LayoutCustomDeviceData.DeviceImage)))
+        foreach (string imagePath in layout.GetImagePaths())
         {
+            if (File.Exists(Path.Combine(layoutPath, imagePath)))
+                continue;
             await _windowService.ShowConfirmContentDialog(
-                "Device image not found",
-                $"{Path.Combine(layoutPath, layout.LayoutCustomDeviceData.DeviceImage)} does not exist.",
+                "Image not found",
+                $"{Path.Combine(layoutPath, imagePath)} does not exist.",
                 "Close",
                 null
             );
             return false;
-        }
-
-        foreach (ArtemisLedLayout ledLayout in layout.Leds)
-        {
-            if (ledLayout.LayoutCustomLedData.LogicalLayouts == null)
-                continue;
-
-            foreach (LayoutCustomLedDataLogicalLayout customData in ledLayout.LayoutCustomLedData.LogicalLayouts)
-            {
-                if (customData.Image == null || File.Exists(Path.Combine(layoutPath, customData.Image)))
-                    continue;
-                await _windowService.ShowConfirmContentDialog(
-                    $"Image not found for LED {ledLayout.RgbLayout.Id} ({customData.Name})",
-                    $"{Path.Combine(layoutPath, customData.Image)} does not exist.",
-                    "Close",
-                    null
-                );
-                return false;
-            }
         }
 
         return true;

@@ -14,7 +14,6 @@ namespace Artemis.Core.Services;
 
 internal class RenderService : IRenderService, IRenderer, IDisposable
 {
-    private readonly Stopwatch _frameStopWatch;
     private readonly List<Exception> _updateExceptions = [];
     
     private readonly ILogger _logger;
@@ -28,12 +27,16 @@ internal class RenderService : IRenderService, IRenderer, IDisposable
     
     private int _frames;
     private DateTime _lastExceptionLog;
-    private DateTime _lastFrameRateSample;
+    private long _lastFrameRateSample;
     private bool _initialized;
 
-    public RenderService(ILogger logger, ISettingsService settingsService, IDeviceService deviceService, CoreRenderer coreRenderer, LazyEnumerable<IGraphicsContextProvider> graphicsContextProviders)
+    public RenderService(ILogger logger,
+        ISettingsService settingsService,
+        IDeviceService deviceService,
+        CoreRenderer coreRenderer,
+        LazyEnumerable<IGraphicsContextProvider> graphicsContextProviders,
+        Microsoft.Extensions.Logging.ILoggerFactory loggerFactory)
     {
-        _frameStopWatch = new Stopwatch();
         _logger = logger;
         _deviceService = deviceService;
         _coreRenderer = coreRenderer;
@@ -48,7 +51,9 @@ internal class RenderService : IRenderService, IRenderer, IDisposable
 
         Utilities.ShutdownRequested += UtilitiesOnShutdownRequested;
         ApplyRenderScaleMultiplier();
-        _surfaceManager = new SurfaceManager(this, GraphicsContext, _targetFrameRateSetting.Value, (float) _renderScaleSetting.Value);
+        // The device service attaches the enabled devices itself, the surface manager samples them
+        _surfaceManager = new SurfaceManager(this, () => _deviceService.EnabledDevices, GraphicsContext, _targetFrameRateSetting.Value, (float) _renderScaleSetting.Value, loggerFactory);
+        _surfaceManager.FrameRendered += SurfaceManagerOnFrameRendered;
     }
 
     /// <inheritdoc />
@@ -68,12 +73,23 @@ internal class RenderService : IRenderService, IRenderer, IDisposable
     public int FrameRate { get; private set; }
 
     /// <inheritdoc />
-    public TimeSpan FrameTime { get; private set; }
+    public TimeSpan RenderTime => _surfaceManager.LastRenderDuration;
+
+    /// <inheritdoc />
+    public TimeSpan FrameTime => _surfaceManager.LastFrameDuration;
+
+    /// <inheritdoc />
+    public long SkippedFrames => _surfaceManager.SkippedFrames;
+
+    /// <inheritdoc />
+    public IDisposable AddOverlay(IEnumerable<ArtemisLed> leds, SKColor color)
+    {
+        return _surfaceManager.AddOverlay(leds, color);
+    }
 
     /// <inheritdoc />
     public void Render(SKCanvas canvas, double delta)
     {
-        _frameStopWatch.Restart();
         try
         {
             _coreRenderer.Render(canvas, delta);
@@ -85,13 +101,11 @@ internal class RenderService : IRenderService, IRenderer, IDisposable
         }
     }
 
-    /// <inheritdoc />
-    public void PostRender(SKTexture texture)
+    private void SurfaceManagerOnFrameRendered(object? sender, FrameRenderedEventArgs args)
     {
         try
         {
-            _coreRenderer.PostRender(texture);
-            OnFrameRendered(new FrameRenderedEventArgs(texture, _surfaceManager.Surface));
+            OnFrameRendered(args);
         }
         catch (Exception e)
         {
@@ -99,17 +113,15 @@ internal class RenderService : IRenderService, IRenderer, IDisposable
         }
         finally
         {
-            _frameStopWatch.Stop();
             _frames++;
 
-            if ((DateTime.Now - _lastFrameRateSample).TotalSeconds >= 1)
+            long now = Stopwatch.GetTimestamp();
+            if (Stopwatch.GetElapsedTime(_lastFrameRateSample, now).TotalSeconds >= 1)
             {
                 FrameRate = _frames;
                 _frames = 0;
-                _lastFrameRateSample = DateTime.Now;
+                _lastFrameRateSample = now;
             }
-
-            FrameTime = _frameStopWatch.Elapsed;
 
             LogUpdateExceptions();
         }
@@ -165,26 +177,6 @@ internal class RenderService : IRenderService, IRenderer, IDisposable
         _updateExceptions.Clear();
     }
 
-    private void DeviceServiceOnDeviceProviderAdded(object? sender, DeviceProviderEventArgs e)
-    {
-        _surfaceManager.AddDevices(e.Devices.Where(d => d.IsEnabled));
-    }
-
-    private void DeviceServiceOnDeviceProviderRemoved(object? sender, DeviceProviderEventArgs e)
-    {
-        _surfaceManager.RemoveDevices(e.Devices);
-    }
-
-    private void DeviceServiceOnDeviceEnabled(object? sender, DeviceEventArgs e)
-    {
-        _surfaceManager.AddDevices(new List<ArtemisDevice> {e.Device});
-    }
-
-    private void DeviceServiceOnDeviceDisabled(object? sender, DeviceEventArgs e)
-    {
-        _surfaceManager.RemoveDevices(new List<ArtemisDevice> {e.Device});
-    }
-
     private void OnRenderSettingsChanged(object? sender, EventArgs e)
     {
         _surfaceManager.UpdateTargetFrameRate(_targetFrameRateSetting.Value);
@@ -232,13 +224,6 @@ internal class RenderService : IRenderService, IRenderer, IDisposable
             return;
         
         SetGraphicsContext();
-        _surfaceManager.AddDevices(_deviceService.EnabledDevices);
-        
-        _deviceService.DeviceProviderAdded += DeviceServiceOnDeviceProviderAdded;
-        _deviceService.DeviceProviderRemoved += DeviceServiceOnDeviceProviderRemoved;
-        _deviceService.DeviceEnabled += DeviceServiceOnDeviceEnabled;
-        _deviceService.DeviceDisabled += DeviceServiceOnDeviceDisabled;
-        
         IsPaused = false;
         _initialized = true;
     }

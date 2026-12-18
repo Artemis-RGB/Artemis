@@ -336,8 +336,15 @@ public sealed class Layer : RenderProfileElement
         }
 
         // LEDs
+        // Keep the LEDs of devices that are not available, each LED is stored once
+        HashSet<LedEntity> savedLeds = new(LedEntity.LedEntityComparer);
         LayerEntity.Leds.Clear();
-        SaveMissingLeds();
+        foreach (LedEntity missingLed in _missingLeds)
+        {
+            if (savedLeds.Add(missingLed))
+                LayerEntity.Leds.Add(missingLed);
+        }
+
         foreach (ArtemisLed artemisLed in Leds)
         {
             LedEntity ledEntity = new()
@@ -346,7 +353,8 @@ public sealed class Layer : RenderProfileElement
                 LedName = artemisLed.RgbLed.Id.ToString(),
                 PhysicalLayout = artemisLed.Device.DeviceType == RGBDeviceType.Keyboard ? (int) artemisLed.Device.PhysicalLayout : null
             };
-            LayerEntity.Leds.Add(ledEntity);
+            if (savedLeds.Add(ledEntity))
+                LayerEntity.Leds.Add(ledEntity);
         }
 
         // Adaption hints
@@ -812,27 +820,25 @@ public sealed class Layer : RenderProfileElement
             throw new ObjectDisposedException("Layer");
 
         List<ArtemisLed> leds = [];
+        List<LedEntity> missingLeds = [];
 
-        // Get the surface LEDs for this layer
+        // Get the surface LEDs for this layer, LEDs of devices that are not available are kept so saving doesn't lose them
         List<ArtemisLed> availableLeds = devices.SelectMany(d => d.Leds).ToList();
         foreach (LedEntity ledEntity in LayerEntity.Leds)
         {
-            ArtemisLed? match = availableLeds.FirstOrDefault(a => a.Device.Identifier == ledEntity.DeviceIdentifier &&
+            // Profiles from before RGB.NET 4 refer to devices by their legacy identifier, the next save stores the current one
+            ArtemisLed? match = availableLeds.FirstOrDefault(a => (a.Device.Identifier == ledEntity.DeviceIdentifier || a.Device.LegacyIdentifier == ledEntity.DeviceIdentifier) &&
                                                                   a.RgbLed.Id.ToString() == ledEntity.LedName);
-            if (match != null && !leds.Contains(match))
+            if (match == null)
+                missingLeds.Add(ledEntity);
+            else if (!leds.Contains(match))
                 leds.Add(match);
-            else
-                _missingLeds.Add(ledEntity);
         }
 
         _leds = leds;
+        _missingLeds = missingLeds;
         Leds = new ReadOnlyCollection<ArtemisLed>(_leds);
         CalculateRenderProperties();
-    }
-
-    private void SaveMissingLeds()
-    {
-        LayerEntity.Leds.AddRange(_missingLeds.Except(LayerEntity.Leds, LedEntity.LedEntityComparer));
     }
 
     #endregion

@@ -17,14 +17,23 @@ public sealed class TestPlugin : IDisposable
     private static readonly MethodInfo OnDisabled = typeof(PluginFeature).GetMethod("OnDisabled", BindingFlags.NonPublic | BindingFlags.Instance)!;
 
     private readonly List<PluginFeature> _features = [];
+    private readonly List<PluginFeature> _registeredFeatures = [];
 
-    public TestPlugin()
+    /// <summary>
+    ///     Creates a test plugin
+    /// </summary>
+    /// <param name="parentContainer">
+    ///     The container of the Artemis services, the plugin's container becomes a child of it like it does when Artemis loads
+    ///     a plugin. Without one, the plugin gets a container of its own and can't resolve Artemis services.
+    /// </param>
+    public TestPlugin(IContainer? parentContainer = null)
     {
         PluginInfo pluginInfo = new() {Guid = Guid.NewGuid(), Name = "Artemis.Core.Tests", Version = "1.0.0", Main = "Artemis.Core.Tests.dll"};
         Plugin = new Plugin(pluginInfo, new DirectoryInfo(AppContext.BaseDirectory), new PluginEntity {PluginGuid = pluginInfo.Guid}, false)
         {
             // Same rules as ArtemisBootstrapper and PluginManagementService
-            Container = new Container(rules => rules.WithConcreteTypeDynamicRegistrations().WithoutThrowOnRegisteringDisposableTransient())
+            Container = parentContainer?.CreateChild(newRules: parentContainer.Rules.WithConcreteTypeDynamicRegistrations())
+                        ?? new Container(rules => rules.WithConcreteTypeDynamicRegistrations().WithoutThrowOnRegisteringDisposableTransient())
         };
     }
 
@@ -32,6 +41,21 @@ public sealed class TestPlugin : IDisposable
     ///     Gets the underlying Artemis plugin
     /// </summary>
     public Plugin Plugin { get; }
+
+    /// <summary>
+    ///     Adds the feature to the plugin without enabling it, for features a test uses without their enable logic, such as a
+    ///     device provider whose devices the test creates itself. The feature is disposed with the plugin.
+    /// </summary>
+    public T RegisterFeature<T>(T feature) where T : PluginFeature
+    {
+        PluginFeatureInfo featureInfo = new(Plugin, null, feature);
+        feature.Plugin = Plugin;
+        feature.Info = featureInfo;
+        feature.Profiler = Plugin.GetProfiler(typeof(T).Name);
+        Plugin.AddFeature(featureInfo);
+        _registeredFeatures.Add(feature);
+        return feature;
+    }
 
     /// <summary>
     ///     Adds the feature to the plugin and enables it.
@@ -69,6 +93,9 @@ public sealed class TestPlugin : IDisposable
             feature.IsEnabled = false;
             OnDisabled.Invoke(feature, null);
         }
+
+        foreach (PluginFeature feature in _registeredFeatures)
+            feature.Dispose();
 
         Plugin.Container?.Dispose();
     }

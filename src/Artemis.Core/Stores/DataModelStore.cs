@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Artemis.Core.Modules;
 
 namespace Artemis.Core;
@@ -8,11 +9,12 @@ namespace Artemis.Core;
 internal class DataModelStore
 {
     private static readonly List<DataModelRegistration> Registrations = [];
+    private static readonly Lock RegistrationsLock = new();
 
     public static DataModelRegistration Add(DataModel dataModel)
     {
         DataModelRegistration registration;
-        lock (Registrations)
+        lock (RegistrationsLock)
         {
             if (Registrations.Any(r => r.DataModel == dataModel))
                 throw new ArtemisCoreException($"Data model store already contains data model '{dataModel.DataModelDescription}'");
@@ -27,7 +29,7 @@ internal class DataModelStore
 
     public static void Remove(DataModelRegistration registration)
     {
-        lock (Registrations)
+        lock (RegistrationsLock)
         {
             if (!Registrations.Contains(registration))
                 throw new ArtemisCoreException($"Data model store does not contain data model '{registration.DataModel.DataModelDescription}'");
@@ -41,7 +43,7 @@ internal class DataModelStore
 
     public static List<DataModelRegistration> GetAll()
     {
-        lock (Registrations)
+        lock (RegistrationsLock)
         {
             return [..Registrations];
         }
@@ -49,7 +51,7 @@ internal class DataModelStore
 
     public static DataModelRegistration? Get(string id)
     {
-        lock (Registrations)
+        lock (RegistrationsLock)
         {
             return Registrations.FirstOrDefault(d => d.PluginFeature.Id == id);
         }

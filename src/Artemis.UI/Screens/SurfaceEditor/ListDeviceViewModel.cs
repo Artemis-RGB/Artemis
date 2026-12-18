@@ -6,6 +6,7 @@ using Artemis.Core.Services;
 using Artemis.UI.Screens.Device;
 using Artemis.UI.Shared;
 using Artemis.UI.Shared.Services;
+using Artemis.UI.Shared.Utilities;
 using PropertyChanged.SourceGenerator;
 using ReactiveUI;
 using RGB.NET.Core;
@@ -20,6 +21,7 @@ public partial class ListDeviceViewModel : ViewModelBase
     private readonly IDeviceService _deviceService;
     [Notify] private SKColor _color;
     [Notify] private bool _isSelected;
+    [Notify] private DeviceStateDescription? _stateDescription;
 
     public ListDeviceViewModel(ArtemisDevice device, IWindowService windowService, IDeviceService deviceService)
     {
@@ -28,6 +30,7 @@ public partial class ListDeviceViewModel : ViewModelBase
 
         Device = device;
         Color = SKColor.FromHsv(Random.NextSingle() * 360, 95, 100);
+        StateDescription = DeviceStateDescription.For(device);
         DetectInput = ReactiveCommand.CreateFromTask(ExecuteDetectInput, this.WhenAnyValue(vm => vm.CanDetectInput));
     }
 
@@ -35,7 +38,15 @@ public partial class ListDeviceViewModel : ViewModelBase
 
     public ArtemisDevice Device { get; }
     public bool CanDetectInput => Device.DeviceType == RGBDeviceType.Keyboard || Device.DeviceType == RGBDeviceType.Mouse;
-    
+
+    /// <summary>
+    ///     Updates the state shown for the device, call it on the UI thread
+    /// </summary>
+    public void UpdateState()
+    {
+        StateDescription = DeviceStateDescription.For(Device);
+    }
+
     private async Task ExecuteDetectInput()
     {
         if (!CanDetectInput)

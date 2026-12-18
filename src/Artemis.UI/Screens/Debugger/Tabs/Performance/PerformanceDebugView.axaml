@@ -31,11 +31,66 @@
             <TextBlock Text="{CompiledBinding RenderHeight}" />
             <TextBlock Text=" - Renderer: " />
             <TextBlock Text="{CompiledBinding Renderer}" />
+            <TextBlock Text=" - Render time: " />
+            <TextBlock Text="{CompiledBinding RenderTime, StringFormat='{}{0:0.00} ms'}" />
+            <TextBlock Text=" - Frame time: " />
+            <TextBlock Text="{CompiledBinding FrameTime, StringFormat='{}{0:0.00} ms'}" />
+            <TextBlock Text=" - Skipped frames: " />
+            <TextBlock Text="{CompiledBinding SkippedFrames}" />
         </StackPanel>
 
 
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-            <ItemsControl ItemsSource="{CompiledBinding Items}" Margin="0 0 10 0" />
+            <StackPanel Margin="0 0 10 0">
+                <Border Classes="card-condensed" Margin="0 5">
+                    <StackPanel>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Classes="h5" Text="RGB.NET" />
+                                <TextBlock Classes="subtitle" TextWrapping="Wrap" Text="Measured by RGB.NET since this page was opened or reset. Write times are per device provider." />
+                            </StackPanel>
+                            <Button Grid.Column="1" VerticalAlignment="Top" Command="{CompiledBinding ResetMetrics}">Reset</Button>
+                        </Grid>
+
+                        <TextBlock Classes="subtitle" Text="Durations" Margin="10 10 0 0" />
+                        <DataGrid ItemsSource="{CompiledBinding Durations}"
+                                  CanUserSortColumns="True"
+                                  IsReadOnly="True"
+                                  AutoGenerateColumns="False"
+                                  CanUserReorderColumns="False"
+                                  CanUserResizeColumns="False"
+                                  Margin="10 5 10 10">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Binding="{CompiledBinding Name}" Header="Metric" />
+                                <DataGridTextColumn Binding="{CompiledBinding Source}" Header="Source" />
+                                <DataGridTextColumn Binding="{CompiledBinding Last}" Header="Last" />
+                                <DataGridTextColumn Binding="{CompiledBinding Min}" Header="Min" />
+                                <DataGridTextColumn Binding="{CompiledBinding Max}" Header="Max" />
+                                <DataGridTextColumn Binding="{CompiledBinding Average}" Header="Average" />
+                                <DataGridTextColumn Binding="{CompiledBinding Count}" Header="Count" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <TextBlock Classes="subtitle" Text="Counters" Margin="10 10 0 0" />
+                        <DataGrid ItemsSource="{CompiledBinding Counters}"
+                                  CanUserSortColumns="True"
+                                  IsReadOnly="True"
+                                  AutoGenerateColumns="False"
+                                  CanUserReorderColumns="False"
+                                  CanUserResizeColumns="False"
+                                  Margin="10 5 10 10">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Binding="{CompiledBinding Name}" Header="Metric" />
+                                <DataGridTextColumn Binding="{CompiledBinding Source}" Header="Source" />
+                                <DataGridTextColumn Binding="{CompiledBinding Total}" Header="Total" />
+                                <DataGridTextColumn Binding="{CompiledBinding PerSecond}" Header="Per second" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
+                <ItemsControl ItemsSource="{CompiledBinding Items}" />
+            </StackPanel>
         </ScrollViewer>
     </Grid>
 

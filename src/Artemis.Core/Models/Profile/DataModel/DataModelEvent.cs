@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Artemis.Core.Modules;
 
 namespace Artemis.Core;
@@ -10,6 +11,7 @@ namespace Artemis.Core;
 /// </summary>
 public class DataModelEvent<T> : IDataModelEvent where T : DataModelEventArgs
 {
+    private readonly Lock _historyLock = new();
     private bool _trackHistory;
 
     /// <summary>
@@ -55,7 +57,7 @@ public class DataModelEvent<T> : IDataModelEvent where T : DataModelEventArgs
         TriggerCount++;
 
         if (TrackHistory)
-            lock (EventArgumentsHistory)
+            lock (_historyLock)
             {
                 if (EventArgumentsHistory.Count == 20)
                     EventArgumentsHistory.Dequeue();
@@ -131,6 +133,7 @@ public class DataModelEvent<T> : IDataModelEvent where T : DataModelEventArgs
 /// </summary>
 public class DataModelEvent : IDataModelEvent
 {
+    private readonly Lock _historyLock = new();
     private bool _trackHistory;
 
     /// <summary>
@@ -174,7 +177,7 @@ public class DataModelEvent : IDataModelEvent
         TriggerCount++;
 
         if (TrackHistory)
-            lock (EventArgumentsHistory)
+            lock (_historyLock)
             {
                 if (EventArgumentsHistory.Count == 20)
                     EventArgumentsHistory.Dequeue();

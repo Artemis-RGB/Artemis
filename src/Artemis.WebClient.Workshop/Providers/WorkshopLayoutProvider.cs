@@ -25,7 +25,7 @@ public class WorkshopLayoutProvider : ILayoutProvider
         if (layoutEntry == null)
             return null;
 
-        string layoutPath = Path.Combine(layoutEntry.GetReleaseDirectory().FullName, "layout.xml");
+        string layoutPath = layoutEntry.GetLayoutPath();
         if (!File.Exists(layoutPath))
             return null;
 

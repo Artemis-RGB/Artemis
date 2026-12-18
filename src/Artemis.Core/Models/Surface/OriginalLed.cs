@@ -9,11 +9,13 @@ internal class OriginalLed
         Id = source.Id;
         Location = source.Location;
         Size = source.Size;
-        CustomData = source.CustomData;
+        Shape = source.Shape;
+        ShapeData = source.ShapeData;
     }
 
     public LedId Id { get; set; }
     public Point Location { get; set; }
     public Size Size { get; set; }
-    public object? CustomData { get; set; }
+    public Shape Shape { get; set; }
+    public string? ShapeData { get; set; }
 }

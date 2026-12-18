@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using Artemis.Core.Events;
 using Artemis.Core.Internal;
 using Artemis.Storage.Entities.Profile.Nodes;
@@ -50,6 +51,7 @@ public abstract class NodeScript : CorePropertyChanged, INodeScript
     public string Description { get; }
 
     private readonly List<INode> _nodes = [];
+    private readonly Lock _nodesLock = new();
 
     /// <inheritdoc />
     public IEnumerable<INode> Nodes => new ReadOnlyCollection<INode>(_nodes);
@@ -123,7 +125,7 @@ public abstract class NodeScript : CorePropertyChanged, INodeScript
     /// <inheritdoc />
     public void Run()
     {
-        lock (_nodes)
+        lock (_nodesLock)
         {
             foreach (INode node in _nodes)
                 node.Reset();
@@ -135,7 +137,7 @@ public abstract class NodeScript : CorePropertyChanged, INodeScript
     /// <inheritdoc />
     public void AddNode(INode node)
     {
-        lock (_nodes)
+        lock (_nodesLock)
         {
             _nodes.Add(node);
         }
@@ -146,7 +148,7 @@ public abstract class NodeScript : CorePropertyChanged, INodeScript
     /// <inheritdoc />
     public void RemoveNode(INode node)
     {
-        lock (_nodes)
+        lock (_nodesLock)
         {
             if (!_nodes.Remove(node))
                 return;
@@ -161,7 +163,7 @@ public abstract class NodeScript : CorePropertyChanged, INodeScript
         NodeTypeStore.NodeTypeAdded -= NodeTypeStoreOnNodeTypeAdded;
         NodeTypeStore.NodeTypeRemoved -= NodeTypeStoreOnNodeTypeRemoved;
 
-        lock (_nodes)
+        lock (_nodesLock)
         {
             foreach (INode node in _nodes)
             {
@@ -179,7 +181,7 @@ public abstract class NodeScript : CorePropertyChanged, INodeScript
     /// <inheritdoc />
     public void Load()
     {
-        lock (_nodes)
+        lock (_nodesLock)
         {
             // Remove nodes no longer on the entity
             List<INode> removeNodes = _nodes.Where(n => Entity.Nodes.All(e => e.Id != n.Id)).ToList();

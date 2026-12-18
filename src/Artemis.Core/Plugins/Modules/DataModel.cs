@@ -5,6 +5,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reflection;
 using System.Text.Json.Serialization;
+using System.Threading;
 using Humanizer;
 
 namespace Artemis.Core.Modules;
@@ -16,6 +17,7 @@ public abstract class DataModel
 {
     private const StringComparison PathsStringComparison = StringComparison.OrdinalIgnoreCase;
     private readonly List<DataModelPath> _activePaths = [];
+    private readonly Lock _activePathsLock = new();
     private readonly HashSet<string> _activePathsHashSet = new(StringComparer.FromComparison(PathsStringComparison));
     private readonly Dictionary<string, DynamicChild> _dynamicChildren = new();
 
@@ -333,7 +335,7 @@ public abstract class DataModel
     /// </param>
     internal bool IsPropertyInUse(string path, bool includeChildren)
     {
-        lock (_activePaths)
+        lock (_activePathsLock)
         {
             // A child's path continues after a dot, matching on the text alone would also match a property that merely starts
             // with the same name (Integer and Integers)
@@ -345,7 +347,7 @@ public abstract class DataModel
 
     internal void AddDataModelPath(DataModelPath path)
     {
-        lock (_activePaths)
+        lock (_activePathsLock)
         {
             if (_activePaths.Any(p => ReferenceEquals(p, path)))
                 throw new ArtemisCoreException("Path already present on this data model, initialization done twice?");
@@ -361,7 +363,7 @@ public abstract class DataModel
 
     internal void RemoveDataModelPath(DataModelPath path)
     {
-        lock (_activePaths)
+        lock (_activePathsLock)
         {
             if (!_activePaths.Remove(path))
                 return;

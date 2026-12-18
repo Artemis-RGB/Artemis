@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
+using System.Threading;
 using Artemis.Core;
 using Artemis.Core.Modules;
 using Artemis.Core.Services;
@@ -23,6 +24,7 @@ public partial class DataModelDebugViewModel : ActivatableViewModelBase
     private readonly IDataModelUIService _dataModelUIService;
     private readonly IPluginManagementService _pluginManagementService;
     private readonly DispatcherTimer _updateTimer;
+    private readonly Lock _updateLock = new();
     private bool _isModuleFilterEnabled;
     private Module? _selectedModule;
     private bool _slowUpdates;
@@ -96,12 +98,13 @@ public partial class DataModelDebugViewModel : ActivatableViewModelBase
 
     private void Update()
     {
-        if (MainDataModel == null)
+        DataModelPropertiesViewModel? mainDataModel = MainDataModel;
+        if (mainDataModel == null)
             return;
 
-        lock (MainDataModel)
+        lock (_updateLock)
         {
-            MainDataModel.Update(_dataModelUIService, new DataModelUpdateConfiguration(true, false));
+            mainDataModel.Update(_dataModelUIService, new DataModelUpdateConfiguration(true, false));
         }
     }
 

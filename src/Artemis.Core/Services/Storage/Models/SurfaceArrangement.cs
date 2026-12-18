@@ -48,6 +48,34 @@ internal class SurfaceArrangement
         }
     }
 
+    /// <summary>
+    ///     Places devices that are new to the surface next to the devices already on it, without moving those. Each device
+    ///     type tries the places it would get in a full arrangement, as long as its anchor is on the surface and the place is
+    ///     free. Otherwise the devices go to the right of the surface. Without devices on the surface the new devices get a
+    ///     full arrangement.
+    /// </summary>
+    public void ArrangeNew(List<ArtemisDevice> newDevices, List<ArtemisDevice> existingDevices)
+    {
+        if (!newDevices.Any())
+            return;
+        if (!existingDevices.Any())
+        {
+            Arrange(newDevices);
+            return;
+        }
+
+        ArrangedDevices.Clear();
+        ArrangedDevices.AddRange(existingDevices);
+
+        foreach (SurfaceArrangementType surfaceArrangementType in Types)
+            surfaceArrangementType.ArrangeNew(newDevices);
+
+        // Types without a place of their own
+        List<ArtemisDevice> remaining = newDevices.Where(d => !ArrangedDevices.Contains(d)).ToList();
+        foreach (IGrouping<RGBDeviceType, ArtemisDevice> group in remaining.GroupBy(d => d.DeviceType))
+            new SurfaceArrangementType(this, group.Key, 1).PlaceRightOfSurface(group.ToList());
+    }
+
     internal static SurfaceArrangement GetDefaultArrangement(bool leftHanded)
     {
         SurfaceArrangement arrangement = new();

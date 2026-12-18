@@ -1,20 +1,81 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Artemis.Core.Services;
 using RGB.NET.Core;
 
 namespace Artemis.Core.DeviceProviders;
 
 /// <inheritdoc />
 /// <summary>
-///     Allows you to implement and register your own device provider
+///     Allows you to implement and register your own device provider.
+///     <para>
+///         Every time the feature is enabled, Artemis creates a new RGB.NET provider through
+///         <see cref="CreateRgbDeviceProvider" />, starts it and adds its devices. Disabling the feature removes the devices
+///         and stops and disposes the RGB.NET provider again. <see cref="PluginFeature.Enable" /> runs before the RGB.NET
+///         provider is created and <see cref="PluginFeature.Disable" /> after it is disposed, overriding them is optional.
+///     </para>
 /// </summary>
 public abstract class DeviceProvider : PluginFeature
 {
+    // Enabling, disabling and restarting one at a time
+    private readonly Lock _lifecycleLock = new();
+
     /// <summary>
-    ///     The RGB.NET device provider backing this Artemis device provider
+    ///     Gets the RGB.NET device provider backing this Artemis device provider, or <see langword="null" /> while the feature
+    ///     is disabled
     /// </summary>
-    public abstract IRGBDeviceProvider RgbDeviceProvider { get; }
+    public IRGBDeviceProvider? RgbDeviceProvider { get; private set; }
+
+    /// <summary>
+    ///     Gets the state of the RGB.NET provider, <see cref="ProviderState.Stopped" /> while the feature is disabled.
+    ///     <para>
+    ///         A provider that couldn't connect when it started, for example because a vendor service isn't running, stays
+    ///         enabled as <see cref="ProviderState.Unavailable" /> while RGB.NET keeps trying to connect.
+    ///     </para>
+    /// </summary>
+    public ProviderState State => RgbDeviceProvider?.State ?? ProviderState.Stopped;
+
+    /// <summary>
+    ///     Gets the problem that keeps the RGB.NET provider from being <see cref="ProviderState.Ready" />, if any.
+    /// </summary>
+    public ProviderProblem? Problem => RgbDeviceProvider?.Problem;
+
+    /// <summary>
+    ///     Gets the problems the RGB.NET provider reported the last time it started, kept after the feature is disabled. A
+    ///     problem that keeps the provider from working at all, a missing SDK, denied access or an invalid configuration,
+    ///     fails enabling the feature.
+    /// </summary>
+    public IReadOnlyList<ProviderProblem> StartProblems
+    {
+        get;
+        internal set
+        {
+            field = value;
+            StartProblemsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    } = [];
+
+    /// <summary>
+    ///     Occurs when the <see cref="State" /> of the RGB.NET provider changes.
+    ///     <para>
+    ///         Raised on an RGB.NET thread. Handlers must be quick and must not wait for the device provider, post to the UI
+    ///         thread to update a view.
+    ///     </para>
+    /// </summary>
+    public event EventHandler<ProviderStateChangedEventArgs>? StateChanged;
+
+    /// <summary>
+    ///     Occurs when <see cref="StartProblems" /> changed, each time the RGB.NET provider started. That's after its
+    ///     <see cref="StateChanged" /> to <see cref="ProviderState.Ready" />, if it got that far.
+    ///     <para>
+    ///         Raised on the thread that enabled or restarted the device provider. Post to the UI thread to update a view.
+    ///     </para>
+    /// </summary>
+    public event EventHandler? StartProblemsChanged;
 
     /// <summary>
     ///     A boolean indicating whether this device provider detects the physical layout of connected keyboards.
@@ -49,42 +110,47 @@ public abstract class DeviceProvider : PluginFeature
     public bool RemoveExcessiveLedsSupported { get; protected set; } = true;
 
     /// <summary>
-    ///     Gets or sets a boolean indicating whether suspending the device provider is supported
-    /// </summary>
-    public bool SuspendSupported { get; protected set; }
-
-    /// <summary>
-    ///     Loads a layout for the specified device and wraps it in an <see cref="ArtemisLayout" />
+    ///     Loads a layout for the specified device from <c>Layouts/{Manufacturer}/{DeviceType}</c> in the plugin folder and
+    ///     wraps it in an <see cref="ArtemisLayout" />. The file is looked for in this order:
+    ///     <list type="number">
+    ///         <item>a JSON layout listing the USB ID of the device</item>
+    ///         <item><c>{name}.json</c>, which contains the variants of keyboards for other physical layouts</item>
+    ///         <item><c>{name}-{physical layout}.json</c> and <c>{name}-{physical layout}.xml</c>, for keyboards only</item>
+    ///         <item><c>{name}.xml</c></item>
+    ///         <item>a JSON layout listing the model of the device as its model or one of its other models</item>
+    ///     </list>
+    ///     The name is the one <see cref="GetDeviceLayoutName" /> returns.
     /// </summary>
     /// <param name="device">The device to load the layout for</param>
-    /// <returns>The resulting Artemis layout</returns>
+    /// <returns>
+    ///     The resulting Artemis layout. If there is no layout file it is invalid, with the path of <c>{name}.json</c> as its
+    ///     <see cref="ArtemisLayout.FilePath" />.
+    /// </returns>
     public virtual ArtemisLayout LoadLayout(ArtemisDevice device)
     {
-        string layoutDir = Path.Combine(Plugin.Directory.FullName, "Layouts");
-        string filePath = Path.Combine(
-            layoutDir,
-            device.RgbDevice.DeviceInfo.Manufacturer,
-            device.DeviceType.ToString(),
-            GetDeviceLayoutName(device)
-        );
-        return new ArtemisLayout(filePath);
+        return LoadLayout(device, Path.Combine(Plugin.Directory.FullName, "Layouts"));
     }
 
     /// <summary>
-    ///     Loads a layout from the user layout folder for the specified device and wraps it in an <see cref="ArtemisLayout" />
+    ///     Loads a layout from the user layout folder for the specified device and wraps it in an <see cref="ArtemisLayout" />,
+    ///     the file is looked for like <see cref="LoadLayout(ArtemisDevice)" /> does
     /// </summary>
     /// <param name="device">The device to load the layout for</param>
     /// <returns>The resulting Artemis layout</returns>
     public virtual ArtemisLayout LoadUserLayout(ArtemisDevice device)
     {
-        string layoutDir = Constants.LayoutsFolder;
-        string filePath = Path.Combine(
-            layoutDir,
-            device.RgbDevice.DeviceInfo.Manufacturer,
-            device.DeviceType.ToString(),
-            GetDeviceLayoutName(device)
-        );
-        return new ArtemisLayout(filePath);
+        return LoadLayout(device, Constants.LayoutsFolder);
+    }
+
+    private ArtemisLayout LoadLayout(ArtemisDevice device, string layoutsFolder)
+    {
+        IRGBDeviceInfo deviceInfo = device.RgbDevice.DeviceInfo;
+        string directory = Path.Combine(layoutsFolder, deviceInfo.Manufacturer, device.DeviceType.ToString());
+        string name = LayoutFileFinder.RemoveExtension(GetDeviceLayoutName(device));
+        string? physicalLayout = deviceInfo.DeviceType == RGBDeviceType.Keyboard ? device.PhysicalLayout.ToString().ToUpper() : null;
+
+        string? filePath = LayoutFileFinder.Find(directory, name, physicalLayout, deviceInfo.Model, deviceInfo.UsbId);
+        return new ArtemisLayout(filePath ?? Path.Combine(directory, name + ".json"));
     }
 
     /// <summary>
@@ -93,33 +159,222 @@ public abstract class DeviceProvider : PluginFeature
     ///         Note: Only called when <see cref="CanDetectLogicalLayout" /> is <see langword="true" />.
     ///     </para>
     /// </summary>
-    /// <param name="keyboard">The device to detect the layout for, always a keyboard</param>
-    public virtual string GetLogicalLayout(IKeyboard keyboard)
+    /// <param name="keyboard">The device to detect the layout for, always a device of the type <see cref="RGBDeviceType.Keyboard" /></param>
+    public virtual string GetLogicalLayout(IRGBDevice keyboard)
     {
         throw new NotImplementedException("Device provider does not support detecting logical layouts (don't call base.GetLogicalLayout())");
     }
 
     /// <summary>
     ///     Called when determining which file name to use when loading the layout of the specified
-    ///     <paramref name="device"></paramref>.
+    ///     <paramref name="device"></paramref>, see <see cref="LoadLayout(ArtemisDevice)" /> for the files that are tried
+    ///     with it.
     /// </summary>
     /// <param name="device">The device to determine the layout file name for.</param>
-    /// <returns>A file name, including an extension</returns>
+    /// <returns>
+    ///     A file name without an extension and, for keyboards, without the physical layout, by default the model of the
+    ///     device. A <c>.json</c> or <c>.xml</c> extension is ignored.
+    /// </returns>
     public virtual string GetDeviceLayoutName(ArtemisDevice device)
     {
         // Take out invalid file name chars, may not be perfect but neither are you
-        string fileName = Path.GetInvalidFileNameChars().Aggregate(device.RgbDevice.DeviceInfo.Model, (current, c) => current.Replace(c, '-'));
-        if (device.RgbDevice.DeviceInfo.DeviceType == RGBDeviceType.Keyboard)
-            fileName = $"{fileName}-{device.PhysicalLayout.ToString().ToUpper()}";
-
-        return fileName + ".xml";
+        return Path.GetInvalidFileNameChars().Aggregate(device.RgbDevice.DeviceInfo.Model, (current, c) => current.Replace(c, '-'));
     }
 
     /// <summary>
-    /// Called when the device provider is being suspended, like when the system is going to sleep.
-    /// Note: This will be called while the plugin is disabled.
+    ///     Called the first time a device is seen that Artemis has no settings for under its device ID. Return the
+    ///     identifiers Artemis may have stored the device under before RGB.NET 4, if they differ from
+    ///     <c>"{DeviceName}-{Manufacturer}-{Model}-{DeviceType}"</c> of its current device info, which Artemis tries first.
+    ///     <para>
+    ///         Artemis takes over the settings of the first identifier it has stored for this plugin and moves them to the
+    ///         device ID. Profiles referring to the device by that identifier keep their LEDs.
+    ///     </para>
     /// </summary>
-    public virtual void Suspend()
+    /// <param name="device">The RGB.NET device to return the legacy identifiers for</param>
+    /// <returns>The identifiers to try, most likely first</returns>
+    public virtual IEnumerable<string> GetLegacyIdentifiers(IRGBDevice device)
     {
+        return [];
+    }
+
+    /// <summary>
+    ///     Gets whether Artemis turns off the LEDs of this provider's devices before the provider stops: when the feature is
+    ///     disabled and when Artemis exits. Otherwise the devices keep the last colors they got, or the vendor software takes
+    ///     over. Disabled devices are left alone, and so are the devices when the provider restarts, see
+    ///     <see cref="RestartAsync" />.
+    /// </summary>
+    public virtual bool TurnOffLedsOnStop => false;
+
+    /// <summary>
+    ///     Called after Artemis released the control over the devices of this provider, like before the system goes to
+    ///     sleep or while the session is locked. RGB.NET already stopped writing the devices and handed them back to the
+    ///     vendor software if the provider can. Override it for anything else the vendor software needs.
+    /// </summary>
+    public virtual Task OnControlReleasedAsync()
+    {
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    ///     Called before Artemis takes back the control over the devices of this provider, like after the system woke up or
+    ///     the session was unlocked.
+    /// </summary>
+    public virtual Task OnControlResumingAsync()
+    {
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    ///     Creates the RGB.NET provider for this device provider. Called every time the feature is enabled, RGB.NET providers
+    ///     can't be started again once stopped. Pass the context's <see cref="DeviceProviderContext.LoggerFactory" /> to the
+    ///     provider and configure its options with <see cref="DeviceProviderContext.Configure{T}" />.
+    ///     <para>Don't start the provider, Artemis starts it and adds its devices.</para>
+    /// </summary>
+    /// <param name="context">The logger factory, time provider and plugin folder for the RGB.NET provider.</param>
+    /// <returns>A new RGB.NET provider that hasn't been started.</returns>
+    protected abstract IRGBDeviceProvider CreateRgbDeviceProvider(DeviceProviderContext context);
+
+    /// <inheritdoc />
+    public override void Enable()
+    {
+    }
+
+    /// <inheritdoc />
+    public override void Disable()
+    {
+    }
+
+    /// <summary>
+    ///     Stops the RGB.NET provider and starts a new one created by <see cref="CreateRgbDeviceProvider" />, like after
+    ///     settings that go into the RGB.NET provider's options changed. Await it from the settings handler instead of
+    ///     disabling and enabling the feature.
+    ///     <list type="bullet">
+    ///         <item>The devices are removed and added again, they keep their stored settings.</item>
+    ///         <item><see cref="PluginFeature.Enable" /> and <see cref="PluginFeature.Disable" /> aren't called.</item>
+    ///         <item>Does nothing while the feature is disabled.</item>
+    ///         <item>
+    ///             If the new RGB.NET provider can't start for a reason that fails enabling the feature too, the feature is
+    ///             disabled and the exception is thrown.
+    ///         </item>
+    ///     </list>
+    /// </summary>
+    protected Task RestartAsync()
+    {
+        return Task.Run(() =>
+        {
+            try
+            {
+                lock (_lifecycleLock)
+                {
+                    // Without a provider it's disabled, or about to be: IsEnabled changes after the provider stopped
+                    if (!IsEnabled || RgbDeviceProvider == null)
+                        return;
+
+                    // The devices come back right away, turning them off would only flash them
+                    StopRgbDeviceProvider(false);
+                    StartRgbDeviceProvider();
+                }
+            }
+            catch (Exception e)
+            {
+                Info.LoadException = e;
+                Plugin.Resolve<IPluginManagementService>().DisablePluginFeature(this, false);
+                throw;
+            }
+        });
+    }
+
+    internal override void InternalEnable()
+    {
+        Enable();
+        lock (_lifecycleLock)
+        {
+            StartRgbDeviceProvider();
+        }
+    }
+
+    internal override void InternalDisable()
+    {
+        if (!IsEnabled)
+            return;
+
+        try
+        {
+            lock (_lifecycleLock)
+            {
+                StopRgbDeviceProvider(TurnOffLedsOnStop);
+            }
+        }
+        finally
+        {
+            Disable();
+        }
+    }
+
+    // Lifecycle lock
+    private void StartRgbDeviceProvider()
+    {
+        DeviceService deviceService = GetDeviceService();
+        DeviceProviderContext context = new(
+            Plugin.Resolve<Microsoft.Extensions.Logging.ILoggerFactory>(),
+            TimeProvider.System,
+            Plugin.Directory
+        );
+
+        IRGBDeviceProvider rgbDeviceProvider = CreateRgbDeviceProvider(context);
+        rgbDeviceProvider.StateChanged += RgbDeviceProviderOnStateChanged;
+        RgbDeviceProvider = rgbDeviceProvider;
+        try
+        {
+            deviceService.AddDeviceProvider(this);
+        }
+        catch
+        {
+            RgbDeviceProvider = null;
+            DisposeRgbDeviceProvider(rgbDeviceProvider);
+            throw;
+        }
+    }
+
+    // Lifecycle lock
+    private void StopRgbDeviceProvider(bool turnOffLeds)
+    {
+        IRGBDeviceProvider? rgbDeviceProvider = RgbDeviceProvider;
+        if (rgbDeviceProvider == null)
+            return;
+
+        try
+        {
+            GetDeviceService().RemoveDeviceProvider(this, turnOffLeds);
+        }
+        finally
+        {
+            RgbDeviceProvider = null;
+            DisposeRgbDeviceProvider(rgbDeviceProvider);
+        }
+    }
+
+    private DeviceService GetDeviceService()
+    {
+        return Plugin.Resolve<IDeviceService>() as DeviceService
+               ?? throw new ArtemisPluginException(Plugin, "Device providers can only be enabled with Artemis' own device service");
+    }
+
+    private void DisposeRgbDeviceProvider(IRGBDeviceProvider rgbDeviceProvider)
+    {
+        try
+        {
+            // On the thread pool, so a caller on the UI thread can't deadlock the wait
+            Task.Run(() => rgbDeviceProvider.DisposeAsync().AsTask()).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            rgbDeviceProvider.StateChanged -= RgbDeviceProviderOnStateChanged;
+        }
+    }
+
+    private void RgbDeviceProviderOnStateChanged(object? sender, ProviderStateChangedEventArgs e)
+    {
+        StateChanged?.Invoke(this, e);
     }
 }

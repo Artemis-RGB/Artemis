@@ -4,12 +4,14 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Artemis.Core.Modules;
 using Artemis.Storage.Entities.Profile;
+using Artemis.Storage.Entities.Surface;
 using Artemis.Storage.Repositories.Interfaces;
 using Serilog;
 using SkiaSharp;
@@ -23,25 +25,32 @@ internal class ProfileService : IProfileService
     private readonly IProfileRepository _profileRepository;
     private readonly IPluginManagementService _pluginManagementService;
     private readonly IDeviceService _deviceService;
+    private readonly IDeviceRepository _deviceRepository;
+    private readonly PluginSetting<string> _exportKey;
     private readonly List<ArtemisKeyboardKeyEventArgs> _pendingKeyboardEvents = [];
     private readonly List<Exception> _renderExceptions = [];
     private readonly List<Exception> _updateExceptions = [];
 
     private DateTime _lastRenderExceptionLog;
     private DateTime _lastUpdateExceptionLog;
+    private volatile bool _ledsChanged;
 
     public ProfileService(ILogger logger,
         IProfileCategoryRepository profileCategoryRepository,
         IProfileRepository profileRepository,
         IPluginManagementService pluginManagementService,
         IInputService inputService,
-        IDeviceService deviceService)
+        IDeviceService deviceService,
+        IDeviceRepository deviceRepository,
+        ISettingsService settingsService)
     {
         _logger = logger;
         _profileCategoryRepository = profileCategoryRepository;
         _profileRepository = profileRepository;
         _pluginManagementService = pluginManagementService;
         _deviceService = deviceService;
+        _deviceRepository = deviceRepository;
+        _exportKey = settingsService.GetSetting("ProfileService.ExportKey", string.Empty);
 
         ProfileCategories = new ReadOnlyCollection<ProfileCategory>(_profileCategoryRepository.GetAll().Select(c => new ProfileCategory(c)).OrderBy(c => c.Order).ToList());
 
@@ -65,6 +74,13 @@ internal class ProfileService : IProfileService
     /// <inheritdoc />
     public void UpdateProfiles(double deltaTime)
     {
+        // Device changes only mark the LEDs as changed, they're applied here so they never change under a frame
+        if (_ledsChanged)
+        {
+            _ledsChanged = false;
+            ActiveProfilesPopulateLeds();
+        }
+
         // If there is a focus profile update only that, and only if UpdateFocusProfile is true
         if (FocusProfile != null)
         {
@@ -349,7 +365,10 @@ internal class ProfileService : IProfileService
     public async Task<Stream> ExportProfile(ProfileConfiguration profileConfiguration)
     {
         string configurationJson = CoreJson.Serialize(profileConfiguration.Entity.ProfileConfiguration);
-        string profileJson = CoreJson.Serialize(profileConfiguration.Entity.Profile);
+        // Device identifiers contain serial numbers, MAC addresses and device paths, which don't belong in a shared file
+        ProfileEntity profileEntity = CopyEntity(profileConfiguration.Entity.Profile);
+        ExportedDeviceIdentifiers.HashLeds(profileEntity, GetExportKey());
+        string profileJson = CoreJson.Serialize(profileEntity);
 
         MemoryStream archiveStream = new();
 
@@ -415,6 +434,7 @@ internal class ProfileService : IProfileService
         ProfileEntity? profileEntity = profileJson?.Deserialize<ProfileEntity>(Constants.JsonConvertSettings);
         if (profileEntity == null)
             throw new ArtemisCoreException("Could not import profile, failed to deserialize profile.json");
+        ExportedDeviceIdentifiers.RestoreLeds(profileEntity, GetExportKey(), GetKnownDeviceIdentifiers());
 
         // Assign a new GUID to make sure it is unique in case of a previous import of the same content
         if (makeUnique)
@@ -477,6 +497,31 @@ internal class ProfileService : IProfileService
         SaveProfileCategory(profile.Configuration.Category);
     }
 
+    private byte[] GetExportKey()
+    {
+        if (string.IsNullOrEmpty(_exportKey.Value))
+        {
+            _exportKey.Value = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+            _exportKey.Save();
+        }
+
+        return Convert.FromBase64String(_exportKey.Value);
+    }
+
+    private IEnumerable<string> GetKnownDeviceIdentifiers()
+    {
+        // Offline devices too, a profile may be imported while some of its devices are disconnected
+        foreach (DeviceEntity device in _deviceRepository.GetAll())
+        {
+            yield return device.Id;
+            if (device.LegacyId != null)
+                yield return device.LegacyId;
+        }
+
+        foreach (ArtemisDevice device in _deviceService.Devices)
+            yield return device.Identifier;
+    }
+
     private static T CopyEntity<T>(T entity)
     {
         return CoreJson.Deserialize<T>(CoreJson.Serialize(entity))!;
@@ -492,12 +537,13 @@ internal class ProfileService : IProfileService
     /// </summary>
     private void ActiveProfilesPopulateLeds()
     {
+        List<ArtemisDevice> devices = _deviceService.EnabledDevices.ToList();
         foreach (ProfileCategory profileCategory in ProfileCategories)
         {
             foreach (ProfileConfiguration profileConfiguration in profileCategory.ProfileConfigurations)
             {
                 if (profileConfiguration.Profile == null) continue;
-                profileConfiguration.Profile.PopulateLeds(_deviceService.EnabledDevices);
+                profileConfiguration.Profile.PopulateLeds(devices);
 
                 if (!profileConfiguration.Profile.IsFreshImport) continue;
                 _logger.Debug("Profile is a fresh import, adapting to surface - {profile}", profileConfiguration.Profile);
@@ -518,7 +564,7 @@ internal class ProfileService : IProfileService
 
     private void DeviceServiceOnLedsChanged(object? sender, EventArgs e)
     {
-        ActiveProfilesPopulateLeds();
+        _ledsChanged = true;
     }
 
     private void PluginManagementServiceOnPluginFeatureToggled(object? sender, PluginFeatureEventArgs e)

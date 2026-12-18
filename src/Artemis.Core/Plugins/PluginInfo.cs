@@ -132,7 +132,14 @@ public class PluginInfo : IPrerequisitesSubject
     /// Gets a boolean indicating whether this plugin is compatible with the current operating system and API version
     /// </summary>
     [JsonIgnore]
-    public bool IsCompatible => Platforms.MatchesCurrentOperatingSystem()  && MatchesMinimumVersion();
+    public bool IsCompatible => IncompatibilityReason == null;
+
+    /// <summary>
+    ///     Gets the reason this plugin can't be used with this version of Artemis on the current operating system, or
+    ///     <see langword="null" /> if it is compatible
+    /// </summary>
+    [JsonIgnore]
+    public string? IncompatibilityReason => GetIncompatibilityReason(Constants.CurrentVersion);
 
     /// <inheritdoc />
     [JsonIgnore]
@@ -147,6 +154,12 @@ public class PluginInfo : IPrerequisitesSubject
     /// </summary>
     [JsonIgnore]
     public Exception? LoadException { get; internal set; }
+
+    /// <summary>
+    ///     Gets or sets the reason the plugin's assemblies can't be used, if they were built against libraries Artemis replaced.
+    /// </summary>
+    [JsonIgnore]
+    internal string? AssemblyIncompatibilityReason { get; set; }
 
     [JsonIgnore]
     internal string PreferredPluginDirectory => $"{Main.Split(".dll")[0].Replace("/", "").Replace("\\", "")}-{Guid.ToString().Substring(0, 8)}";
@@ -163,13 +176,19 @@ public class PluginInfo : IPrerequisitesSubject
         return $"{Name} v{Version} - {Guid}";
     }
 
-    private bool MatchesMinimumVersion()
+    /// <summary>
+    ///     Gets the reason this plugin is incompatible with the current operating system, the given Artemis version or the
+    ///     libraries this version of Artemis comes with.
+    /// </summary>
+    /// <param name="currentVersion">The Artemis version to check against, usually <see cref="Constants.CurrentVersion" />.</param>
+    /// <returns>The reason, or <see langword="null" /> if the plugin is compatible.</returns>
+    internal string? GetIncompatibilityReason(string currentVersion)
     {
-        if (Constants.CurrentVersion == "local")
-            return true;
-
-        Version currentVersion = new(Constants.CurrentVersion);
-        return currentVersion >= MinimumVersion;
+        if (!Platforms.MatchesCurrentOperatingSystem())
+            return $"This plugin only supports the following operating system(s): {Platforms}";
+        if (!VersionUtilities.MeetsMinimumVersion(currentVersion, MinimumVersion))
+            return $"This plugin requires Artemis v{MinimumVersion} or later";
+        return AssemblyIncompatibilityReason;
     }
 
     /// <summary>

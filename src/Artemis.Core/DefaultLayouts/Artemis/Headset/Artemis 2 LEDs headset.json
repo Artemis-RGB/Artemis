@@ -1,0 +1,30 @@
+{
+  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.v2.schema.json",
+  "format": 2,
+  "name": "2 LEDs headset",
+  "description": "The default layout for headsets with 2 LEDs",
+  "author": "SpoinkyNL & Aureshion",
+  "vendor": "Artemis",
+  "model": "Artemis 2 LEDs headset",
+  "type": "Headset",
+  "w": 242,
+  "h": 233,
+  "unit": 1,
+  "image": "Headset.png",
+  "leds": [
+    {
+      "row": { "x": 15, "y": 125 },
+      "w": 64,
+      "h": 108,
+      "gap": 84,
+      "shape": " M0.246,0 L0.24,0.02 L0.974,0.938 L0.999,0.941 L0.916,0.965 L0.17,0.023z",
+      "leds": [
+        "Headset1",
+        {
+          "id": "Headset2",
+          "shape": " M0.741,-0.003 L0.755,0.012 L0.026,0.937 L0.003,0.939 L0.084,0.965 L0.833,0.027z"
+        }
+      ]
+    }
+  ]
+}

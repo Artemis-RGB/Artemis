@@ -4,7 +4,6 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Xml.Serialization;
 using Artemis.Core;
 using Artemis.UI.Screens.Device.Layout.LayoutProviders;
 using Artemis.UI.Shared;
@@ -12,6 +11,7 @@ using Artemis.UI.Shared.Services;
 using Artemis.UI.Shared.Services.Builders;
 using PropertyChanged.SourceGenerator;
 using ReactiveUI;
+using RGB.NET.Core;
 using RGB.NET.Layout;
 
 namespace Artemis.UI.Screens.Device.Layout;
@@ -57,64 +57,75 @@ public partial class DeviceLayoutTabViewModel : ActivatableViewModelBase
 
     public async Task ExportLayout()
     {
-        string fileName = Device.DeviceProvider.GetDeviceLayoutName(Device);
+        // Layouts are exported as JSON. A keyboard layout without variants for other physical layouts, like one converted from
+        // an XML layout or created from the device, only describes the physical layout the keyboard has now and is named after it
+        ArtemisLayout? layout = Device.Layout?.IsValid == true ? Device.Layout : null;
+        string fileName = GetLayoutName();
+        if (Device.RgbDevice.DeviceInfo.DeviceType == RGBDeviceType.Keyboard && (layout == null || layout.RgbLayout.Variants.IsEmpty))
+            fileName = $"{fileName}-{Device.PhysicalLayout.ToString().ToUpper()}";
+
         string layoutDir = Constants.LayoutsFolder;
-        string filePath = Path.Combine(
+        string directory = Path.Combine(
             layoutDir,
             Device.RgbDevice.DeviceInfo.Manufacturer,
-            Device.DeviceType.ToString(),
-            fileName
+            Device.DeviceType.ToString()
         );
-        if (!Directory.Exists(filePath))
-            Directory.CreateDirectory(filePath);
+        Directory.CreateDirectory(directory);
 
         string? result = await _windowService.CreateSaveFileDialog()
-            .HavingFilter(f => f.WithExtension("xml").WithName("Artemis layout"))
-            .WithDirectory(filePath)
-            .WithInitialFileName(fileName)
+            .HavingFilter(f => f.WithExtension("json").WithName("Artemis layout"))
+            .WithDirectory(directory)
+            .WithInitialFileName($"{fileName}.json")
             .ShowAsync();
 
         if (result == null)
             return;
 
-        ArtemisLayout? layout = Device.Layout;
-        if (layout?.IsValid == true)
-        {
-            string path = layout.FilePath;
-            File.Copy(path, result, true);
-        }
+        if (layout != null)
+            layout.Export(result);
         else
-        {
-            List<LedLayout> ledLayouts = Device.Leds.Select(x => new LedLayout
-            {
-                Id = x.RgbLed.Id.ToString(),
-                DescriptiveX = x.Rectangle.Left.ToString(),
-                DescriptiveY = x.Rectangle.Top.ToString(),
-                DescriptiveWidth = $"{x.Rectangle.Width}mm",
-                DescriptiveHeight = $"{x.Rectangle.Height}mm"
-            }).ToList();
-
-            DeviceLayout emptyLayout = new()
-            {
-                Author = "Artemis",
-                Type = Device.DeviceType,
-                Vendor = Device.RgbDevice.DeviceInfo.Manufacturer,
-                Model = Device.RgbDevice.DeviceInfo.Model,
-                Width = Device.Rectangle.Width,
-                Height = Device.Rectangle.Height,
-                InternalLeds = ledLayouts
-            };
-
-            XmlSerializer serializer = new(typeof(DeviceLayout));
-            await using StreamWriter writer = new(result);
-            serializer.Serialize(writer, emptyLayout);
-        }
+            DeviceLayoutSerializer.Save(CreateLayoutFromDevice(), result);
 
         _notificationService.CreateNotification()
             .WithMessage("Layout exported")
             .WithTimeout(TimeSpan.FromSeconds(5))
             .WithSeverity(NotificationSeverity.Success)
             .Show();
+    }
+
+    private string GetLayoutName()
+    {
+        // Plugins built before layouts could be JSON return the name with an extension
+        string name = Device.DeviceProvider.GetDeviceLayoutName(Device);
+        string extension = Path.GetExtension(name);
+        return extension.Equals(".xml", StringComparison.OrdinalIgnoreCase) || extension.Equals(".json", StringComparison.OrdinalIgnoreCase) ? name[..^extension.Length] : name;
+    }
+
+    /// <summary>
+    ///     Creates a layout of the device as it is now, without images
+    /// </summary>
+    private DeviceLayout CreateLayoutFromDevice()
+    {
+        return new DeviceLayout
+        {
+            Name = $"{Device.RgbDevice.DeviceInfo.Manufacturer} {Device.RgbDevice.DeviceInfo.Model}",
+            Author = "Artemis",
+            Type = Device.DeviceType,
+            Vendor = Device.RgbDevice.DeviceInfo.Manufacturer,
+            Model = Device.RgbDevice.DeviceInfo.Model,
+            Width = Device.Rectangle.Width,
+            Height = Device.Rectangle.Height,
+            Leds = [..Device.Leds.Select(l => new LedLayout
+            {
+                Id = l.RgbLed.Id.ToString(),
+                Shape = l.RgbLed.Shape,
+                ShapeData = l.RgbLed.ShapeData,
+                X = l.Rectangle.Left,
+                Y = l.Rectangle.Top,
+                Width = l.Rectangle.Width,
+                Height = l.Rectangle.Height
+            })]
+        };
     }
 
     public void ShowCopiedNotification()
