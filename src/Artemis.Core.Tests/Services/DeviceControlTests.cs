@@ -126,6 +126,28 @@ public class DeviceControlTests : ProfileServiceTestBase
         changes.ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task ADisabledDevice_IsNotWrittenWhenTheControlIsTakenBack()
+    {
+        TestDeviceProvider provider = AddDeviceProvider(TestLayouts.KeyboardAnsi, TestLayouts.SmallLedStrip);
+        ArtemisDevice keyboard = Devices.Devices.Single(d => d.DeviceType == RGBDeviceType.Keyboard);
+        ArtemisDevice strip = Devices.Devices.Single(d => d.DeviceType == RGBDeviceType.LedStripe);
+        Devices.DisableDevice(strip);
+        WaitForDeviceService();
+        DebugDeviceProvider rgbDeviceProvider = provider.LastRgbDeviceProvider!;
+        await Devices.ReleaseControlAsync();
+        WaitForState(keyboard, ArtemisDeviceState.Suspended);
+        rgbDeviceProvider.ClearWrites();
+
+        await Devices.ResumeControlAsync();
+        WaitForState(keyboard, ArtemisDeviceState.Connected);
+        RenderUntilWritten(rgbDeviceProvider, keyboard);
+        // Writing happens on RGB.NET's own threads, give a write of the strip the time to show up
+        Thread.Sleep(300);
+
+        rgbDeviceProvider.GetWrites(strip.RgbDevice.Id).ShouldBeEmpty();
+    }
+
     private void WaitForState(ArtemisDevice device, ArtemisDeviceState state)
     {
         Wait.Until(() => device.State == state, Timeout).ShouldBeTrue($"{device} didn't become {state}, it's {device.State}");

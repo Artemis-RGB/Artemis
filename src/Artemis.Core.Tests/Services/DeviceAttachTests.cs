@@ -10,8 +10,7 @@ namespace Artemis.Core.Tests.Services;
 
 /// <summary>
 ///     The device service attaches enabled devices to the surface and leaves disabled ones alone, so only enabled devices
-///     get written. A disabled device that disconnects and comes back as the same device is still written once by RGB.NET,
-///     that's left to a later change.
+///     get written. RGB.NET doesn't write devices that never got a frame either, also not when they come back.
 /// </summary>
 public class DeviceAttachTests : ServiceTestBase
 {
@@ -80,6 +79,26 @@ public class DeviceAttachTests : ServiceTestBase
         Devices.DisableDevice(strip);
         provider.LastRgbDeviceProvider!.ClearWrites();
 
+        strip.RgbDevice.Surface.ShouldBeNull();
+        RenderUntilWritten(provider, keyboard);
+        Writes(provider, strip).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ADisabledDevice_StaysDetachedAndIsNotWrittenWhenItDisconnectsAndComesBack()
+    {
+        TestDeviceProvider provider = AddDeviceProvider(TestLayouts.KeyboardAnsi, TestLayouts.SmallLedStrip);
+        (ArtemisDevice keyboard, ArtemisDevice strip) = GetDevices();
+        Devices.DisableDevice(strip);
+        DebugDeviceProvider rgbDeviceProvider = provider.LastRgbDeviceProvider!;
+
+        rgbDeviceProvider.SimulateDepart(strip.RgbDevice.Id);
+        Wait.Until(() => strip.RgbDevice.ConnectionState == DeviceConnectionState.Disconnected, Timeout).ShouldBeTrue();
+        provider.ReturnDevice(1);
+        Wait.Until(() => strip.RgbDevice.ConnectionState == DeviceConnectionState.Connected, Timeout).ShouldBeTrue();
+        WaitForDeviceService();
+
+        Devices.Devices.ShouldContain(strip);
         strip.RgbDevice.Surface.ShouldBeNull();
         RenderUntilWritten(provider, keyboard);
         Writes(provider, strip).ShouldBeEmpty();
