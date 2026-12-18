@@ -166,6 +166,68 @@ public class ArtemisLayoutImageTests : IDisposable
         new ArtemisLayout(_xmlPath).Image.ShouldBe(ImageUri("Keyboard.png"));
     }
 
+    [Fact]
+    public void ExportingAnXmlLayout_CreatesAJsonLayoutWithItsImages()
+    {
+        WriteImages("Keyboard.png", "Keys/A.png", "Keys/A_DE.png", "Keys/A_US.png");
+        string exportPath = Path.Combine(_folder, "Export", "Exported keyboard.json");
+
+        new ArtemisLayout(_xmlPath).Export(exportPath);
+
+        File.ReadAllText(exportPath).TrimStart().ShouldStartWith("{");
+        ArtemisLayout exported = new(exportPath);
+        exported.IsValid.ShouldBeTrue();
+        exported.Image.ShouldBe(new Uri(Path.Combine(_folder, "Export", "Keyboard.png"), UriKind.Absolute));
+        exported.GetImagePaths().ShouldBe(["Keyboard.png", "Keys/A.png", "Keys/A_DE.png", "Keys/A_US.png"], ignoreOrder: true);
+        exported.LogicalLayoutNames.ShouldBe(["DE", "US"], ignoreOrder: true);
+        foreach (string image in exported.GetImagePaths())
+            File.ReadAllText(Path.Combine(_folder, "Export", image)).ShouldBe(image);
+    }
+
+    [Fact]
+    public void ExportingALayout_LeavesOutImagesThatDoNotExist()
+    {
+        WriteImages("Keyboard.png", "Keys/A.png");
+        string exportPath = Path.Combine(_folder, "Export", "Exported keyboard.json");
+
+        new ArtemisLayout(_jsonPath).Export(exportPath);
+
+        File.Exists(Path.Combine(_folder, "Export", "Keys/A.png")).ShouldBeTrue();
+        File.Exists(Path.Combine(_folder, "Export", "Keys/A_DE.png")).ShouldBeFalse();
+        new ArtemisLayout(exportPath).GetImagePaths().ShouldContain("Keys/A_DE.png");
+    }
+
+    [Fact]
+    public void ExportingALayoutNextToItself_KeepsItsImages()
+    {
+        WriteImages("Keyboard.png", "Keys/A.png", "Keys/A_DE.png", "Keys/A_US.png");
+
+        new ArtemisLayout(_xmlPath).Export(Path.Combine(_folder, "Image keyboard.json"));
+
+        File.ReadAllText(Path.Combine(_folder, "Keys/A_US.png")).ShouldBe("Keys/A_US.png");
+        new ArtemisLayout(Path.Combine(_folder, "Image keyboard.json")).IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ExportingAnInvalidLayout_Throws()
+    {
+        string path = Path.Combine(_folder, "Broken keyboard.json");
+        File.WriteAllText(path, "{ \"name\": ");
+
+        Should.Throw<ArtemisCoreException>(() => new ArtemisLayout(path).Export(Path.Combine(_folder, "Export.json")));
+    }
+
+    // Image files that contain their own path, to tell copies apart
+    private void WriteImages(params string[] images)
+    {
+        foreach (string image in images)
+        {
+            string path = Path.Combine(_folder, image);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, image);
+        }
+    }
+
     private static ArtemisLedLayout ApplyAndGetLed(string layoutPath, string? logicalLayout)
     {
         using RenderHarness harness = new();

@@ -320,6 +320,34 @@ public class ArtemisLayout
             .Distinct(StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    ///     Saves the layout as a JSON layout, with its variants and the images of XML layouts converted, and copies the images
+    ///     it refers to next to it, at the same paths relative to the layout
+    /// </summary>
+    /// <remarks>Images that don't exist are left out, the layout still refers to them.</remarks>
+    /// <param name="path">The path of the JSON file to create</param>
+    public void Export(string path)
+    {
+        if (!IsValid)
+            throw new ArtemisCoreException($"Cannot export the layout {FilePath} because it isn't valid: {LoadError}");
+
+        string sourceDirectory = Path.GetDirectoryName(Path.GetFullPath(FilePath))!;
+        string targetDirectory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        Directory.CreateDirectory(targetDirectory);
+        DeviceLayoutSerializer.Save(RgbLayout, path);
+
+        foreach (string imagePath in GetImagePaths())
+        {
+            string source = Path.GetFullPath(Path.Combine(sourceDirectory, imagePath));
+            string target = Path.GetFullPath(Path.Combine(targetDirectory, imagePath));
+            if (!File.Exists(source) || string.Equals(source, target, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(source, target, true);
+        }
+    }
+
     /// <inheritdoc />
     public override string ToString()
     {

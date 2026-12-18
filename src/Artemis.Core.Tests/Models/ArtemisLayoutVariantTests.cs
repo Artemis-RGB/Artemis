@@ -161,6 +161,25 @@ public class ArtemisLayoutVariantTests : IDisposable
         layout.Image.ShouldNotBeNull().LocalPath.ShouldBe(Path.Combine(_folder, "Ansi.png"));
     }
 
+    [Fact]
+    public void ExportingALayout_KeepsItsVariants()
+    {
+        using RenderHarness harness = new();
+        ArtemisDevice keyboard = harness.AddDevice(TestLayouts.KeyboardIso);
+        keyboard.PhysicalLayout = KeyboardLayoutType.ISO;
+        ArtemisLayout layout = new(_layoutPath);
+        keyboard.ApplyLayout(layout, false, false);
+        string exportPath = Path.Combine(_folder, "Export", "Variant keyboard.json");
+
+        layout.Export(exportPath);
+
+        ArtemisLayout exported = new(exportPath);
+        exported.Leds.Select(l => l.RgbLayout.Id).ShouldBe(["Keyboard_A", "Keyboard_Enter", "Keyboard_Backslash"]);
+        exported.RgbLayout.Variants.Keys.ShouldBe([RGB.NET.Core.KeyboardLayoutType.ISO]);
+        keyboard.ApplyLayout(exported, false, false);
+        ShouldHaveTheIsoVariant(keyboard);
+    }
+
     // A layout with the image Ansi.png and an ISO variant with the provided image, or without images
     private string SaveLayoutWithImages(string? isoImage)
     {

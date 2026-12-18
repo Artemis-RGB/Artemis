@@ -1,12 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
-using System.Xml.Linq;
 using Artemis.Core;
 using Artemis.UI.Screens.Device.Layout.LayoutProviders;
 using Artemis.UI.Shared;
@@ -15,6 +12,7 @@ using Artemis.UI.Shared.Services.Builders;
 using PropertyChanged.SourceGenerator;
 using ReactiveUI;
 using RGB.NET.Core;
+using RGB.NET.Layout;
 
 namespace Artemis.UI.Screens.Device.Layout;
 
@@ -59,12 +57,11 @@ public partial class DeviceLayoutTabViewModel : ActivatableViewModelBase
 
     public async Task ExportLayout()
     {
-        // A layout is exported in its own format, one created from the device as XML. JSON layouts contain the variants for
-        // other physical layouts, XML layouts of keyboards have a file per physical layout
+        // Layouts are exported as JSON. A keyboard layout without variants for other physical layouts, like one converted from
+        // an XML layout or created from the device, only describes the physical layout the keyboard has now and is named after it
         ArtemisLayout? layout = Device.Layout?.IsValid == true ? Device.Layout : null;
-        string extension = layout != null && Path.GetExtension(layout.FilePath).Equals(".json", StringComparison.OrdinalIgnoreCase) ? "json" : "xml";
         string fileName = GetLayoutName();
-        if (extension == "xml" && Device.RgbDevice.DeviceInfo.DeviceType == RGBDeviceType.Keyboard)
+        if (Device.RgbDevice.DeviceInfo.DeviceType == RGBDeviceType.Keyboard && (layout == null || layout.RgbLayout.Variants.IsEmpty))
             fileName = $"{fileName}-{Device.PhysicalLayout.ToString().ToUpper()}";
 
         string layoutDir = Constants.LayoutsFolder;
@@ -76,23 +73,18 @@ public partial class DeviceLayoutTabViewModel : ActivatableViewModelBase
         Directory.CreateDirectory(directory);
 
         string? result = await _windowService.CreateSaveFileDialog()
-            .HavingFilter(f => f.WithExtension(extension).WithName("Artemis layout"))
+            .HavingFilter(f => f.WithExtension("json").WithName("Artemis layout"))
             .WithDirectory(directory)
-            .WithInitialFileName($"{fileName}.{extension}")
+            .WithInitialFileName($"{fileName}.json")
             .ShowAsync();
 
         if (result == null)
             return;
 
         if (layout != null)
-        {
-            File.Copy(layout.FilePath, result, true);
-        }
+            layout.Export(result);
         else
-        {
-            await using FileStream stream = File.Create(result);
-            await CreateLayoutFromDevice().SaveAsync(stream, SaveOptions.None, CancellationToken.None);
-        }
+            DeviceLayoutSerializer.Save(CreateLayoutFromDevice(), result);
 
         _notificationService.CreateNotification()
             .WithMessage("Layout exported")
@@ -110,29 +102,30 @@ public partial class DeviceLayoutTabViewModel : ActivatableViewModelBase
     }
 
     /// <summary>
-    ///     Creates an XML layout of the device as it is now. RGB.NET 4 can only save JSON layouts, which Artemis doesn't load yet.
+    ///     Creates a layout of the device as it is now, without images
     /// </summary>
-    private XDocument CreateLayoutFromDevice()
+    private DeviceLayout CreateLayoutFromDevice()
     {
-        static string Format(float value) => value.ToString(CultureInfo.InvariantCulture);
-
-        XElement leds = new("Leds", Device.Leds.Select(l => new XElement("Led",
-            new XAttribute("Id", l.RgbLed.Id),
-            new XElement("X", Format(l.Rectangle.Left)),
-            new XElement("Y", Format(l.Rectangle.Top)),
-            new XElement("Width", $"{Format(l.Rectangle.Width)}mm"),
-            new XElement("Height", $"{Format(l.Rectangle.Height)}mm")
-        )));
-
-        return new XDocument(new XElement("Device",
-            new XElement("Author", "Artemis"),
-            new XElement("Type", Device.DeviceType),
-            new XElement("Vendor", Device.RgbDevice.DeviceInfo.Manufacturer),
-            new XElement("Model", Device.RgbDevice.DeviceInfo.Model),
-            new XElement("Width", Format(Device.Rectangle.Width)),
-            new XElement("Height", Format(Device.Rectangle.Height)),
-            leds
-        ));
+        return new DeviceLayout
+        {
+            Name = $"{Device.RgbDevice.DeviceInfo.Manufacturer} {Device.RgbDevice.DeviceInfo.Model}",
+            Author = "Artemis",
+            Type = Device.DeviceType,
+            Vendor = Device.RgbDevice.DeviceInfo.Manufacturer,
+            Model = Device.RgbDevice.DeviceInfo.Model,
+            Width = Device.Rectangle.Width,
+            Height = Device.Rectangle.Height,
+            Leds = [..Device.Leds.Select(l => new LedLayout
+            {
+                Id = l.RgbLed.Id.ToString(),
+                Shape = l.RgbLed.Shape,
+                ShapeData = l.RgbLed.ShapeData,
+                X = l.Rectangle.Left,
+                Y = l.Rectangle.Top,
+                Width = l.Rectangle.Width,
+                Height = l.Rectangle.Height
+            })]
+        };
     }
 
     public void ShowCopiedNotification()
