@@ -42,7 +42,7 @@ public class DeviceProviderLayoutTests : IDisposable
     [Fact]
     public void LoadLayout_PrefersTheJsonLayoutWithVariantsOverTheXmlFileOfThePhysicalLayout()
     {
-        File.Copy(TestLayouts.KeyboardIso, Path.Combine(_folder, "Test keyboard-ISO.xml"));
+        File.Copy(TestLayouts.XmlKeyboardIso, Path.Combine(_folder, "Test keyboard-ISO.xml"));
         File.Copy(_deviceLayout, Path.Combine(_folder, "Test keyboard.json"));
 
         ArtemisLayout layout = _device.DeviceProvider.LoadLayout(_device);
@@ -54,8 +54,8 @@ public class DeviceProviderLayoutTests : IDisposable
     [Fact]
     public void LoadLayout_FindsTheXmlFileOfThePhysicalLayout()
     {
-        File.Copy(TestLayouts.KeyboardAnsi, Path.Combine(_folder, "Test keyboard-ANSI.xml"));
-        File.Copy(TestLayouts.KeyboardIso, Path.Combine(_folder, "Test keyboard-ISO.xml"));
+        File.Copy(TestLayouts.XmlKeyboardIso, Path.Combine(_folder, "Test keyboard-ANSI.xml"));
+        File.Copy(TestLayouts.XmlKeyboardIso, Path.Combine(_folder, "Test keyboard-ISO.xml"));
 
         ArtemisLayout layout = _device.DeviceProvider.LoadLayout(_device);
 
@@ -66,7 +66,7 @@ public class DeviceProviderLayoutTests : IDisposable
     [Fact]
     public void LoadLayout_UsesTheLayoutNameOfThePlugin_WithOrWithoutAnExtension()
     {
-        File.Copy(TestLayouts.KeyboardIso, Path.Combine(_folder, "Special keyboard-ISO.xml"));
+        File.Copy(TestLayouts.XmlKeyboardIso, Path.Combine(_folder, "Special keyboard-ISO.xml"));
         TestDeviceProvider provider = (TestDeviceProvider) _device.DeviceProvider;
 
         provider.LayoutName = _ => "Special keyboard-ISO";

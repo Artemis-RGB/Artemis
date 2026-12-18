@@ -14,7 +14,7 @@ namespace Artemis.Core.Tests.Services;
 public class NewDevicePlacementTests : ServiceTestBase
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
-    private static readonly string Headset = Path.Combine(AppContext.BaseDirectory, "DefaultLayouts", "Artemis", "Headset", "Artemis 4 LEDs headset.xml");
+    private static readonly string Headset = TestLayouts.Headset(4);
 
     private IDeviceService Devices => Resolve<IDeviceService>();
 

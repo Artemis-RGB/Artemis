@@ -72,7 +72,7 @@ public class ArtemisDeviceLayoutTests : RenderTestBase
         try
         {
             string path = Path.Combine(folder, "Metadata keyboard.xml");
-            File.WriteAllText(path, File.ReadAllText(TestLayouts.KeyboardIso)
+            File.WriteAllText(path, File.ReadAllText(TestLayouts.XmlKeyboardIso)
                 .Replace("<DeviceImage>L.png</DeviceImage>", "<DeviceImage>L.png</DeviceImage><Lighting>Rainbow</Lighting>")
                 .Replace("<LogicalLayouts>", "<Lighting>Rainbow</Lighting><LogicalLayouts>"));
             Keyboard.ApplyLayout(new ArtemisLayout(path), true, true);
@@ -94,7 +94,7 @@ public class ArtemisDeviceLayoutTests : RenderTestBase
     [Fact]
     public void ImagesInTheCustomDataOfXmlLayouts_AreNotPartOfTheMetadata()
     {
-        Keyboard.ApplyLayout(new ArtemisLayout(TestLayouts.KeyboardIso), true, true);
+        Keyboard.ApplyLayout(new ArtemisLayout(TestLayouts.XmlKeyboardIso), true, true);
 
         Keyboard.RgbDevice.LayoutMetadata.ShouldBeNull();
         Keyboard.RgbDevice.Leds.ShouldAllBe(l => l.LayoutMetadata == null);

@@ -15,7 +15,6 @@ namespace Artemis.Core.Tests.Services;
 public class DeviceRebindTests : ProfileServiceTestBase
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
-    private static readonly string HeadsetFolder = Path.Combine(AppContext.BaseDirectory, "DefaultLayouts", "Artemis", "Headset");
 
     private IDeviceService Devices => Resolve<IDeviceService>();
     private RGBSurface Surface => Resolve<IRenderService>().Surface;
@@ -52,7 +51,7 @@ public class DeviceRebindTests : ProfileServiceTestBase
         ReplaceAndWait(provider, 0, Headset(4), headset);
 
         // The default layout depends on the number of LEDs, so it's the layout of the new device
-        headset.Layout.ShouldNotBeNull().FilePath.ShouldEndWith("Artemis 4 LEDs headset.xml");
+        headset.Layout.ShouldNotBeNull().FilePath.ShouldEndWith("Artemis 4 LEDs headset.json");
         headset.RgbDevice.ColorCorrections.OfType<ScaleColorCorrection>().ShouldHaveSingleItem();
         headset.RgbDevice.Location.ShouldBe(new Point(100, 50));
         headset.RgbDevice.Rotation.Degrees.ShouldBe(90);
@@ -139,7 +138,7 @@ public class DeviceRebindTests : ProfileServiceTestBase
 
     private static string Headset(int leds)
     {
-        return Path.Combine(HeadsetFolder, leds == 1 ? "Artemis 1 LED headset.xml" : $"Artemis {leds} LEDs headset.xml");
+        return TestLayouts.Headset(leds);
     }
 
     private void ReplaceAndWait(TestDeviceProvider provider, int index, string layoutPath, ArtemisDevice device)

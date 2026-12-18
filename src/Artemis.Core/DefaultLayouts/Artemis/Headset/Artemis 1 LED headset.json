@@ -1,0 +1,24 @@
+{
+  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.v2.schema.json",
+  "format": 2,
+  "name": "1 LEDs headset",
+  "description": "The default layout for headsets with 1 LED",
+  "author": "SpoinkyNL & Aureshion",
+  "vendor": "Artemis",
+  "model": "Artemis 1 LED headset",
+  "type": "Headset",
+  "w": 242,
+  "h": 233,
+  "unit": 1,
+  "image": "Headset.png",
+  "leds": [
+    {
+      "id": "Headset1",
+      "x": 15,
+      "y": 125,
+      "w": 212,
+      "h": 108,
+      "shape": " M0.073,0.002 L0.073,0.015 L0.293,0.937 L0.3,0.946 L0.275,0.969 L0.048,0.025z M0.925,0.001 L0.925,0.012 L0.706,0.938 L0.697,0.941 L0.729,0.97 L0.95,0.021z"
+    }
+  ]
+}

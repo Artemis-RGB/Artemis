@@ -10,8 +10,8 @@ namespace Artemis.Core.Tests.Services;
 
 public class DeviceServiceTests : ServiceTestBase
 {
-    private static readonly string KeyboardTkl = Path.Combine(AppContext.BaseDirectory, "DefaultLayouts", "Artemis", "Keyboard", "Artemis TKL keyboard-ANSI.xml");
-    private static readonly string Headset = Path.Combine(AppContext.BaseDirectory, "DefaultLayouts", "Artemis", "Headset", "Artemis 4 LEDs headset.xml");
+    private static readonly string KeyboardTkl = TestLayouts.Keyboard("Artemis TKL keyboard");
+    private static readonly string Headset = TestLayouts.Headset(4);
 
     private IDeviceService Devices => Resolve<IDeviceService>();
 
@@ -64,9 +64,26 @@ public class DeviceServiceTests : ServiceTestBase
     }
 
     [Theory]
-    [InlineData("Artemis 1 LED headset.xml")]
-    [InlineData("Artemis 2 LEDs headset.xml")]
-    [InlineData("Artemis 4 LEDs headset.xml")]
+    [InlineData(KeyboardLayoutType.ANSI, null)]
+    [InlineData(KeyboardLayoutType.ISO, KeyboardLayoutType.ISO)]
+    [InlineData(KeyboardLayoutType.JIS, KeyboardLayoutType.ISO)]
+    public void TheDefaultKeyboardLayout_HasTheVariantOfThePhysicalLayout(KeyboardLayoutType physicalLayout, KeyboardLayoutType? variant)
+    {
+        AddDeviceProvider(TestLayouts.KeyboardAnsi);
+        ArtemisDevice keyboard = Devices.Devices.Single();
+
+        keyboard.PhysicalLayout = physicalLayout;
+        Devices.LoadDeviceLayout(keyboard);
+
+        keyboard.Layout.ShouldNotBeNull().FilePath.ShouldEndWith("Artemis L keyboard.json");
+        keyboard.Layout.Variant.ShouldBe(variant);
+        keyboard.Layout.Leds.Any(l => l.RgbLayout.Id == "Keyboard_NonUsBackslash").ShouldBe(variant == KeyboardLayoutType.ISO);
+    }
+
+    [Theory]
+    [InlineData("Artemis 1 LED headset.json")]
+    [InlineData("Artemis 2 LEDs headset.json")]
+    [InlineData("Artemis 4 LEDs headset.json")]
     public void EnablingADeviceProvider_GivesHeadsetsTheDefaultLayoutForTheirNumberOfLeds(string layoutFile)
     {
         AddDeviceProvider(Path.Combine(AppContext.BaseDirectory, "DefaultLayouts", "Artemis", "Headset", layoutFile));

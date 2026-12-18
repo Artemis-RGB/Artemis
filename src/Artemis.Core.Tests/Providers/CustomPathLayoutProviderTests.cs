@@ -24,7 +24,7 @@ public class CustomPathLayoutProviderTests : RenderTestBase
             DeviceLayoutSerializer.Save(iso!, path);
         }
         else
-            File.Copy(TestLayouts.KeyboardIso, path);
+            File.Copy(TestLayouts.XmlKeyboardIso, path);
 
         try
         {
