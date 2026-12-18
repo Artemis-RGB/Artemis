@@ -66,12 +66,36 @@ public class ArtemisDeviceLayoutTests : RenderTestBase
     [Fact]
     public void ClearingALayout_ResetsTheLayoutData()
     {
+        // The images in the custom data of XML layouts are converted, other custom data stays the metadata of the device and LEDs
+        string folder = Path.Combine(Path.GetTempPath(), "Artemis.Core.Tests", Guid.NewGuid().ToString());
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string path = Path.Combine(folder, "Metadata keyboard.xml");
+            File.WriteAllText(path, File.ReadAllText(TestLayouts.KeyboardIso)
+                .Replace("<DeviceImage>L.png</DeviceImage>", "<DeviceImage>L.png</DeviceImage><Lighting>Rainbow</Lighting>")
+                .Replace("<LogicalLayouts>", "<Lighting>Rainbow</Lighting><LogicalLayouts>"));
+            Keyboard.ApplyLayout(new ArtemisLayout(path), true, true);
+            Keyboard.RgbDevice.LayoutMetadata.ShouldNotBeNull();
+            Led(LedId.Keyboard_Escape).RgbLed.LayoutMetadata.ShouldNotBeNull();
+
+            Keyboard.ApplyLayout(null, false, false);
+
+            Keyboard.Layout.ShouldBeNull();
+            Keyboard.RgbDevice.LayoutMetadata.ShouldBeNull();
+            Keyboard.RgbDevice.Leds.ShouldAllBe(l => l.LayoutMetadata == null);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void ImagesInTheCustomDataOfXmlLayouts_AreNotPartOfTheMetadata()
+    {
         Keyboard.ApplyLayout(new ArtemisLayout(TestLayouts.KeyboardIso), true, true);
-        Keyboard.RgbDevice.LayoutMetadata.ShouldNotBeNull();
 
-        Keyboard.ApplyLayout(null, false, false);
-
-        Keyboard.Layout.ShouldBeNull();
         Keyboard.RgbDevice.LayoutMetadata.ShouldBeNull();
         Keyboard.RgbDevice.Leds.ShouldAllBe(l => l.LayoutMetadata == null);
     }

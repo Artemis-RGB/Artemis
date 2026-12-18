@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Xml.Linq;
 using RGB.NET.Core;
 using RGB.NET.Layout;
 using RgbKeyboardLayoutType = RGB.NET.Core.KeyboardLayoutType;
@@ -18,7 +19,7 @@ public class ArtemisLayout
     /// <summary>
     ///     Creates a new instance of the <see cref="ArtemisLayout" /> class
     /// </summary>
-    /// <param name="filePath">The path of the layout XML file</param>
+    /// <param name="filePath">The path of the layout file, JSON or XML</param>
     public ArtemisLayout(string filePath)
     {
         FilePath = filePath;
@@ -39,6 +40,12 @@ public class ArtemisLayout
     public bool IsValid { get; private set; }
 
     /// <summary>
+    ///     Gets the reason loading the layout failed, including the line for invalid files, or <see langword="null" /> if it was
+    ///     loaded
+    /// </summary>
+    public string? LoadError { get; private set; }
+
+    /// <summary>
     ///     Gets the image of the device
     /// </summary>
     public Uri? Image { get; private set; }
@@ -49,7 +56,9 @@ public class ArtemisLayout
     public List<ArtemisLedLayout> Leds { get; }
 
     /// <summary>
-    ///     Gets the RGB.NET device layout as it was loaded, including the variants for keyboards with other physical layouts
+    ///     Gets the RGB.NET device layout as it was loaded, including the variants for keyboards with other physical layouts.
+    ///     The images of XML layouts are converted to <see cref="DeviceLayout.Image" /> and <see cref="LedLayout.Images" />
+    ///     like JSON layouts have them.
     /// </summary>
     public DeviceLayout RgbLayout { get; private set; } = null!;
 
@@ -66,9 +75,12 @@ public class ArtemisLayout
     public KeyboardLayoutType? Variant { get; private set; }
 
     /// <summary>
-    ///     Gets the custom layout data embedded in the RGB.NET layout
+    ///     Gets the names of the logical layouts this layout has LED images for, like <c>US</c> or <c>DE</c>
     /// </summary>
-    public LayoutCustomDeviceData LayoutCustomDeviceData { get; private set; } = null!;
+    /// <remarks>
+    ///     Includes the logical layout of the default images of an XML layout, which the conversion doesn't keep by name.
+    /// </remarks>
+    public IReadOnlyList<string> LogicalLayoutNames { get; private set; } = [];
 
     /// <summary>
     ///     Gets a boolean indicating whether this layout is a default layout or not
@@ -225,40 +237,57 @@ public class ArtemisLayout
 
     private void LoadLayout()
     {
-        if (DeviceLayoutSerializer.TryLoad(FilePath, out DeviceLayout? deviceLayout, out _))
+        if (DeviceLayoutSerializer.TryLoad(FilePath, out DeviceLayout? deviceLayout, out LayoutError? error))
         {
-            RgbLayout = deviceLayout;
+            // XML layouts keep their images in custom data, the conversion turns them into the images JSON layouts have.
+            // Layouts without such custom data, like JSON layouts, stay as they are.
+            List<string> xmlLogicalLayoutNames = GetXmlLogicalLayoutNames(deviceLayout);
+            RgbLayout = LegacyLayoutConverter.Convert(deviceLayout);
             IsValid = true;
+            LogicalLayoutNames = xmlLogicalLayoutNames
+                .Concat(RgbLayout.Leds.Concat(RgbLayout.Variants.Values.SelectMany(v => v.Leds)).SelectMany(l => l.Images.Keys))
+                .Distinct()
+                .ToList();
         }
         else
         {
             RgbLayout = new DeviceLayout();
             IsValid = false;
+            LoadError = error.ToString();
         }
 
         ResolvedLayout = RgbLayout;
         if (IsValid)
             Leds.AddRange(RgbLayout.Leds.Select(l => new ArtemisLedLayout(this, l)));
 
-        LayoutCustomDeviceData = LayoutCustomDataReader.ReadDeviceData(RgbLayout.CustomData);
-        ApplyCustomDeviceData();
+        ApplyDeviceImage();
     }
 
-    private void ApplyCustomDeviceData()
+    private void ApplyDeviceImage()
     {
-        if (!IsValid)
+        if (!IsValid || string.IsNullOrWhiteSpace(RgbLayout.Image))
         {
             Image = null;
             return;
         }
 
-        // XML layouts have their image in the custom data, JSON layouts in the layout itself
         Uri layoutDirectory = new(Path.GetDirectoryName(FilePath)! + "/", UriKind.Absolute);
-        string? image = LayoutCustomDeviceData.DeviceImage ?? RgbLayout.Image;
-        if (!string.IsNullOrWhiteSpace(image))
-            Image = new Uri(layoutDirectory, new Uri(image, UriKind.Relative));
-        else
-            Image = null;
+        Image = new Uri(layoutDirectory, new Uri(RgbLayout.Image, UriKind.Relative));
+    }
+
+    // The conversion keeps the images of the logical layout most LEDs have as their images without a name, the names of
+    // the logical layouts are read before
+    private static List<string> GetXmlLogicalLayoutNames(DeviceLayout layout)
+    {
+        return layout.Leds.Concat(layout.Variants.Values.SelectMany(v => v.Leds))
+            .Select(l => (l.CustomData as XElement)?.Element("LogicalLayouts"))
+            .OfType<XElement>()
+            .SelectMany(l => l.Elements("LogicalLayout"))
+            .Select(l => l.Attribute("Name")?.Value.Trim())
+            .OfType<string>()
+            .Where(n => n.Length > 0)
+            .Distinct()
+            .ToList();
     }
 
     private KeyboardLayoutType? GetVariant(KeyboardLayoutType physicalLayout)
@@ -268,6 +297,25 @@ public class ArtemisLayout
         if (physicalLayout is KeyboardLayoutType.JIS or KeyboardLayoutType.ABNT && RgbLayout.Variants.ContainsKey(RgbKeyboardLayoutType.ISO))
             return KeyboardLayoutType.ISO;
         return null;
+    }
+
+    /// <summary>
+    ///     Gets the paths of all images the layout refers to, relative to the layout file: the device image and the LED images,
+    ///     of every logical layout and every variant
+    /// </summary>
+    public IEnumerable<string> GetImagePaths()
+    {
+        if (!IsValid)
+            return [];
+
+        IEnumerable<LedLayout> leds = RgbLayout.Leds.Concat(RgbLayout.Variants.Values.SelectMany(v => v.Leds));
+        return new[] {RgbLayout.Image}
+            .Concat(RgbLayout.Images.Values)
+            .Concat(RgbLayout.Variants.Values.SelectMany(v => v.Images.Values.Prepend(v.Image)))
+            .Concat(leds.SelectMany(l => l.Images.Values.Prepend(l.Image)))
+            .OfType<string>()
+            .Where(i => !string.IsNullOrWhiteSpace(i))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
     }
 
     /// <inheritdoc />

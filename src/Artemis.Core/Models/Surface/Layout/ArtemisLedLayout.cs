@@ -15,14 +15,9 @@ public class ArtemisLedLayout
     {
         DeviceLayout = deviceLayout;
         RgbLayout = led;
-        LayoutCustomLedData = LayoutCustomDataReader.ReadLedData(led.CustomData);
 
-        // Until a device picks its logical layout, XML layouts show the image of their first logical layout and JSON layouts their default image
-        LayoutCustomLedDataLogicalLayout? defaultLogicalLayout = LayoutCustomLedData.LogicalLayouts?.FirstOrDefault();
-        if (defaultLogicalLayout != null)
-            ApplyImage(defaultLogicalLayout.Name, defaultLogicalLayout.Image);
-        else
-            ApplyImage(null, led.Image);
+        // Until a device picks its logical layout, the LED shows its default image
+        ApplyImage(null, led.Image);
     }
 
     /// <summary>
@@ -46,42 +41,25 @@ public class ArtemisLedLayout
     public Uri? Image { get; private set; }
 
     /// <summary>
-    ///     Gets the custom layout data embedded in the RGB.NET layout, which holds the images of XML layouts
+    ///     Gets the names of the logical layouts this LED has an image of its own for, other than its default image
     /// </summary>
-    public LayoutCustomLedData LayoutCustomLedData { get; }
-
-    /// <summary>
-    ///   Gets the logical layout names available for this LED
-    /// </summary>
+    /// <remarks>
+    ///     The logical layouts of the whole layout, including the one of the default images, are in
+    ///     <see cref="ArtemisLayout.LogicalLayoutNames" />.
+    /// </remarks>
     public IEnumerable<string> GetLogicalLayoutNames()
     {
-        if (LayoutCustomLedData.LogicalLayouts is {Count: > 0} logicalLayouts)
-            return logicalLayouts.Where(l => l.Name != null).Select(l => l.Name!);
         return RgbLayout.Images.Keys;
     }
 
-    internal void ApplyCustomLedData(ArtemisDevice artemisDevice)
+    internal void ApplyLogicalLayout(ArtemisDevice artemisDevice)
     {
+        // The image of the matching logical layout, else the default image
         string? logicalLayout = artemisDevice.LogicalLayout;
-
-        if (LayoutCustomLedData.LogicalLayouts is {Count: > 0} logicalLayouts)
-        {
-            // XML layouts: the matching logical layout, else the one without a name if the device has no logical layout, else the first one with a name
-            LayoutCustomLedDataLogicalLayout match = logicalLayouts
-                .OrderByDescending(l => l.Name == logicalLayout)
-                .ThenBy(l => l.Name == null)
-                .First();
-            ApplyImage(match.Name, match.Image);
-        }
-        else if (logicalLayout != null && RgbLayout.Images.TryGetValue(logicalLayout, out string? image))
-        {
-            // JSON layouts: the image of the matching logical layout, else the default image
+        if (logicalLayout != null && RgbLayout.Images.TryGetValue(logicalLayout, out string? image))
             ApplyImage(logicalLayout, image);
-        }
         else
-        {
             ApplyImage(null, RgbLayout.Image);
-        }
     }
 
     private void ApplyImage(string? logicalName, string? image)

@@ -19,7 +19,7 @@ public class ArtemisLed : CorePropertyChanged
         Device = device;
         // Matched by LED id like the layout is applied, which ignores the case and spaces around the id in the layout
         Layout = device.Layout?.Leds.FirstOrDefault(l => l.RgbLayout.LedId == led.Id);
-        Layout?.ApplyCustomLedData(Device);
+        Layout?.ApplyLogicalLayout(Device);
 
         CalculateRectangles();
     }

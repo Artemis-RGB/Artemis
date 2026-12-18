@@ -75,7 +75,7 @@ public partial class LayoutManageViewModel : RoutableScreen<WorkshopDetailParame
             // TODO: Fix cancelling without this workaround, currently navigation is stopped but the page still opens
             Dispatcher.UIThread.InvokeAsync(async () =>
             {
-                await _windowService.ShowConfirmContentDialog("Invalid layout", "The layout of the entry you're trying to manage is invalid.", "Go back", null);
+                await _windowService.ShowConfirmContentDialog("Invalid layout", "The layout of the entry you're trying to manage is invalid.\r\n" + Layout.LoadError, "Go back", null);
                 await Close();
             });
             return;

@@ -39,19 +39,9 @@ public class LayoutEntryUploadHandler : IEntryUploadHandler
             await using (FileStream layoutStream = File.OpenRead(source.Layout.FilePath))
                 await layoutStream.CopyToAsync(layoutArchiveStream, cancellationToken);
 
-            List<string> imagePaths = [];
-
-            // Add the layout image to the archive
-            CopyImage(layoutPath, source.Layout.LayoutCustomDeviceData.DeviceImage, archive, imagePaths);
-
-            // Add the LED images to the archive
-            foreach (ArtemisLedLayout ledLayout in source.Layout.Leds)
-            {
-                if (ledLayout.LayoutCustomLedData.LogicalLayouts == null)
-                    continue;
-                foreach (LayoutCustomLedDataLogicalLayout customData in ledLayout.LayoutCustomLedData.LogicalLayouts)
-                    CopyImage(layoutPath, customData.Image, archive, imagePaths);
-            }
+            // Add the device and LED images to the archive
+            foreach (string imagePath in source.Layout.GetImagePaths())
+                archive.CreateEntryFromFile(Path.Combine(layoutPath, imagePath), imagePath);
         }
 
         archiveStream.Seek(0, SeekOrigin.Begin);
@@ -87,7 +77,7 @@ public class LayoutEntryUploadHandler : IEntryUploadHandler
         RGBDeviceType deviceType = Enum.Parse<RGBDeviceType>(source.Layout.RgbLayout.Type.ToString(), true);
         KeyboardLayoutType physicalLayout = Enum.Parse<KeyboardLayoutType>(source.PhysicalLayout.ToString(), true);
 
-        List<string> logicalLayouts = source.Layout.Leds.SelectMany(l => l.GetLogicalLayoutNames()).Distinct().ToList();
+        IReadOnlyList<string> logicalLayouts = source.Layout.LogicalLayoutNames;
         if (logicalLayouts.Any())
         {
             return logicalLayouts.SelectMany(logicalLayout => source.LayoutInfo.Select(i => new LayoutInfoInput
@@ -110,15 +100,5 @@ public class LayoutEntryUploadHandler : IEntryUploadHandler
             DeviceType = deviceType,
             DeviceProvider = i.DeviceProviderId
         }).ToList();
-    }
-
-    private static void CopyImage(string layoutPath, string? imagePath, ZipArchive archive, List<string> imagePaths)
-    {
-        if (imagePath == null || imagePaths.Contains(imagePath))
-            return;
-
-        string fullPath = Path.Combine(layoutPath, imagePath);
-        archive.CreateEntryFromFile(fullPath, imagePath);
-        imagePaths.Add(imagePath);
     }
 }
