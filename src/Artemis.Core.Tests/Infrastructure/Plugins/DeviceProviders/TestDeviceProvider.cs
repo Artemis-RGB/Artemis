@@ -77,6 +77,20 @@ public class TestDeviceProvider : DeviceProvider
     public Func<ArtemisDevice, string>? LayoutName { get; set; }
 
     /// <summary>
+    ///     The logical layout <see cref="GetLogicalLayout" /> returns, like a plugin whose SDK reports it. Setting it makes the
+    ///     provider detect logical layouts
+    /// </summary>
+    public Func<IRGBDevice, string?>? LogicalLayouts
+    {
+        get;
+        set
+        {
+            field = value;
+            CanDetectLogicalLayout = value != null;
+        }
+    }
+
+    /// <summary>
     ///     Gets or sets whether Artemis turns off the LEDs before the provider stops, see <see cref="TurnOffLedsOnStop" />
     /// </summary>
     public bool TurnOffLeds { get; set; }
@@ -94,6 +108,12 @@ public class TestDeviceProvider : DeviceProvider
     public override IEnumerable<string> GetLegacyIdentifiers(IRGBDevice device)
     {
         return LegacyIdentifiers?.Invoke(device) ?? base.GetLegacyIdentifiers(device);
+    }
+
+    /// <inheritdoc />
+    public override string? GetLogicalLayout(IRGBDevice keyboard)
+    {
+        return LogicalLayouts?.Invoke(keyboard);
     }
 
     /// <inheritdoc />

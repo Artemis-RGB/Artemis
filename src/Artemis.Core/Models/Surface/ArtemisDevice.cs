@@ -644,8 +644,9 @@ public class ArtemisDevice : CorePropertyChanged
             PhysicalLayout = (KeyboardLayoutType) keyboardInfo.Layout;
         else
             PhysicalLayout = (KeyboardLayoutType) DeviceEntity.PhysicalLayout;
+        // A provider that can't tell the layout of this device leaves the one it had
         if (DeviceProvider.CanDetectLogicalLayout)
-            LogicalLayout = DeviceProvider.GetLogicalLayout(RgbDevice);
+            LogicalLayout = DeviceProvider.GetLogicalLayout(RgbDevice) ?? DeviceEntity.LogicalLayout;
         else
             LogicalLayout = DeviceEntity.LogicalLayout;
     }
