@@ -1,5 +1,6 @@
 using Artemis.Core.Tests.Infrastructure;
 using Artemis.Core.Tests.Infrastructure.Plugins.DeviceProviders;
+using Artemis.Core.Tests.Infrastructure.Plugins.LayerBrushes;
 using Artemis.Core.Tests.Infrastructure.Rendering;
 using RGB.NET.Core;
 using SkiaSharp;
@@ -118,6 +119,35 @@ public class RenderScaleTests
         foreach ((LedId led, SKColor color) in fills)
             frame.GetColor(keyboard, led).ShouldBeColor(color, 2, led.ToString());
         frame.GetColor(keyboard, LedId.Keyboard_S).ShouldBeColor(SKColors.Black);
+    }
+
+    [Theory]
+    [MemberData(nameof(RenderScales))]
+    public void Layer_FillsExactlyTheCanvasPixelsOfItsLeds(float renderScale)
+    {
+        // Layers clip to their LEDs without anti-aliasing, which only matches the anti-aliased result because the LED
+        // rectangles end on whole canvas pixels at every render scale
+        using RenderHarness harness = new(renderScale);
+        ArtemisDevice keyboard = harness.AddDevice(TestLayouts.KeyboardAnsi);
+        ArtemisLed[] leds = [keyboard.GetLed(LedId.Keyboard_A, false)!, keyboard.GetLed(LedId.Keyboard_Enter, false)!, keyboard.GetLed(LedId.Keyboard_Space, false)!];
+        Profile profile = harness.CreateProfile();
+        harness.AddLayer<SolidColorTestBrush>(profile.GetRootFolder(), leds);
+        profile = harness.SaveAndReload(profile);
+
+        using RenderFrame frame = harness.Render(profile, TimeSpan.FromSeconds(0.1));
+
+        foreach (ArtemisLed led in leds)
+        {
+            SKRect rect = led.AbsoluteRectangle;
+            int left = (int) (rect.Left * renderScale), top = (int) (rect.Top * renderScale);
+            int right = (int) (rect.Right * renderScale), bottom = (int) (rect.Bottom * renderScale);
+            for (int x = left - 1; x <= right; x++)
+            for (int y = top - 1; y <= bottom; y++)
+            {
+                bool inside = x >= left && x < right && y >= top && y < bottom;
+                frame.Canvas.GetPixel(x, y).ShouldBe(inside ? SKColors.Red : SKColors.Black, $"{led.RgbLed.Id} at {x},{y}");
+            }
+        }
     }
 
     [Fact]

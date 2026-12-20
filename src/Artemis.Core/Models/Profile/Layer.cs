@@ -473,10 +473,11 @@ public sealed class Layer : RenderProfileElement
         try
         {
             using SKAutoCanvasRestore _ = new(canvas);
-            canvas.Translate(Bounds.Left - basePosition.X, Bounds.Top - basePosition.Y);
-            using SKPath clipPath = new(Path);
-            clipPath.Transform(SKMatrix.CreateTranslation(Bounds.Left * -1, Bounds.Top * -1));
-            canvas.ClipPath(clipPath, SKClipOperation.Intersect, true);
+            // LED rectangles are snapped to whole canvas pixels, so the clip needs no anti-aliasing, which is most of the
+            // cost of clipping to a path with a rectangle per LED
+            canvas.Translate(-basePosition.X, -basePosition.Y);
+            canvas.ClipPath(Path, SKClipOperation.Intersect, false);
+            canvas.Translate(Bounds.Left, Bounds.Top);
             SKRectI layerBounds = SKRectI.Create(0, 0, Bounds.Width, Bounds.Height);
 
             // Apply blend mode and color
