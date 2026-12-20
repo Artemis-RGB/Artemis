@@ -28,6 +28,11 @@ internal class PluginSettingsFactory : IPluginSettingsFactory
             throw new ArtemisCoreException("PluginSettings can only be injected with the PluginInfo parameter provided " +
                                            "or into a class defined in a plugin assembly");
 
+        return CreatePluginSettings(plugin);
+    }
+
+    public PluginSettings CreatePluginSettings(Plugin plugin)
+    {
         lock (PluginSettingsLock)
         {
             PluginSettings? existingSettings = PluginSettings.FirstOrDefault(p => p.Plugin == plugin);
@@ -44,4 +49,5 @@ internal class PluginSettingsFactory : IPluginSettingsFactory
 internal interface IPluginSettingsFactory
 {
     PluginSettings CreatePluginSettings(Type type);
+    PluginSettings CreatePluginSettings(Plugin plugin);
 }

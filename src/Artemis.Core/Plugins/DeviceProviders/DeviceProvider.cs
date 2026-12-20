@@ -4,7 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Artemis.Core.DryIoc.Factories;
 using Artemis.Core.Services;
+using DryIoc;
 using RGB.NET.Core;
 
 namespace Artemis.Core.DeviceProviders;
@@ -23,6 +25,7 @@ public abstract class DeviceProvider : PluginFeature
 {
     // Enabling, disabling and restarting one at a time
     private readonly Lock _lifecycleLock = new();
+    private PluginSetting<bool>? _turnOffLedsOnStopSetting;
 
     /// <summary>
     ///     Gets the RGB.NET device provider backing this Artemis device provider, or <see langword="null" /> while the feature
@@ -206,8 +209,24 @@ public abstract class DeviceProvider : PluginFeature
     ///     disabled and when Artemis exits. Otherwise the devices keep the last colors they got, or the vendor software takes
     ///     over. Disabled devices are left alone, and so are the devices when the provider restarts, see
     ///     <see cref="RestartAsync" />.
+    ///     <para>
+    ///         The user decides it with <see cref="TurnOffLedsOnStopSetting" />, <see cref="TurnOffLedsOnStopDefault" /> is the
+    ///         value until then. Override it only if the plugin decides it itself, the setting does nothing then.
+    ///     </para>
     /// </summary>
-    public virtual bool TurnOffLedsOnStop => false;
+    public virtual bool TurnOffLedsOnStop => TurnOffLedsOnStopSetting?.Value ?? TurnOffLedsOnStopDefault;
+
+    /// <summary>
+    ///     Gets the setting the user turns <see cref="TurnOffLedsOnStop" /> on and off with in the plugin settings, stored with
+    ///     the settings of the plugin. <see langword="null" /> if the provider isn't part of a plugin Artemis loaded.
+    /// </summary>
+    public PluginSetting<bool>? TurnOffLedsOnStopSetting => _turnOffLedsOnStopSetting ??= CreateTurnOffLedsOnStopSetting();
+
+    /// <summary>
+    ///     Gets whether <see cref="TurnOffLedsOnStop" /> is on until the user changes it, <see langword="false" /> unless
+    ///     overridden.
+    /// </summary>
+    protected virtual bool TurnOffLedsOnStopDefault => false;
 
     /// <summary>
     ///     Called after Artemis released the control over the devices of this provider, like before the system goes to
@@ -316,6 +335,13 @@ public abstract class DeviceProvider : PluginFeature
     }
 
     // Lifecycle lock
+    private PluginSetting<bool>? CreateTurnOffLedsOnStopSetting()
+    {
+        // Without the Artemis services there are no settings, for example for a provider that isn't loaded as a plugin
+        IPluginSettingsFactory? settingsFactory = Plugin?.Container?.Resolve<IPluginSettingsFactory>(IfUnresolved.ReturnDefault);
+        return settingsFactory?.CreatePluginSettings(Plugin!).GetSetting($"TurnOffLedsOnStop.{GetType().Name}", TurnOffLedsOnStopDefault);
+    }
+
     private void StartRgbDeviceProvider()
     {
         DeviceService deviceService = GetDeviceService();

@@ -91,7 +91,8 @@ public class TestDeviceProvider : DeviceProvider
     }
 
     /// <summary>
-    ///     Gets or sets whether Artemis turns off the LEDs before the provider stops, see <see cref="TurnOffLedsOnStop" />
+    ///     Gets or sets whether Artemis turns off the LEDs before the provider stops until the setting is changed, see
+    ///     <see cref="DeviceProvider.TurnOffLedsOnStop" />
     /// </summary>
     public bool TurnOffLeds { get; set; }
 
@@ -102,7 +103,7 @@ public class TestDeviceProvider : DeviceProvider
     public TimeSpan? MinUpdateInterval { get; set; }
 
     /// <inheritdoc />
-    public override bool TurnOffLedsOnStop => TurnOffLeds;
+    protected override bool TurnOffLedsOnStopDefault => TurnOffLeds;
 
     /// <inheritdoc />
     public override IEnumerable<string> GetLegacyIdentifiers(IRGBDevice device)

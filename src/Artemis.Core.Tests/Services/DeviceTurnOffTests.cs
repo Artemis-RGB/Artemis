@@ -2,6 +2,7 @@
 using Artemis.Core.Tests.Infrastructure;
 using Artemis.Core.Tests.Infrastructure.Plugins.DeviceProviders;
 using Artemis.Core.Tests.Infrastructure.Services;
+using Artemis.Storage.Repositories.Interfaces;
 using RGB.NET.Core;
 using RGB.NET.Devices.Debug;
 using SkiaSharp;
@@ -47,6 +48,34 @@ public class DeviceTurnOffTests : ServiceTestBase
         DisableFeature(provider);
 
         LastWritesShouldBe(rgbDeviceProvider, keyboard, SKColors.Red);
+    }
+
+    [Fact]
+    public void TurningLedsOffInTheSettings_TurnsThemOffWhenTheProviderStops()
+    {
+        TestDeviceProvider provider = AddDeviceProvider(new TestDeviceProvider {MinUpdateInterval = RateLimit}, TestLayouts.KeyboardAnsi);
+        ArtemisDevice keyboard = Devices.Devices.Single();
+        DebugDeviceProvider rgbDeviceProvider = provider.LastRgbDeviceProvider!;
+        using IDisposable red = LightUp(rgbDeviceProvider, keyboard);
+
+        provider.TurnOffLedsOnStopSetting!.Value = true;
+        DisableFeature(provider);
+
+        LastWritesShouldBe(rgbDeviceProvider, keyboard, SKColors.Black);
+    }
+
+    [Fact]
+    public void TheSetting_IsStoredWithTheSettingsOfThePlugin()
+    {
+        TestDeviceProvider provider = AddDeviceProvider(new TestDeviceProvider {TurnOffLeds = true}, TestLayouts.KeyboardAnsi);
+
+        PluginSetting<bool> setting = provider.TurnOffLedsOnStopSetting!;
+        setting.Value.ShouldBeTrue();
+        setting.Value = false;
+        setting.Save();
+
+        Resolve<IPluginRepository>().GetSettingByNameAndGuid("TurnOffLedsOnStop.TestDeviceProvider", provider.Plugin.Guid)!.Value.ShouldBe("false");
+        provider.TurnOffLedsOnStop.ShouldBeFalse();
     }
 
     [Fact]

@@ -20,6 +20,12 @@
                         <avalonia:MaterialIcon Kind="Delete" />
                     </MenuItem.Icon>
                 </MenuItem>
+                <Separator IsVisible="{CompiledBinding CanTurnOffLeds}" />
+                <MenuItem Header="Turn off LEDs when stopping"
+                          ToggleType="CheckBox"
+                          IsChecked="{CompiledBinding TurnOffLedsOnStop, Mode=TwoWay}"
+                          IsVisible="{CompiledBinding CanTurnOffLeds}"
+                          ToolTip.Tip="Turns off the LEDs of the devices when the feature is disabled and when Artemis exits, instead of leaving the last colors" />
             </MenuFlyout>
         </Grid.ContextFlyout>
 
@@ -82,19 +88,25 @@
                 Enable feature
             </CheckBox>
 
-            <Button Classes="icon-button" Margin="5 0 0 0" IsVisible="{CompiledBinding CanInstallPrerequisites}">
+            <Button Classes="icon-button" Margin="5 0 0 0" IsVisible="{CompiledBinding HasMenu}">
                 <Button.Flyout>
                     <MenuFlyout Placement="Bottom" >
-                        <MenuItem Header="Install prerequisites" Command="{CompiledBinding InstallPrerequisites}">
+                        <MenuItem Header="Install prerequisites" Command="{CompiledBinding InstallPrerequisites}" IsVisible="{CompiledBinding CanInstallPrerequisites}">
                             <MenuItem.Icon>
                                 <avalonia:MaterialIcon Kind="CheckAll" />
                             </MenuItem.Icon>
                         </MenuItem>
-                        <MenuItem Header="Remove prerequisites" Command="{CompiledBinding RemovePrerequisites}">
+                        <MenuItem Header="Remove prerequisites" Command="{CompiledBinding RemovePrerequisites}" IsVisible="{CompiledBinding CanRemovePrerequisites}">
                             <MenuItem.Icon>
                                 <avalonia:MaterialIcon Kind="Delete" />
                             </MenuItem.Icon>
                         </MenuItem>
+                        <Separator IsVisible="{CompiledBinding ShowMenuSeparator}" />
+                        <MenuItem Header="Turn off LEDs when stopping"
+                                  ToggleType="CheckBox"
+                                  IsChecked="{CompiledBinding TurnOffLedsOnStop, Mode=TwoWay}"
+                                  IsVisible="{CompiledBinding CanTurnOffLeds}"
+                                  ToolTip.Tip="Turns off the LEDs of the devices when the feature is disabled and when Artemis exits, instead of leaving the last colors" />
                     </MenuFlyout>
                 </Button.Flyout>
                 <avalonia:MaterialIcon Kind="DotsVertical"></avalonia:MaterialIcon>

@@ -112,6 +112,33 @@ public partial class PluginFeatureViewModel : ActivatableViewModelBase
     public bool CanRemovePrerequisites => FeatureInfo.PlatformPrerequisites.Any(p => p.UninstallActions.Any());
     public bool IsPopupEnabled => CanInstallPrerequisites || CanRemovePrerequisites;
 
+    /// <summary>
+    ///     Gets whether the feature is a device provider whose LEDs can be turned off when it stops
+    /// </summary>
+    public bool CanTurnOffLeds => FeatureInfo.Instance is DeviceProvider {TurnOffLedsOnStopSetting: not null};
+
+    /// <summary>
+    ///     Gets or sets whether the LEDs of the device provider are turned off when it stops, saved right away. It's used the
+    ///     next time the provider stops
+    /// </summary>
+    public bool TurnOffLedsOnStop
+    {
+        get => FeatureInfo.Instance is DeviceProvider {TurnOffLedsOnStopSetting: { } setting} && setting.Value;
+        set
+        {
+            if (FeatureInfo.Instance is DeviceProvider {TurnOffLedsOnStopSetting: { } setting} && setting.Value != value)
+            {
+                setting.Value = value;
+                setting.Save();
+            }
+
+            this.RaisePropertyChanged();
+        }
+    }
+
+    public bool HasMenu => CanInstallPrerequisites || CanTurnOffLeds;
+    public bool ShowMenuSeparator => CanInstallPrerequisites && CanTurnOffLeds;
+
     public MaterialIconKind FeatureIcon
     {
         get
@@ -269,6 +296,12 @@ public partial class PluginFeatureViewModel : ActivatableViewModelBase
     private void PluginOnToggled(object? sender, EventArgs e)
     {
         this.RaisePropertyChanged(nameof(CanToggleEnabled));
+
+        // The feature is created when its plugin is enabled
+        this.RaisePropertyChanged(nameof(CanTurnOffLeds));
+        this.RaisePropertyChanged(nameof(TurnOffLedsOnStop));
+        this.RaisePropertyChanged(nameof(HasMenu));
+        this.RaisePropertyChanged(nameof(ShowMenuSeparator));
     }
     
     private async Task ShowFailureDialog(string action, string message)
