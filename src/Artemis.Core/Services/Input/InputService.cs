@@ -272,18 +272,7 @@ internal class InputService : IInputService
         if (UpdatePressedKeys(e.Device, e.Key, e.IsDown))
             return;
 
-        // Get the LED
-        bool foundLedId = InputKeyUtilities.TryGetLedIdFromKeyboardKey(e.Key, out LedId ledId);
-        // If we find a backslash but the keyboard is ISO, we need to use the non-US backslash.
-        // The scancode is the same, but the LED ID is different
-        if (ledId == LedId.Keyboard_Backslash && e.Device?.PhysicalLayout == KeyboardLayoutType.ISO)
-        {
-            ledId = LedId.Keyboard_NonUsTilde;
-        }
-
-        ArtemisLed? led = null;
-        if (foundLedId && e.Device != null)
-            led = e.Device.GetLed(ledId, true);
+        ArtemisLed? led = e.Device != null ? InputKeyUtilities.GetLedFromKeyboardKey(e.Device, e.Key, true) : null;
 
         // Create the UpDown event args because it can be used for every event
         ArtemisKeyboardKeyUpDownEventArgs eventArgs = new(e.Device, led, e.Key, keyboardModifierKey, e.IsDown);
