@@ -45,7 +45,7 @@ public abstract class PluginFeature : CorePropertyChanged, IDisposable
     public string Id => $"{GetType().FullName}-{Plugin.Guid.ToString().Substring(0, 8)}"; // Not as unique as a GUID but good enough and stays readable
 
     /// <summary>
-    ///     Gets the problem this feature reported about itself with <see cref="ReportProblem" />, if any. Cleared when the
+    ///     Gets the problem this feature reported about itself with <see cref="ReportProblem(string, string)" />, if any. Cleared when the
     ///     feature is disabled.
     /// </summary>
     public PluginFeatureProblem? ReportedProblem
@@ -110,7 +110,21 @@ public abstract class PluginFeature : CorePropertyChanged, IDisposable
     }
 
     /// <summary>
-    ///     Clears the problem reported with <see cref="ReportProblem" />, if any. Can be called from any thread.
+    ///     Reports the provided problem like <see cref="ReportProblem(string, string)" /> does, or clears the reported problem
+    ///     if it's <see langword="null" />. Handy for features that work out their problem in one place, for example from their
+    ///     settings.
+    /// </summary>
+    /// <param name="problem">The problem, or <see langword="null" /> if there is none (anymore)</param>
+    protected void ReportProblem(PluginFeatureProblem? problem)
+    {
+        if (problem == null)
+            ClearProblem();
+        else
+            ReportProblem(problem.Label, problem.Description);
+    }
+
+    /// <summary>
+    ///     Clears the problem reported with <see cref="ReportProblem(string, string)" />, if any. Can be called from any thread.
     /// </summary>
     protected void ClearProblem()
     {

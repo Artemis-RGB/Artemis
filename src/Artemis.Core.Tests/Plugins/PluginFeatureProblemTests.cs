@@ -55,6 +55,19 @@ public class PluginFeatureProblemTests : IDisposable
     }
 
     [Fact]
+    public void ReportingNull_ClearsTheProblem()
+    {
+        _feature.SetEnabled(true);
+
+        _feature.Report(new PluginFeatureProblem("Proxy not running", "Start the proxy."));
+        _feature.ReportedProblem.ShouldBe(new PluginFeatureProblem("Proxy not running", "Start the proxy."));
+
+        _feature.Report(null);
+        _feature.ReportedProblem.ShouldBeNull();
+        _changes.ShouldBe(2);
+    }
+
+    [Fact]
     public void ProblemsReportedWhileDisabled_AreIgnored()
     {
         _feature.Report("Proxy not running", "Start the proxy.");
@@ -122,6 +135,11 @@ public class PluginFeatureProblemTests : IDisposable
         public void Report(string label, string description)
         {
             ReportProblem(label, description);
+        }
+
+        public void Report(PluginFeatureProblem? problem)
+        {
+            ReportProblem(problem);
         }
 
         public void Clear()
