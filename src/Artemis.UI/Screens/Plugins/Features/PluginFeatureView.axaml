@@ -54,13 +54,13 @@
             <StackPanel Orientation="Horizontal"
                         Spacing="4"
                         Background="Transparent"
-                        IsVisible="{CompiledBinding ProviderStateDescription, Converter={x:Static ObjectConverters.IsNotNull}}"
-                        ToolTip.Tip="{CompiledBinding ProviderStateDescription.Description, FallbackValue={x:Null}}">
-                <avalonia:MaterialIcon Kind="{CompiledBinding ProviderStateDescription.Icon, FallbackValue=HelpCircleOutline}"
+                        IsVisible="{CompiledBinding StateDescription, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        ToolTip.Tip="{CompiledBinding StateDescription.Description, FallbackValue={x:Null}}">
+                <avalonia:MaterialIcon Kind="{CompiledBinding StateDescription.Icon, FallbackValue=HelpCircleOutline}"
                                        Width="14"
                                        Height="14"
                                        Foreground="{DynamicResource SystemFillColorCautionBrush}" />
-                <TextBlock Classes="subtitle" Text="{CompiledBinding ProviderStateDescription.Label, FallbackValue={x:Null}}" VerticalAlignment="Center" />
+                <TextBlock Classes="subtitle" Text="{CompiledBinding StateDescription.Label, FallbackValue={x:Null}}" VerticalAlignment="Center" />
             </StackPanel>
         </StackPanel>
 

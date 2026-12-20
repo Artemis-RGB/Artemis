@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Artemis.Storage.Entities.Plugins;
 
@@ -11,7 +12,8 @@ namespace Artemis.Core;
 public abstract class PluginFeature : CorePropertyChanged, IDisposable
 {
     private bool _isEnabled;
-
+    private readonly Lock _reportedProblemLock = new();
+    private PluginFeatureProblem? _reportedProblem;
 
     /// <summary>
     ///     Gets the plugin feature info related to this feature
@@ -42,6 +44,19 @@ public abstract class PluginFeature : CorePropertyChanged, IDisposable
     /// </summary>
     public string Id => $"{GetType().FullName}-{Plugin.Guid.ToString().Substring(0, 8)}"; // Not as unique as a GUID but good enough and stays readable
 
+    /// <summary>
+    ///     Gets the problem this feature reported about itself with <see cref="ReportProblem" />, if any. Cleared when the
+    ///     feature is disabled.
+    /// </summary>
+    public PluginFeatureProblem? ReportedProblem
+    {
+        get
+        {
+            lock (_reportedProblemLock)
+                return _reportedProblem;
+        }
+    }
+
     internal int AutoEnableAttempts { get; set; }
 
     internal PluginFeatureEntity Entity { get; set; } = null!; // Will be set right after construction
@@ -65,6 +80,42 @@ public abstract class PluginFeature : CorePropertyChanged, IDisposable
     ///     Occurs when the feature is disabled
     /// </summary>
     public event EventHandler? Disabled;
+
+    /// <summary>
+    ///     Occurs when <see cref="ReportedProblem" /> changed.
+    ///     <para>
+    ///         Raised on the thread that reported or cleared the problem, or that disabled the feature. Post to the UI thread
+    ///         to update a view.
+    ///     </para>
+    /// </summary>
+    public event EventHandler? ReportedProblemChanged;
+
+    /// <summary>
+    ///     Reports a problem of this feature, shown next to the feature on its plugin's page until it's cleared with
+    ///     <see cref="ClearProblem" /> or the feature is disabled. Replaces a problem reported before.
+    ///     <para>
+    ///         Use it for problems the user can do something about and Artemis can't tell on its own, such as software the
+    ///         feature needs that isn't installed or running. Can be called from any thread, is ignored while the feature is
+    ///         disabled.
+    ///     </para>
+    /// </summary>
+    /// <param name="label">A short label for a badge, for example "Proxy not running"</param>
+    /// <param name="description">One or two sentences explaining the problem and what the user can do about it</param>
+    protected void ReportProblem(string label, string description)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(label);
+        ArgumentException.ThrowIfNullOrWhiteSpace(description);
+
+        SetReportedProblem(new PluginFeatureProblem(label, description), onlyWhileEnabled: true);
+    }
+
+    /// <summary>
+    ///     Clears the problem reported with <see cref="ReportProblem" />, if any. Can be called from any thread.
+    /// </summary>
+    protected void ClearProblem()
+    {
+        SetReportedProblem(null, onlyWhileEnabled: false);
+    }
 
     /// <summary>
     ///     Releases the unmanaged resources used by the plugin feature and optionally releases the managed resources.
@@ -95,6 +146,21 @@ public abstract class PluginFeature : CorePropertyChanged, IDisposable
         Disabled?.Invoke(this, EventArgs.Empty);
     }
 
+    private void SetReportedProblem(PluginFeatureProblem? problem, bool onlyWhileEnabled)
+    {
+        // Under the lock so a problem reported while the feature is being disabled can't outlive the disable
+        lock (_reportedProblemLock)
+        {
+            if (onlyWhileEnabled && !IsEnabled)
+                return;
+            if (_reportedProblem == problem)
+                return;
+            _reportedProblem = problem;
+        }
+
+        ReportedProblemChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     internal void StartUpdateMeasure()
     {
         Profiler.StartMeasurement("Update");
@@ -123,6 +189,7 @@ public abstract class PluginFeature : CorePropertyChanged, IDisposable
                 // Even if disable failed, still leave it in a disabled state to avoid more issues
                 InternalDisable();
                 IsEnabled = false;
+                ClearProblem();
 
                 OnDisabled();
                 return;
@@ -160,6 +227,7 @@ public abstract class PluginFeature : CorePropertyChanged, IDisposable
             catch (Exception e)
             {
                 IsEnabled = false;
+                ClearProblem();
                 Info.LoadException = e;
                 throw;
             }

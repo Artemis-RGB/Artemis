@@ -31,7 +31,7 @@ public partial class PluginFeatureViewModel : ActivatableViewModelBase
     private readonly IPluginManagementService _pluginManagementService;
     private readonly IWindowService _windowService;
     [Notify] private bool _enabling;
-    [Notify] private DeviceProviderStateDescription? _providerStateDescription;
+    [Notify] private PluginFeatureStateDescription? _stateDescription;
     [Notify] private bool _canRescan;
 
     public PluginFeatureViewModel(PluginFeatureInfo pluginFeatureInfo,
@@ -74,19 +74,28 @@ public partial class PluginFeatureViewModel : ActivatableViewModelBase
                 FeatureInfo.Plugin.Disabled -= PluginOnToggled;
             }).DisposeWith(d);
 
-            if (FeatureInfo.Instance is DeviceProvider deviceProvider)
+            if (FeatureInfo.Instance is { } feature)
             {
-                // The state events are raised on RGB.NET threads, disabling stops the provider before IsEnabled changes
-                Observable.Merge(
-                        Observable.FromEventPattern<ProviderStateChangedEventArgs>(x => deviceProvider.StateChanged += x, x => deviceProvider.StateChanged -= x).Select(_ => Unit.Default),
-                        Observable.FromEventPattern(x => deviceProvider.StartProblemsChanged += x, x => deviceProvider.StartProblemsChanged -= x).Select(_ => Unit.Default),
-                        Observable.FromEventPattern<PluginFeatureEventArgs>(x => _pluginManagementService.PluginFeatureDisabled += x, x => _pluginManagementService.PluginFeatureDisabled -= x)
-                            .Where(e => e.EventArgs.PluginFeature == deviceProvider)
-                            .Select(_ => Unit.Default))
+                // Problems are reported from any thread and the state events are raised on RGB.NET threads, disabling stops
+                // the provider before IsEnabled changes
+                List<IObservable<Unit>> changes =
+                [
+                    Observable.FromEventPattern(x => feature.ReportedProblemChanged += x, x => feature.ReportedProblemChanged -= x).Select(_ => Unit.Default),
+                    Observable.FromEventPattern<PluginFeatureEventArgs>(x => _pluginManagementService.PluginFeatureDisabled += x, x => _pluginManagementService.PluginFeatureDisabled -= x)
+                        .Where(e => e.EventArgs.PluginFeature == feature)
+                        .Select(_ => Unit.Default)
+                ];
+                if (feature is DeviceProvider deviceProvider)
+                {
+                    changes.Add(Observable.FromEventPattern<ProviderStateChangedEventArgs>(x => deviceProvider.StateChanged += x, x => deviceProvider.StateChanged -= x).Select(_ => Unit.Default));
+                    changes.Add(Observable.FromEventPattern(x => deviceProvider.StartProblemsChanged += x, x => deviceProvider.StartProblemsChanged -= x).Select(_ => Unit.Default));
+                }
+
+                changes.Merge()
                     .ObserveOn(RxApp.MainThreadScheduler)
-                    .Subscribe(_ => UpdateProviderState(deviceProvider))
+                    .Subscribe(_ => UpdateState(feature))
                     .DisposeWith(d);
-                UpdateProviderState(deviceProvider);
+                UpdateState(feature);
             }
         });
     }
@@ -195,10 +204,10 @@ public partial class PluginFeatureViewModel : ActivatableViewModelBase
             _deviceService.RequestRescan(deviceProvider);
     }
 
-    private void UpdateProviderState(DeviceProvider deviceProvider)
+    private void UpdateState(PluginFeature feature)
     {
-        ProviderStateDescription = deviceProvider.IsEnabled ? DeviceProviderStateDescription.For(deviceProvider) : null;
-        CanRescan = deviceProvider.IsEnabled && deviceProvider.State == ProviderState.Ready;
+        StateDescription = feature.IsEnabled ? PluginFeatureStateDescription.For(feature) : null;
+        CanRescan = feature is DeviceProvider {IsEnabled: true, State: ProviderState.Ready};
     }
 
     private async Task ExecuteInstallPrerequisites()
