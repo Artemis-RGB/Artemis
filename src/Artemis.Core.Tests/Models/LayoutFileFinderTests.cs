@@ -80,6 +80,22 @@ public class LayoutFileFinderTests : IDisposable
     }
 
     [Fact]
+    public void Find_LeavesOutFilesOfOtherPhysicalLayoutsWhenSearchingKeyboards()
+    {
+        WriteLayout("Other keyboard-ISO.json", Model, usbIds: [UsbId]);
+
+        Find("ANSI", UsbId).ShouldBeNull();
+        Find("UNKNOWN", UsbId).ShouldBeNull();
+        Find("ISO", UsbId).ShouldBe(Path.Combine(_folder, "Other keyboard-ISO.json"));
+        Find("ISO").ShouldBe(Path.Combine(_folder, "Other keyboard-ISO.json"));
+
+        // Other devices don't have a physical layout, and names that only look like one count as names
+        Find(usbId: UsbId).ShouldBe(Path.Combine(_folder, "Other keyboard-ISO.json"));
+        WriteLayout("Other keyboard-2.json", Model);
+        Find("ANSI").ShouldBe(Path.Combine(_folder, "Other keyboard-2.json"));
+    }
+
+    [Fact]
     public void Find_TakesTheFirstFittingLayoutByFileName()
     {
         WriteLayout("B.json", Model);

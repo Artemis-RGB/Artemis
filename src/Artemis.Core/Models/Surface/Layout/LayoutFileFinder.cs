@@ -27,7 +27,8 @@ internal static class LayoutFileFinder
     ///         <item><c>{name}.xml</c></item>
     ///         <item>a JSON layout listing the model of the device as its model or one of its other models</item>
     ///     </list>
-    ///     Of several JSON layouts that fit, the first by file name wins.
+    ///     Of several JSON layouts that fit, the first by file name wins. For keyboards, files named for another physical
+    ///     layout like <c>{name}-ISO.json</c> for an ANSI keyboard are left out of the searches by USB ID and model.
     /// </summary>
     /// <param name="directory">The folder to look in</param>
     /// <param name="name">The file name of the layout, an extension is ignored</param>
@@ -40,7 +41,7 @@ internal static class LayoutFileFinder
         if (!Directory.Exists(directory))
             return null;
 
-        if (usbId is UsbId id && FindJson(directory, layout => layout.UsbIds.Contains(id)) is { } byUsbId)
+        if (usbId is UsbId id && FindJson(directory, physicalLayout, layout => layout.UsbIds.Contains(id)) is { } byUsbId)
             return byUsbId;
 
         name = RemoveExtension(name);
@@ -56,7 +57,7 @@ internal static class LayoutFileFinder
 
         if (string.IsNullOrWhiteSpace(model))
             return null;
-        return FindJson(directory, layout => string.Equals(layout.Model, model, StringComparison.OrdinalIgnoreCase) || layout.Models.Contains(model, StringComparer.OrdinalIgnoreCase));
+        return FindJson(directory, physicalLayout, layout => string.Equals(layout.Model, model, StringComparison.OrdinalIgnoreCase) || layout.Models.Contains(model, StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -71,16 +72,38 @@ internal static class LayoutFileFinder
             : name;
     }
 
-    private static string? FindJson(string directory, Func<DeviceLayout, bool> predicate)
+    private static string? FindJson(string directory, string? physicalLayout, Func<DeviceLayout, bool> predicate)
     {
         foreach (FileInfo file in new DirectoryInfo(directory).EnumerateFiles("*.json", JsonFiles).OrderBy(f => f.Name, StringComparer.Ordinal))
         {
+            if (IsForOtherPhysicalLayout(file, physicalLayout))
+                continue;
+
             DeviceLayout? layout = Load(file);
             if (layout != null && predicate(layout))
                 return file.FullName;
         }
 
         return null;
+    }
+
+    // A file named for one physical layout applies to keyboards of that physical layout only, like it did when they were
+    // found by name only. Others get the default layout instead of one with the wrong keys.
+    private static bool IsForOtherPhysicalLayout(FileInfo file, string? physicalLayout)
+    {
+        if (physicalLayout == null)
+            return false;
+
+        string name = Path.GetFileNameWithoutExtension(file.Name);
+        int separator = name.LastIndexOf('-');
+        if (separator < 0)
+            return false;
+
+        string suffix = name[(separator + 1)..];
+        return !suffix.Equals(physicalLayout, StringComparison.OrdinalIgnoreCase)
+               && Enum.TryParse(suffix, true, out KeyboardLayoutType type)
+               && type != KeyboardLayoutType.Unknown
+               && !int.TryParse(suffix, out _);
     }
 
     // Looking for a device loads every JSON layout of the folder, only files that changed since are loaded again
