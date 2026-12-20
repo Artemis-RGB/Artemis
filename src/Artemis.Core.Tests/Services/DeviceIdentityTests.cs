@@ -1,9 +1,11 @@
-﻿using Artemis.Core.Services;
+﻿using Artemis.Core.DryIoc.Factories;
+using Artemis.Core.Services;
 using Artemis.Core.Tests.Infrastructure.Plugins.DeviceProviders;
 using Artemis.Core.Tests.Infrastructure.Services;
 using Artemis.Storage.Entities.Surface;
 using Artemis.Storage.Repositories.Interfaces;
 using RGB.NET.Core;
+using Serilog.Events;
 
 namespace Artemis.Core.Tests.Services;
 
@@ -31,6 +33,40 @@ public class DeviceIdentityTests : ServiceTestBase
         (stored.IdKind, stored.LegacyId).ShouldBe((DeviceIdKind.DeviceId, null));
         (stored.Name, stored.Manufacturer, stored.Model, stored.DeviceType).ShouldBe((info.DeviceName, info.Manufacturer, info.Model, (int) RGBDeviceType.Keyboard));
         stored.LastSeen.ShouldNotBeNull().ShouldBeGreaterThanOrEqualTo(before);
+    }
+
+    [Fact]
+    public void AddedDevice_IsLoggedWithItsDeviceIdLegacyIdsAndModel()
+    {
+        AddDeviceProvider(TestLayouts.KeyboardAnsi);
+
+        ArtemisDevice keyboard = Devices.Devices.ShouldHaveSingleItem();
+        IRGBDeviceInfo info = keyboard.RgbDevice.DeviceInfo;
+        LogEvent logEvent = GetAddedDeviceLogEvents().ShouldHaveSingleItem();
+        logEvent.Level.ShouldBe(LogEventLevel.Information);
+        logEvent.Properties["DeviceId"].ToString().ShouldBe($"\"{keyboard.Identifier}\"");
+        logEvent.Properties["Model"].ToString().ShouldBe($"\"{info.Model}\"");
+        logEvent.Properties["LegacyIds"].ToString().ShouldBe($"[\"{keyboard.LegacyIdentifier}\"]");
+        logEvent.Properties["Settings"].ToString().ShouldBe("\"new\"");
+    }
+
+    [Fact]
+    public void AddedLegacyDevice_IsLoggedWithTheLegacyIdsOfItsDeviceProvider()
+    {
+        (TestDeviceProvider provider, string legacyId, _) = StoreAsLegacyDevice(d => d.X = 120);
+        provider.LegacyIdentifiers = _ => ["Old name"];
+
+        EnableFeature(provider);
+
+        LogEvent logEvent = GetAddedDeviceLogEvents().Last();
+        logEvent.Properties["LegacyIds"].ToString().ShouldBe($"[\"{legacyId}\", \"Old name\"]");
+        logEvent.Properties["Settings"].ToString().ShouldBe("\"stored\"");
+    }
+
+    private IEnumerable<LogEvent> GetAddedDeviceLogEvents()
+    {
+        TestLoggerFactory loggerFactory = (TestLoggerFactory) Resolve<IArtemisLoggerFactory>();
+        return loggerFactory.Events.Where(e => e.Properties.ContainsKey("DeviceId") && e.MessageTemplate.Text.Contains("added {DeviceName}"));
     }
 
     [Fact]

@@ -658,7 +658,13 @@ internal partial class DeviceService : IDeviceService, IDisposable
         ArtemisDevice device = GetArtemisDevice(rgbDevice, deviceProvider, deviceEntity, out bool isNew);
         if (isNew)
             newDevices.Add(device);
-        _logger.Debug("Device provider {deviceProvider} added {deviceName}", deviceProvider.GetType().Name, rgbDevice.DeviceInfo.DeviceName);
+
+        // Everything needed to tell how a device is identified from a log: its device ID, the legacy IDs its settings
+        // could have been stored under before RGB.NET 4 and the model RGB.NET reports
+        IRGBDeviceInfo info = rgbDevice.DeviceInfo;
+        _logger.Information("{DeviceProvider} added {DeviceName} ({Manufacturer} {Model}, {DeviceType}), device ID {DeviceId}, legacy IDs {LegacyIds}, {Settings} settings",
+            deviceProvider.GetType().Name, info.DeviceName, info.Manufacturer, info.Model, info.DeviceType, device.Identifier, GetLegacyIdentifiers(rgbDevice, deviceProvider),
+            isNew ? "new" : "stored");
         return device;
     }
 
