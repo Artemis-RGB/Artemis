@@ -26,6 +26,9 @@ public sealed class Layer : RenderProfileElement
     private LayerShape? _layerShape;
     private List<ArtemisLed> _leds = [];
     private List<LedEntity> _missingLeds = [];
+    private SKRegion? _clipRegion;
+    private SKPath? _clipRegionPath;
+    private SKMatrix _clipRegionMatrix;
 
     /// <summary>
     ///     Creates a new instance of the <see cref="Layer" /> class with the provided <paramref name="parent" />.
@@ -239,6 +242,7 @@ public sealed class Layer : RenderProfileElement
         _layerBrush?.Dispose();
         _general.Dispose();
         _transform.Dispose();
+        _clipRegion?.Dispose();
 
         base.Dispose(disposing);
     }
@@ -473,10 +477,8 @@ public sealed class Layer : RenderProfileElement
         try
         {
             using SKAutoCanvasRestore _ = new(canvas);
-            // LED rectangles are snapped to whole canvas pixels, so the clip needs no anti-aliasing, which is most of the
-            // cost of clipping to a path with a rectangle per LED
             canvas.Translate(-basePosition.X, -basePosition.Y);
-            canvas.ClipPath(Path, SKClipOperation.Intersect, false);
+            ClipToLeds(canvas, Path);
             canvas.Translate(Bounds.Left, Bounds.Top);
             SKRectI layerBounds = SKRectI.Create(0, 0, Bounds.Width, Bounds.Height);
 
@@ -521,6 +523,27 @@ public sealed class Layer : RenderProfileElement
         {
             layerPaint.DisposeSelfAndProperties();
         }
+    }
+
+    // LED rectangles are snapped to whole canvas pixels, so the clip needs no anti-aliasing. A region made of the LED
+    // rectangles clips a lot faster than a path with a rectangle per LED. Regions are in device pixels, so it's made from
+    // the path transformed like the canvas and kept until the LEDs or the canvas transformation change
+    private void ClipToLeds(SKCanvas canvas, SKPath path)
+    {
+        SKMatrix matrix = canvas.TotalMatrix;
+        if (_clipRegion == null || !ReferenceEquals(_clipRegionPath, path) || !_clipRegionMatrix.Equals(matrix))
+        {
+            using SKPath devicePath = new(path);
+            devicePath.Transform(matrix);
+            SKRect bounds = devicePath.Bounds;
+            using SKRegion clip = new(new SKRectI((int) MathF.Floor(bounds.Left), (int) MathF.Floor(bounds.Top), (int) MathF.Ceiling(bounds.Right), (int) MathF.Ceiling(bounds.Bottom)));
+            _clipRegion ??= new SKRegion();
+            _clipRegion.SetPath(devicePath, clip);
+            _clipRegionPath = path;
+            _clipRegionMatrix = matrix;
+        }
+
+        canvas.ClipRegion(_clipRegion);
     }
 
     private void RenderCopies(SKCanvas canvas, SKPointI basePosition)
