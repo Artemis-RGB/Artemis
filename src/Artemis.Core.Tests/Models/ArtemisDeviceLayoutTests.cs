@@ -2,6 +2,7 @@
 using Artemis.Core.Tests.Infrastructure.Plugins.DeviceProviders;
 using Artemis.Core.Tests.Infrastructure.Rendering;
 using RGB.NET.Core;
+using RGB.NET.Layout;
 using SkiaSharp;
 
 namespace Artemis.Core.Tests.Models;
@@ -22,6 +23,33 @@ public class ArtemisDeviceLayoutTests : RenderTestBase
 
         Led(LedId.Keyboard_A).RgbLed.ShouldBeSameAs(a);
         Led(LedId.Keyboard_Enter).RgbLed.ShouldBeSameAs(enter);
+    }
+
+    [Fact]
+    public void ApplyingALayout_TakesTheDeviceSizeAsItIs()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "Artemis.Core.Tests", Guid.NewGuid() + ".json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        try
+        {
+            DeviceLayoutSerializer.Save(new DeviceLayout
+            {
+                Type = RGBDeviceType.Keyboard,
+                Vendor = "Artemis",
+                Model = "Fractional keyboard",
+                Width = 440.6f,
+                Height = 150.4f,
+                Leds = [new LedLayout {Id = "Keyboard_A", Width = 19, Height = 19}]
+            }, path);
+
+            Keyboard.ApplyLayout(new ArtemisLayout(path), false, false);
+
+            Keyboard.RgbDevice.Size.ShouldBe(new Size(440.6f, 150.4f));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]

@@ -124,7 +124,7 @@ public class ArtemisLayout
     /// </param>
     internal void ApplyTo(LedCollection.Builder builder, bool createMissingLeds, bool removeExcessiveLeds, ISet<LedId> createdLeds)
     {
-        Size deviceSize = new(MathF.Round(ResolvedLayout.Width), MathF.Round(ResolvedLayout.Height));
+        Size deviceSize = new(ResolvedLayout.Width, ResolvedLayout.Height);
 
         builder.SetDeviceSize(deviceSize);
         builder.SetMetadata(ResolvedLayout.CustomData);
