@@ -67,10 +67,22 @@ public class SharedAssemblyResolverTests
     }
 
     [Fact]
-    public void ResolveLoadedAssembly_ReturnsNothingForANewerVersion()
+    public void ResolveLoadedAssembly_ReturnsTheLoadedAssemblyForANewerVersionOfTheSameMajorVersion()
+    {
+        Assembly core = typeof(Profile).Assembly;
+        Version loaded = core.GetName().Version!;
+        AssemblyName newerMinor = new(core.GetName().Name!) {Version = new Version(loaded.Major, loaded.Minor + 1, 0, 0)};
+        AssemblyName newerRevision = new(core.GetName().Name!) {Version = new Version(loaded.Major, loaded.Minor, loaded.Build, loaded.Revision + 1)};
+
+        PluginManagementService.ResolveLoadedAssembly(AssemblyLoadContext.Default, newerMinor).ShouldBeSameAs(core);
+        PluginManagementService.ResolveLoadedAssembly(AssemblyLoadContext.Default, newerRevision).ShouldBeSameAs(core);
+    }
+
+    [Fact]
+    public void ResolveLoadedAssembly_ReturnsNothingForANewerMajorVersion()
     {
         Version loaded = typeof(Profile).Assembly.GetName().Version!;
-        AssemblyName requested = new(typeof(Profile).Assembly.GetName().Name!) {Version = new Version(loaded.Major, loaded.Minor, loaded.Build, loaded.Revision + 1)};
+        AssemblyName requested = new(typeof(Profile).Assembly.GetName().Name!) {Version = new Version(loaded.Major + 1, 0, 0, 0)};
 
         PluginManagementService.ResolveLoadedAssembly(AssemblyLoadContext.Default, requested).ShouldBeNull();
     }

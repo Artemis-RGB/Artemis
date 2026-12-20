@@ -68,9 +68,10 @@ internal class PluginManagementService : IPluginManagementService
     }
 
     /// <summary>
-    ///     When resolving failed, uses an assembly that is already loaded into the context, if it is the requested version or
-    ///     newer. A plugin built against a newer version of a library than Artemis comes with then fails to load that library,
-    ///     instead of running against the older one and failing on members it doesn't have.
+    ///     When resolving failed, uses an assembly that is already loaded into the context, if it has the requested major version
+    ///     or a newer one. A plugin built against a newer major version of a library than Artemis comes with then fails to load
+    ///     that library, instead of running against the older one and failing on members it doesn't have. Within a major
+    ///     version libraries stay compatible, a plugin built against a newer minor version or patch gets the one Artemis has.
     /// </summary>
     internal static Assembly? ResolveLoadedAssembly(AssemblyLoadContext context, AssemblyName assemblyName)
     {
@@ -79,7 +80,7 @@ internal class PluginManagementService : IPluginManagementService
             AssemblyName loadedName = assembly.GetName();
             if (!string.Equals(loadedName.Name, assemblyName.Name, StringComparison.OrdinalIgnoreCase))
                 continue;
-            if (assemblyName.Version == null || loadedName.Version >= assemblyName.Version)
+            if (assemblyName.Version == null || (loadedName.Version != null && loadedName.Version.Major >= assemblyName.Version.Major))
                 return assembly;
         }
 
