@@ -26,6 +26,8 @@ public class TestDeviceProvider : DeviceProvider
     {
         // Device IDs contain the name of their provider, a surface only accepts one provider of each name
         Name = $"Test {Interlocked.Increment(ref _instances)}";
+        // Layouts in the real User Layouts folder would win over the ones of a test, look in an empty folder instead
+        UserLayoutsFolder = Path.Combine(Path.GetTempPath(), "Artemis.Core.Tests", "No user layouts");
     }
 
     /// <summary>

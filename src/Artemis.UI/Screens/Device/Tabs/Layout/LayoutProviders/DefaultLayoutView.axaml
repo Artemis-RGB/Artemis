@@ -8,7 +8,7 @@
         <Border Classes="card-separator" />
         <StackPanel>
             <TextBlock Text="Current layout" />
-            <TextBlock Classes="subtitle" FontSize="12" Text="Loading the default layout from the plugin or User Layouts folder." TextWrapping="Wrap" />
+            <TextBlock Classes="subtitle" FontSize="12" Text="Loads the layout of this device from the User Layouts folder if there is one, otherwise from the plugin." TextWrapping="Wrap" />
         </StackPanel>
     </StackPanel>
 </UserControl>

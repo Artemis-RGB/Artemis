@@ -1,4 +1,5 @@
-﻿using Artemis.Core.Tests.Infrastructure.Plugins.DeviceProviders;
+﻿using Artemis.Core.Providers;
+using Artemis.Core.Tests.Infrastructure.Plugins.DeviceProviders;
 using Artemis.Core.Tests.Infrastructure.Rendering;
 using RGB.NET.Core;
 using RGB.NET.Layout;
@@ -17,7 +18,9 @@ public class DeviceProviderLayoutTests : IDisposable
     private readonly string _manufacturer = $"Layout test {Guid.NewGuid()}";
     private readonly string _deviceLayout = Path.Combine(Path.GetTempPath(), "Artemis.Core.Tests", Guid.NewGuid() + ".json");
     private readonly RenderHarness _harness = new();
+    private readonly string _userLayouts = Path.Combine(Path.GetTempPath(), "Artemis.Core.Tests", Guid.NewGuid().ToString());
     private readonly string _folder;
+    private readonly string _userFolder;
     private readonly ArtemisDevice _device;
 
     public DeviceProviderLayoutTests()
@@ -37,6 +40,9 @@ public class DeviceProviderLayoutTests : IDisposable
 
         _device = _harness.AddDevice(_deviceLayout);
         _device.PhysicalLayout = KeyboardLayoutType.ISO;
+        _device.DeviceProvider.UserLayoutsFolder = _userLayouts;
+        _userFolder = Path.Combine(_userLayouts, _manufacturer, "Keyboard");
+        Directory.CreateDirectory(_userFolder);
     }
 
     [Fact]
@@ -86,10 +92,39 @@ public class DeviceProviderLayoutTests : IDisposable
         layout.FilePath.ShouldBe(Path.Combine(_folder, "Test keyboard.json"));
     }
 
+    [Fact]
+    public void LoadUserLayout_FindsTheLayoutInTheUserLayoutsFolder()
+    {
+        File.Copy(_deviceLayout, Path.Combine(_userFolder, "Test keyboard.json"));
+
+        ArtemisLayout layout = _device.DeviceProvider.LoadUserLayout(_device);
+
+        layout.IsValid.ShouldBeTrue();
+        layout.FilePath.ShouldBe(Path.Combine(_userFolder, "Test keyboard.json"));
+    }
+
+    [Fact]
+    public void DefaultLayout_PrefersTheUserLayoutOverTheLayoutOfThePlugin()
+    {
+        File.Copy(_deviceLayout, Path.Combine(_folder, "Test keyboard.json"));
+        File.Copy(TestLayouts.XmlKeyboardIso, Path.Combine(_userFolder, "Test keyboard-ISO.xml"));
+
+        new DefaultLayoutProvider().GetDeviceLayout(_device)!.FilePath.ShouldBe(Path.Combine(_userFolder, "Test keyboard-ISO.xml"));
+    }
+
+    [Fact]
+    public void DefaultLayout_WithoutAUserLayout_IsTheLayoutOfThePlugin()
+    {
+        File.Copy(_deviceLayout, Path.Combine(_folder, "Test keyboard.json"));
+
+        new DefaultLayoutProvider().GetDeviceLayout(_device)!.FilePath.ShouldBe(Path.Combine(_folder, "Test keyboard.json"));
+    }
+
     public void Dispose()
     {
         _harness.Dispose();
         Directory.Delete(Path.Combine(AppContext.BaseDirectory, "Layouts", _manufacturer), true);
+        Directory.Delete(_userLayouts, true);
         File.Delete(_deviceLayout);
     }
 }

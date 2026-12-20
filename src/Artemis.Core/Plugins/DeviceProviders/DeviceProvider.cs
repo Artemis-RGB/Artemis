@@ -135,15 +135,25 @@ public abstract class DeviceProvider : PluginFeature
     }
 
     /// <summary>
-    ///     Loads a layout from the user layout folder for the specified device and wraps it in an <see cref="ArtemisLayout" />,
-    ///     the file is looked for like <see cref="LoadLayout(ArtemisDevice)" /> does
+    ///     Loads a layout for the specified device from <c>{Manufacturer}/{DeviceType}</c> in the <c>User Layouts</c> folder
+    ///     and wraps it in an <see cref="ArtemisLayout" />, the file is looked for like <see cref="LoadLayout(ArtemisDevice)" />
+    ///     does. The default layout of a device prefers this layout over the one of the plugin.
     /// </summary>
     /// <param name="device">The device to load the layout for</param>
-    /// <returns>The resulting Artemis layout</returns>
+    /// <returns>
+    ///     The resulting Artemis layout. If there is no layout file it is invalid, with the path of <c>{name}.json</c> as its
+    ///     <see cref="ArtemisLayout.FilePath" />.
+    /// </returns>
     public virtual ArtemisLayout LoadUserLayout(ArtemisDevice device)
     {
-        return LoadLayout(device, Constants.LayoutsFolder);
+        return LoadLayout(device, UserLayoutsFolder);
     }
+
+    /// <summary>
+    ///     Gets or sets the folder <see cref="LoadUserLayout" /> looks in, the <c>User Layouts</c> folder unless a test
+    ///     changes it.
+    /// </summary>
+    internal string UserLayoutsFolder { get; set; } = Constants.LayoutsFolder;
 
     private ArtemisLayout LoadLayout(ArtemisDevice device, string layoutsFolder)
     {
