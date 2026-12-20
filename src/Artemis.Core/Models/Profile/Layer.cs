@@ -656,20 +656,34 @@ public sealed class Layer : RenderProfileElement
         return position;
     }
 
+    private static bool NeedsOwnLayer(SKPaint layerPaint)
+    {
+        return layerPaint.BlendMode != SKBlendMode.SrcOver || layerPaint.Color.Alpha != 255 ||
+               layerPaint.ImageFilter != null || layerPaint.ColorFilter != null || layerPaint.MaskFilter != null || layerPaint.Shader != null;
+    }
+
     private void DelegateRendering(SKCanvas canvas, SKPath renderPath, SKRect bounds, SKPaint layerPaint)
     {
         if (LayerBrush == null)
             throw new ArtemisCoreException("The layer is not yet ready for rendering");
 
+        bool hasEffects = false;
         foreach (BaseLayerEffect baseLayerEffect in LayerEffects)
         {
-            if (!baseLayerEffect.Suspended)
-                baseLayerEffect.InternalPreProcess(canvas, bounds, layerPaint);
+            if (baseLayerEffect.Suspended)
+                continue;
+            hasEffects = true;
+            baseLayerEffect.InternalPreProcess(canvas, bounds, layerPaint);
         }
 
         try
         {
-            canvas.SaveLayer(layerPaint);
+            // Without effects, at full opacity and with normal blending, compositing a layer of its own changes nothing, so
+            // the brush draws straight onto the canvas and saves the cost of the layer
+            if (hasEffects || NeedsOwnLayer(layerPaint))
+                canvas.SaveLayer(layerPaint);
+            else
+                canvas.Save();
             canvas.ClipPath(renderPath);
 
             // Restore the blend mode before doing the actual render
