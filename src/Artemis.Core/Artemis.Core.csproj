@@ -55,6 +55,7 @@
         <PackageReference Include="Serilog.Sinks.File" />
         <PackageReference Include="SkiaSharp" />
         <PackageReference Include="System.Text.Json" />
+        <PackageReference Include="Tmds.MDns" />
     </ItemGroup>
 
     <ItemGroup>
