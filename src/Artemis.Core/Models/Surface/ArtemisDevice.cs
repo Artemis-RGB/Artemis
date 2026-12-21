@@ -349,6 +349,24 @@ public class ArtemisDevice : CorePropertyChanged
     }
 
     /// <summary>
+    ///     Gets a boolean indicating whether the <see cref="LogicalLayout" /> of this keyboard was detected when the device was
+    ///     last set up, see <see cref="DeviceProvider.GetLogicalLayout" />. If not, the user selects it.
+    ///     <para>Always <see langword="false" /> for devices that aren't keyboards</para>
+    /// </summary>
+    public bool IsLogicalLayoutDetected
+    {
+        get;
+        private set
+        {
+            if (field == value)
+                return;
+
+            field = value;
+            OnPropertyChanged(nameof(IsLogicalLayoutDetected));
+        }
+    }
+
+    /// <summary>
     ///     Gets the layout of the device expanded with Artemis-specific data
     /// </summary>
     public ArtemisLayout? Layout { get; internal set; }
@@ -637,18 +655,20 @@ public class ArtemisDevice : CorePropertyChanged
     private void ApplyKeyboardLayout()
     {
         if (RgbDevice.DeviceInfo.DeviceType != RGBDeviceType.Keyboard)
+        {
+            IsLogicalLayoutDetected = false;
             return;
+        }
 
         // If supported, detect the device layout so that we can load the correct one
         if (DeviceProvider.CanDetectPhysicalLayout && RgbDevice.DeviceInfo is IKeyboardDeviceInfo keyboardInfo)
             PhysicalLayout = (KeyboardLayoutType) keyboardInfo.Layout;
         else
             PhysicalLayout = (KeyboardLayoutType) DeviceEntity.PhysicalLayout;
-        // A provider that can't tell the layout of this device leaves the one it had
-        if (DeviceProvider.CanDetectLogicalLayout)
-            LogicalLayout = DeviceProvider.GetLogicalLayout(RgbDevice) ?? DeviceEntity.LogicalLayout;
-        else
-            LogicalLayout = DeviceEntity.LogicalLayout;
+        // The plugin or else RGB.NET tells the logical layout, a device neither can tell it for keeps the one it had
+        string? logicalLayout = DeviceProvider.GetLogicalLayout(RgbDevice);
+        IsLogicalLayoutDetected = logicalLayout != null;
+        LogicalLayout = logicalLayout ?? DeviceEntity.LogicalLayout;
     }
 
     /// <summary>

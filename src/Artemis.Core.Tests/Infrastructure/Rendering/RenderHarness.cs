@@ -74,10 +74,27 @@ public sealed class RenderHarness : IRenderer, IDisposable
     public ArtemisDevice AddDevice(string layoutPath, float x = 0, float y = 0)
     {
         DeviceLayout layout = DeviceLayoutSerializer.Load(layoutPath);
+        return AddDevice(deviceProvider => deviceProvider.CreateDevice(layout), x, y);
+    }
 
+    /// <summary>
+    ///     Adds a fake keyboard like <see cref="AddDevice(string, float, float)" />, which reports the provided physical and
+    ///     logical layout like a keyboard of a provider whose SDK tells them.
+    /// </summary>
+    /// <param name="layoutPath">The path to the layout file, the variant of the physical layout is used</param>
+    /// <param name="physicalLayout">The physical layout the keyboard reports</param>
+    /// <param name="logicalLayout">The logical layout the keyboard reports, <see langword="null" /> if it can't tell</param>
+    public ArtemisDevice AddKeyboard(string layoutPath, RGB.NET.Core.KeyboardLayoutType physicalLayout, string? logicalLayout)
+    {
+        DeviceLayout layout = DeviceLayoutSerializer.Load(layoutPath);
+        return AddDevice(deviceProvider => deviceProvider.CreateKeyboard(layout, physicalLayout, logicalLayout), 0, 0);
+    }
+
+    private ArtemisDevice AddDevice(Func<TestDeviceProvider, IRGBDevice> createDevice, float x, float y)
+    {
         // One provider per device keeps devices independent of each other
         TestDeviceProvider deviceProvider = _plugin.RegisterFeature(new TestDeviceProvider());
-        IRGBDevice rgbDevice = deviceProvider.CreateDevice(layout);
+        IRGBDevice rgbDevice = createDevice(deviceProvider);
         rgbDevice.FrameCommitted += CaptureLedColors;
 
         ArtemisDevice device = new(rgbDevice, deviceProvider) {X = x, Y = y};

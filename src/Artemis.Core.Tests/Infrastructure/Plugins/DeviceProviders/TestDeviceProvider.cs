@@ -2,6 +2,7 @@ using Artemis.Core.DeviceProviders;
 using RGB.NET.Core;
 using RGB.NET.Devices.Debug;
 using RGB.NET.Layout;
+using RgbKeyboardLayoutType = RGB.NET.Core.KeyboardLayoutType;
 
 namespace Artemis.Core.Tests.Infrastructure.Plugins.DeviceProviders;
 
@@ -19,7 +20,7 @@ public class TestDeviceProvider : DeviceProvider
     private static readonly TimeSpan DeviceTimeout = TimeSpan.FromSeconds(10);
     private static int _instances;
 
-    private readonly List<DeviceLayout> _layouts = [];
+    private readonly List<SimulatedDevice> _devices = [];
     private DebugDeviceProvider? _standaloneProvider;
 
     public TestDeviceProvider()
@@ -79,18 +80,10 @@ public class TestDeviceProvider : DeviceProvider
     public Func<ArtemisDevice, string>? LayoutName { get; set; }
 
     /// <summary>
-    ///     The logical layout <see cref="GetLogicalLayout" /> returns, like a plugin whose SDK reports it. Setting it makes the
-    ///     provider detect logical layouts
+    ///     The logical layout <see cref="GetLogicalLayout" /> returns, like a plugin that knows it better than RGB.NET. For
+    ///     devices it returns <see langword="null" /> for, the one RGB.NET reports is used
     /// </summary>
-    public Func<IRGBDevice, string?>? LogicalLayouts
-    {
-        get;
-        set
-        {
-            field = value;
-            CanDetectLogicalLayout = value != null;
-        }
-    }
+    public Func<IRGBDevice, string?>? LogicalLayouts { get; set; }
 
     /// <summary>
     ///     Gets or sets whether Artemis turns off the LEDs before the provider stops until the setting is changed, see
@@ -116,7 +109,7 @@ public class TestDeviceProvider : DeviceProvider
     /// <inheritdoc />
     public override string? GetLogicalLayout(IRGBDevice keyboard)
     {
-        return LogicalLayouts?.Invoke(keyboard);
+        return LogicalLayouts?.Invoke(keyboard) ?? base.GetLogicalLayout(keyboard);
     }
 
     /// <inheritdoc />
@@ -150,8 +143,8 @@ public class TestDeviceProvider : DeviceProvider
     /// <returns>The ID the device gets</returns>
     public DeviceId? AddDevice(DeviceLayout layout)
     {
-        _layouts.Add(layout);
-        return (RgbDeviceProvider as DebugDeviceProvider)?.SimulateArrive(layout, GetHardwareKey(_layouts.Count - 1));
+        _devices.Add(new SimulatedDevice(layout));
+        return ReturnDevice(_devices.Count - 1);
     }
 
     /// <summary>
@@ -160,7 +153,7 @@ public class TestDeviceProvider : DeviceProvider
     /// </summary>
     public DeviceId? ReplaceDevice(int index, DeviceLayout layout)
     {
-        _layouts[index] = layout;
+        _devices[index] = _devices[index] with {Layout = layout};
         return ReturnDevice(index);
     }
 
@@ -169,7 +162,7 @@ public class TestDeviceProvider : DeviceProvider
     /// </summary>
     public DeviceId? ReturnDevice(int index)
     {
-        return (RgbDeviceProvider as DebugDeviceProvider)?.SimulateArrive(_layouts[index], GetHardwareKey(index));
+        return RgbDeviceProvider is DebugDeviceProvider provider ? Arrive(provider, index) : null;
     }
 
     /// <summary>
@@ -178,9 +171,26 @@ public class TestDeviceProvider : DeviceProvider
     /// </summary>
     public IRGBDevice CreateDevice(DeviceLayout layout)
     {
+        return CreateDevice(new SimulatedDevice(layout));
+    }
+
+    /// <summary>
+    ///     Creates a keyboard simulated from the provided layout like <see cref="CreateDevice(DeviceLayout)" />, which reports
+    ///     the provided physical and logical layout like a keyboard of a provider whose SDK tells them
+    /// </summary>
+    /// <param name="layout">The layout of the keyboard, the variant of the physical layout is used</param>
+    /// <param name="physicalLayout">The physical layout the keyboard reports</param>
+    /// <param name="logicalLayout">The logical layout the keyboard reports, <see langword="null" /> if it can't tell</param>
+    public IRGBDevice CreateKeyboard(DeviceLayout layout, RgbKeyboardLayoutType physicalLayout, string? logicalLayout)
+    {
+        return CreateDevice(new SimulatedDevice(layout, physicalLayout, logicalLayout));
+    }
+
+    private IRGBDevice CreateDevice(SimulatedDevice device)
+    {
         _standaloneProvider ??= new DebugDeviceProvider(new DebugDeviceProviderOptions {Name = Name});
-        _layouts.Add(layout);
-        DeviceId id = _standaloneProvider.SimulateArrive(layout, GetHardwareKey(_layouts.Count - 1));
+        _devices.Add(device);
+        DeviceId id = Arrive(_standaloneProvider, _devices.Count - 1);
         if (_standaloneProvider.State == ProviderState.Stopped)
             _standaloneProvider.StartAsync().GetAwaiter().GetResult();
 
@@ -195,8 +205,8 @@ public class TestDeviceProvider : DeviceProvider
 
         // Writes are recorded so tests can check which devices got written
         DebugDeviceProvider provider = new(context.Configure(new DebugDeviceProviderOptions {Name = Name, RecordWrites = true, MinUpdateInterval = MinUpdateInterval}), context.LoggerFactory);
-        for (int i = 0; i < _layouts.Count; i++)
-            provider.SimulateArrive(_layouts[i], GetHardwareKey(i));
+        for (int i = 0; i < _devices.Count; i++)
+            Arrive(provider, i);
         if (FailNextStart)
         {
             FailNextStart = false;
@@ -218,8 +228,21 @@ public class TestDeviceProvider : DeviceProvider
         base.Dispose(disposing);
     }
 
+    private DeviceId Arrive(DebugDeviceProvider provider, int index)
+    {
+        SimulatedDevice device = _devices[index];
+        return device.PhysicalLayout is { } physicalLayout
+            ? provider.SimulateArrive(device.Layout, GetHardwareKey(index), physicalLayout, device.LogicalLayout)
+            : provider.SimulateArrive(device.Layout, GetHardwareKey(index));
+    }
+
     private static string GetHardwareKey(int index)
     {
         return $"Device {index}";
     }
+
+    /// <summary>
+    ///     A device the provider simulates, keyboards that report their layouts have a physical layout
+    /// </summary>
+    private sealed record SimulatedDevice(DeviceLayout Layout, RgbKeyboardLayoutType? PhysicalLayout = null, string? LogicalLayout = null);
 }

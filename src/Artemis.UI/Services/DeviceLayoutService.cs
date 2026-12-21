@@ -54,7 +54,7 @@ public class DeviceLayoutService : IDeviceLayoutService
             return;
         }
 
-        if (!artemisDevice.DeviceProvider.CanDetectLogicalLayout && !await DeviceLogicalLayoutDialogViewModel.SelectLogicalLayout(_windowService, artemisDevice))
+        if (!artemisDevice.IsLogicalLayoutDetected && !await DeviceLogicalLayoutDialogViewModel.SelectLogicalLayout(_windowService, artemisDevice))
         {
             _ignoredDevices.Add(artemisDevice);
             return;
@@ -69,7 +69,7 @@ public class DeviceLayoutService : IDeviceLayoutService
     {
         return d.DeviceType == RGBDeviceType.Keyboard &&
                (d.LogicalLayout == null || d.PhysicalLayout == KeyboardLayoutType.Unknown) &&
-               (!d.DeviceProvider.CanDetectLogicalLayout || !d.DeviceProvider.CanDetectPhysicalLayout);
+               (!d.IsLogicalLayoutDetected || !d.DeviceProvider.CanDetectPhysicalLayout);
     }
 
     private async void WindowServiceOnMainWindowOpened(object? sender, EventArgs e)

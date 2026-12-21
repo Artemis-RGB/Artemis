@@ -72,7 +72,7 @@ public partial class DeviceGeneralTabViewModel : ActivatableViewModelBase
         });
     }
 
-    public bool RequiresManualSetup => !Device.DeviceProvider.CanDetectPhysicalLayout || !Device.DeviceProvider.CanDetectLogicalLayout;
+    public bool RequiresManualSetup => IsKeyboard && (!Device.DeviceProvider.CanDetectPhysicalLayout || !Device.IsLogicalLayoutDetected);
 
     public ArtemisDevice Device { get; }
     
@@ -129,7 +129,7 @@ public partial class DeviceGeneralTabViewModel : ActivatableViewModelBase
             return;
         if (!Device.DeviceProvider.CanDetectPhysicalLayout && !await DevicePhysicalLayoutDialogViewModel.SelectPhysicalLayout(_windowService, Device))
             return;
-        if (!Device.DeviceProvider.CanDetectLogicalLayout && !await Layout.DeviceLogicalLayoutDialogViewModel.SelectLogicalLayout(_windowService, Device))
+        if (!Device.IsLogicalLayoutDetected && !await Layout.DeviceLogicalLayoutDialogViewModel.SelectLogicalLayout(_windowService, Device))
             return;
 
         await Task.Delay(400);

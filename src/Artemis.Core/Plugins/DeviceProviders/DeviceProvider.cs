@@ -81,22 +81,10 @@ public abstract class DeviceProvider : PluginFeature
     public event EventHandler? StartProblemsChanged;
 
     /// <summary>
-    ///     A boolean indicating whether this device provider detects the physical layout of connected keyboards.
-    ///     <para>
-    ///         Note: <see cref="GetLogicalLayout" /> is only called when this or <see cref="CanDetectLogicalLayout" />
-    ///         is <see langword="true" />.
-    ///     </para>
+    ///     A boolean indicating whether this device provider detects the physical layout of connected keyboards. If so, the
+    ///     physical layout comes from <see cref="IKeyboardDeviceInfo.Layout" />, otherwise the user selects it.
     /// </summary>
     public bool CanDetectPhysicalLayout { get; protected set; }
-
-    /// <summary>
-    ///     A boolean indicating whether this device provider detects the logical layout of connected keyboards
-    ///     <para>
-    ///         Note: <see cref="GetLogicalLayout" /> is only called when this or <see cref="CanDetectPhysicalLayout" />
-    ///         is <see langword="true" />.
-    ///     </para>
-    /// </summary>
-    public bool CanDetectLogicalLayout { get; protected set; }
 
     /// <summary>
     ///     Gets or sets a boolean indicating whether adding missing LEDs defined in a layout but missing on the device is
@@ -167,19 +155,22 @@ public abstract class DeviceProvider : PluginFeature
     }
 
     /// <summary>
-    ///     Called when a specific RGB device's logical and physical layout must be detected
+    ///     Called when a keyboard is set up, to detect its logical layout: the language of its key legends.
     ///     <para>
-    ///         Note: Only called when <see cref="CanDetectLogicalLayout" /> is <see langword="true" />.
+    ///         By default this is the logical layout RGB.NET reports in <see cref="IKeyboardDeviceInfo.LogicalLayout" />.
+    ///         Override it if the plugin knows the logical layout of devices RGB.NET can't tell, and return
+    ///         <c>base.GetLogicalLayout(keyboard)</c> for the others.
     ///     </para>
     /// </summary>
     /// <param name="keyboard">The device to detect the layout for, always a device of the type <see cref="RGBDeviceType.Keyboard" /></param>
     /// <returns>
     ///     The logical layout, like <c>US</c> or <c>DE</c>, or <see langword="null" /> if it can't be told for this device. The
-    ///     device then keeps the logical layout it had.
+    ///     device then keeps the logical layout it had and the user selects it, see
+    ///     <see cref="ArtemisDevice.IsLogicalLayoutDetected" />.
     /// </returns>
     public virtual string? GetLogicalLayout(IRGBDevice keyboard)
     {
-        throw new NotImplementedException("Device provider does not support detecting logical layouts (don't call base.GetLogicalLayout())");
+        return (keyboard.DeviceInfo as IKeyboardDeviceInfo)?.LogicalLayout;
     }
 
     /// <summary>
