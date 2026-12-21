@@ -250,7 +250,7 @@ public class ProfileEditorServiceTests : ProfileEditorTestBase
         await WaitUntil(() => ProfileService.SavedProfiles.Count > 0);
         await Task.Delay(1200, TestContext.Current.CancellationToken);
 
-        lock (ProfileService.SavedProfiles)
+        lock (ProfileService.SavedProfilesLock)
             ProfileService.SavedProfiles.ShouldBe([(Profile, true)]);
     }
 
@@ -270,7 +270,7 @@ public class ProfileEditorServiceTests : ProfileEditorTestBase
 
         await WaitUntil(() =>
         {
-            lock (ProfileService.SavedProfiles)
+            lock (ProfileService.SavedProfilesLock)
                 return ProfileService.SavedProfiles.Count > 1;
         });
         layer.Name.ShouldBe("Second");

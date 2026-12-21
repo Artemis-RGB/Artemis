@@ -1,0 +1,30 @@
+{
+  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.v2.schema.json",
+  "format": 2,
+  "name": "4 LEDs headset",
+  "description": "The default layout for headsets with 4 LEDs",
+  "author": "SpoinkyNL & Aureshion",
+  "vendor": "Artemis",
+  "model": "Artemis 4 LEDs headset",
+  "type": "Headset",
+  "w": 242,
+  "h": 233,
+  "unit": 1,
+  "image": "Headset.png",
+  "leds": [
+    {
+      "column": { "x": 15, "y": 125 },
+      "w": 64,
+      "h": 54,
+      "shape": " M0.241,0.001 L0.231,0.021 L0.62,1 L0.523,1 L0.153,0.056z",
+      "leds": [ "Headset1", { "id": "Headset2", "shape": " M0.62,0 L0.968,0.87 L0.992,0.886 L0.903,0.943 L0.523,0z" } ]
+    },
+    {
+      "column": { "x": 163, "y": 125 },
+      "w": 64,
+      "h": 54,
+      "shape": " M0.748,0 L0.752,0.027 L0.377,1 L0.468,1 L0.837,0.053z",
+      "leds": [ "Headset3", { "id": "Headset4", "shape": " M0.377,0 L0.468,0 L0.09,0.935 L0,0.88 L0.032,0.863z" } ]
+    }
+  ]
+}

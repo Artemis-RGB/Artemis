@@ -11,16 +11,13 @@ namespace Artemis.Core;
 /// </summary>
 public class ArtemisLedLayout
 {
-    internal ArtemisLedLayout(ArtemisLayout deviceLayout, ILedLayout led)
+    internal ArtemisLedLayout(ArtemisLayout deviceLayout, LedLayout led)
     {
         DeviceLayout = deviceLayout;
         RgbLayout = led;
-        LayoutCustomLedData = (LayoutCustomLedData?) led.CustomData ?? new LayoutCustomLedData();
 
-        // Default to the first logical layout for images
-        LayoutCustomLedDataLogicalLayout? defaultLogicalLayout = LayoutCustomLedData.LogicalLayouts?.FirstOrDefault();
-        if (defaultLogicalLayout != null)
-            ApplyLogicalLayout(defaultLogicalLayout);
+        // Until a device picks its logical layout, the LED shows its default image
+        ApplyImage(null, led.Image);
     }
 
     /// <summary>
@@ -31,7 +28,7 @@ public class ArtemisLedLayout
     /// <summary>
     ///     Gets the RGB.NET LED Layout of this LED layout
     /// </summary>
-    public ILedLayout RgbLayout { get; }
+    public LedLayout RgbLayout { get; }
 
     /// <summary>
     ///     Gets the name of the logical layout this LED belongs to
@@ -44,39 +41,35 @@ public class ArtemisLedLayout
     public Uri? Image { get; private set; }
 
     /// <summary>
-    ///     Gets the custom layout data embedded in the RGB.NET layout
+    ///     Gets the names of the logical layouts this LED has an image of its own for, other than its default image
     /// </summary>
-    public LayoutCustomLedData LayoutCustomLedData { get; }
-
-    /// <summary>
-    ///   Gets the logical layout names available for this LED
-    /// </summary>
+    /// <remarks>
+    ///     The logical layouts of the whole layout, including the one of the default images, are in
+    ///     <see cref="ArtemisLayout.LogicalLayoutNames" />.
+    /// </remarks>
     public IEnumerable<string> GetLogicalLayoutNames()
     {
-        return LayoutCustomLedData.LogicalLayouts?.Where(l => l.Name != null).Select(l => l.Name!) ?? [];
+        return RgbLayout.Images.Keys;
     }
 
-    internal void ApplyCustomLedData(ArtemisDevice artemisDevice)
+    internal void ApplyLogicalLayout(ArtemisDevice artemisDevice)
     {
-        if (LayoutCustomLedData.LogicalLayouts == null || !LayoutCustomLedData.LogicalLayouts.Any())
-            return;
-
-        // Prefer a matching layout or else a default layout (that has no name)
-        LayoutCustomLedDataLogicalLayout logicalLayout = LayoutCustomLedData.LogicalLayouts
-            .OrderByDescending(l => l.Name == artemisDevice.LogicalLayout)
-            .ThenBy(l => l.Name == null)
-            .First();
-
-        ApplyLogicalLayout(logicalLayout);
+        // The image of the matching logical layout, else the default image
+        string? logicalLayout = artemisDevice.LogicalLayout;
+        if (logicalLayout != null && RgbLayout.Images.TryGetValue(logicalLayout, out string? image))
+            ApplyImage(logicalLayout, image);
+        else
+            ApplyImage(null, RgbLayout.Image);
     }
 
-    private void ApplyLogicalLayout(LayoutCustomLedDataLogicalLayout logicalLayout)
+    private void ApplyImage(string? logicalName, string? image)
     {
         string? layoutDirectory = Path.GetDirectoryName(DeviceLayout.FilePath);
 
-        LogicalName = logicalLayout.Name;
-        if (layoutDirectory != null && logicalLayout.Image != null)
-            Image = new Uri(Path.Combine(layoutDirectory, logicalLayout.Image!), UriKind.Absolute);
+        LogicalName = logicalName;
+        // An empty image means the LED has no image for this logical layout
+        if (layoutDirectory != null && !string.IsNullOrWhiteSpace(image))
+            Image = new Uri(Path.Combine(layoutDirectory, image), UriKind.Absolute);
         else
             Image = null;
     }

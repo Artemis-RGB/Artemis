@@ -20,6 +20,12 @@
                         <avalonia:MaterialIcon Kind="Delete" />
                     </MenuItem.Icon>
                 </MenuItem>
+                <Separator IsVisible="{CompiledBinding CanTurnOffLeds}" />
+                <MenuItem Header="Turn off LEDs when stopping"
+                          ToggleType="CheckBox"
+                          IsChecked="{CompiledBinding TurnOffLedsOnStop, Mode=TwoWay}"
+                          IsVisible="{CompiledBinding CanTurnOffLeds}"
+                          ToolTip.Tip="Turns off the LEDs of the devices when the feature is disabled and when Artemis exits, instead of leaving the last colors" />
             </MenuFlyout>
         </Grid.ContextFlyout>
 
@@ -41,11 +47,22 @@
         </Button>
 
         <!-- Display name column -->
-        <TextBlock Grid.Column="1"
-                   Text="{CompiledBinding FeatureInfo.Name}"
-                   TextWrapping="Wrap"
-                   VerticalAlignment="Center"
-                   ToolTip.Tip="{CompiledBinding FeatureInfo.Description}" />
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+            <TextBlock Text="{CompiledBinding FeatureInfo.Name}"
+                       TextWrapping="Wrap"
+                       ToolTip.Tip="{CompiledBinding FeatureInfo.Description}" />
+            <StackPanel Orientation="Horizontal"
+                        Spacing="4"
+                        Background="Transparent"
+                        IsVisible="{CompiledBinding StateDescription, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        ToolTip.Tip="{CompiledBinding StateDescription.Description, FallbackValue={x:Null}}">
+                <avalonia:MaterialIcon Kind="{CompiledBinding StateDescription.Icon, FallbackValue=HelpCircleOutline}"
+                                       Width="14"
+                                       Height="14"
+                                       Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                <TextBlock Classes="subtitle" Text="{CompiledBinding StateDescription.Label, FallbackValue={x:Null}}" VerticalAlignment="Center" />
+            </StackPanel>
+        </StackPanel>
 
         <!-- Enable toggle column -->
         <StackPanel Grid.Column="2"
@@ -59,23 +76,37 @@
                                    Margin="0 0 5 0"
                                    IsVisible="{CompiledBinding ShowShield}" />
 
+            <Button Classes="icon-button"
+                    Margin="0 0 5 0"
+                    IsVisible="{CompiledBinding CanRescan}"
+                    Command="{CompiledBinding RescanDevices}"
+                    ToolTip.Tip="Look for devices again, for example after switching on a wireless device">
+                <avalonia:MaterialIcon Kind="Refresh" />
+            </Button>
+
             <CheckBox IsChecked="{CompiledBinding IsEnabled}" IsEnabled="{CompiledBinding CanToggleEnabled}">
                 Enable feature
             </CheckBox>
 
-            <Button Classes="icon-button" Margin="5 0 0 0" IsVisible="{CompiledBinding CanInstallPrerequisites}">
+            <Button Classes="icon-button" Margin="5 0 0 0" IsVisible="{CompiledBinding HasMenu}">
                 <Button.Flyout>
                     <MenuFlyout Placement="Bottom" >
-                        <MenuItem Header="Install prerequisites" Command="{CompiledBinding InstallPrerequisites}">
+                        <MenuItem Header="Install prerequisites" Command="{CompiledBinding InstallPrerequisites}" IsVisible="{CompiledBinding CanInstallPrerequisites}">
                             <MenuItem.Icon>
                                 <avalonia:MaterialIcon Kind="CheckAll" />
                             </MenuItem.Icon>
                         </MenuItem>
-                        <MenuItem Header="Remove prerequisites" Command="{CompiledBinding RemovePrerequisites}">
+                        <MenuItem Header="Remove prerequisites" Command="{CompiledBinding RemovePrerequisites}" IsVisible="{CompiledBinding CanRemovePrerequisites}">
                             <MenuItem.Icon>
                                 <avalonia:MaterialIcon Kind="Delete" />
                             </MenuItem.Icon>
                         </MenuItem>
+                        <Separator IsVisible="{CompiledBinding ShowMenuSeparator}" />
+                        <MenuItem Header="Turn off LEDs when stopping"
+                                  ToggleType="CheckBox"
+                                  IsChecked="{CompiledBinding TurnOffLedsOnStop, Mode=TwoWay}"
+                                  IsVisible="{CompiledBinding CanTurnOffLeds}"
+                                  ToolTip.Tip="Turns off the LEDs of the devices when the feature is disabled and when Artemis exits, instead of leaving the last colors" />
                     </MenuFlyout>
                 </Button.Flyout>
                 <avalonia:MaterialIcon Kind="DotsVertical"></avalonia:MaterialIcon>

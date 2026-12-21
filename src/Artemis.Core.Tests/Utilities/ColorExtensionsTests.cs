@@ -11,10 +11,24 @@ public class ColorExtensionsTests
     {
         Color color = new SKColor(10, 20, 30, 40).ToRgbColor();
 
-        color.GetR().ShouldBe((byte) 10);
-        color.GetG().ShouldBe((byte) 20);
-        color.GetB().ShouldBe((byte) 30);
-        color.GetA().ShouldBe((byte) 40);
+        color.R8.ShouldBe((byte) 10);
+        color.G8.ShouldBe((byte) 20);
+        color.B8.ShouldBe((byte) 30);
+        color.A8.ShouldBe((byte) 40);
+    }
+
+    [Fact]
+    public void ToRgbColor_KeepsEveryByteValue()
+    {
+        for (int value = 0; value <= 255; value++)
+        {
+            Color color = new SKColor((byte) value, (byte) value, (byte) value, (byte) value).ToRgbColor();
+
+            color.R8.ShouldBe((byte) value);
+            color.G8.ShouldBe((byte) value);
+            color.B8.ShouldBe((byte) value);
+            color.A8.ShouldBe((byte) value);
+        }
     }
 
     [Theory]

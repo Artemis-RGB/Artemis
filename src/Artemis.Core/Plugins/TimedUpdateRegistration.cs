@@ -12,7 +12,7 @@ namespace Artemis.Core;
 /// </summary>
 public sealed class TimedUpdateRegistration : IDisposable
 {
-    private readonly object _lock = new();
+    private readonly System.Threading.Lock _lock = new();
     private readonly ILogger _logger;
     private bool _disposed;
     private DateTime _lastEvent;
@@ -20,7 +20,7 @@ public sealed class TimedUpdateRegistration : IDisposable
 
     internal TimedUpdateRegistration(PluginFeature feature, TimeSpan interval, Action<double> action, string? name)
     {
-        _logger = LoggerFactory.Logger.ForContext<TimedUpdateRegistration>();
+        _logger = ArtemisLoggerFactory.Logger.ForContext<TimedUpdateRegistration>();
 
         Feature = feature;
         Interval = interval;
@@ -35,7 +35,7 @@ public sealed class TimedUpdateRegistration : IDisposable
 
     internal TimedUpdateRegistration(PluginFeature feature, TimeSpan interval, Func<double, Task> asyncAction, string? name)
     {
-        _logger = LoggerFactory.Logger.ForContext<TimedUpdateRegistration>();
+        _logger = ArtemisLoggerFactory.Logger.ForContext<TimedUpdateRegistration>();
 
         Feature = feature;
         Interval = interval;

@@ -1,7 +1,7 @@
 ﻿namespace Artemis.Core.Providers;
 
 /// <summary>
-/// Represents a layout provider that loads a layout from the plugin and falls back to a default layout.
+/// Represents a layout provider that loads a layout from the User Layouts folder or the plugin and falls back to a default layout.
 /// </summary>
 public class DefaultLayoutProvider : ILayoutProvider
 {
@@ -13,6 +13,11 @@ public class DefaultLayoutProvider : ILayoutProvider
     /// <inheritdoc />
     public ArtemisLayout? GetDeviceLayout(ArtemisDevice device)
     {
+        // A layout the user put in the User Layouts folder wins over the one of the plugin
+        ArtemisLayout userLayout = device.DeviceProvider.LoadUserLayout(device);
+        if (userLayout.IsValid)
+            return userLayout;
+
         // Look for a layout provided by the plugin
         ArtemisLayout layout = device.DeviceProvider.LoadLayout(device);
 

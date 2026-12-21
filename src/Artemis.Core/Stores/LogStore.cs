@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Serilog.Events;
 
 namespace Artemis.Core;
@@ -10,7 +11,7 @@ namespace Artemis.Core;
 /// </summary>
 public static class LogStore
 {
-    private static readonly object _lock = new();
+    private static readonly Lock _lock = new();
     
     private static readonly LinkedList<LogEvent> LinkedList = [];
 

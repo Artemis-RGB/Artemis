@@ -6,6 +6,7 @@ using Artemis.UI.DryIoc.Factories;
 using Artemis.UI.Screens.Settings;
 using Artemis.UI.Shared;
 using Artemis.UI.Shared.Services;
+using Artemis.UI.Shared.Utilities;
 using Avalonia.Threading;
 using Humanizer;
 using PropertyChanged.SourceGenerator;
@@ -21,6 +22,8 @@ public partial class DeviceSettingsViewModel : ActivatableViewModelBase
     private readonly IDeviceVmFactory _deviceVmFactory;
     private readonly IWindowService _windowService;
     [Notify] private bool _togglingDevice;
+    [Notify] private DeviceStateDescription? _stateDescription;
+    [Notify] private bool _canForget;
 
     public DeviceSettingsViewModel(ArtemisDevice device, DevicesTabViewModel devicesTabViewModel, IDeviceService deviceService, IWindowService windowService, IDeviceVmFactory deviceVmFactory)
     {
@@ -35,6 +38,8 @@ public partial class DeviceSettingsViewModel : ActivatableViewModelBase
         Manufacturer = Device.RgbDevice.DeviceInfo.Manufacturer;
 
         DetectInput = ReactiveCommand.CreateFromTask(ExecuteDetectInput, this.WhenAnyValue(vm => vm.CanDetectInput));
+        Forget = ReactiveCommand.CreateFromTask(ExecuteForget, this.WhenAnyValue(vm => vm.CanForget));
+        UpdateState();
     }
 
     public ArtemisDevice Device { get; }
@@ -45,11 +50,28 @@ public partial class DeviceSettingsViewModel : ActivatableViewModelBase
 
     public bool CanDetectInput => Device.DeviceType is RGBDeviceType.Keyboard or RGBDeviceType.Mouse;
     public ReactiveCommand<Unit, Unit> DetectInput { get; }
+    public ReactiveCommand<Unit, Unit> Forget { get; }
+    public string RescanHeader => $"Look for {Device.DeviceProvider.Info.Name} devices";
 
     public bool IsDeviceEnabled
     {
         get => Device.IsEnabled;
         set => Dispatcher.UIThread.InvokeAsync(async () => await UpdateIsDeviceEnabled(value));
+    }
+
+    /// <summary>
+    ///     Updates the state shown for the device, call it on the UI thread
+    /// </summary>
+    public void UpdateState()
+    {
+        StateDescription = DeviceStateDescription.For(Device);
+        // RGB.NET keeps disconnected devices in case they return, those can be forgotten right away
+        CanForget = Device.State == ArtemisDeviceState.Disconnected;
+    }
+
+    public void RescanDeviceProvider()
+    {
+        _deviceService.RequestRescan(Device.DeviceProvider);
     }
 
     public void IdentifyDevice()
@@ -80,6 +102,22 @@ public partial class DeviceSettingsViewModel : ActivatableViewModelBase
 
         if (viewModel.MadeChanges)
             _deviceService.SaveDevice(Device);
+    }
+
+    private async Task ExecuteForget()
+    {
+        bool confirmed = await _windowService.ShowConfirmContentDialog(
+            "Forget device",
+            $"Artemis removes {Device.RgbDevice.DeviceInfo.DeviceName} and its settings: its position, layout, calibration and input mappings." +
+            "\r\nIf the device comes back it's set up as a new device.",
+            "Forget"
+        );
+        if (!confirmed)
+            return;
+
+        // The device service does this on its own thread and raises its events there
+        if (!await Task.Run(() => _deviceService.ForgetDevice(Device)))
+            UpdateState();
     }
 
     private async Task UpdateIsDeviceEnabled(bool value)

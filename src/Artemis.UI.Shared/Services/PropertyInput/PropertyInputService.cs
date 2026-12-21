@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using Artemis.Core;
 using DryIoc;
 
@@ -11,6 +12,7 @@ internal class PropertyInputService : IPropertyInputService
 {
     private readonly IContainer _container;
     private readonly List<PropertyInputRegistration> _registeredPropertyEditors;
+    private readonly Lock _registeredPropertyEditorsLock = new();
 
     public PropertyInputService(IContainer container)
     {
@@ -32,7 +34,7 @@ internal class PropertyInputService : IPropertyInputService
         if (!typeof(PropertyInputViewModel).IsAssignableFrom(viewModelType))
             throw new ArtemisSharedUIException($"Property input VM type must implement {nameof(PropertyInputViewModel)}");
 
-        lock (_registeredPropertyEditors)
+        lock (_registeredPropertyEditorsLock)
         {
             // Indirectly checked if there's a BaseType above
             Type supportedType = viewModelType.BaseType!.GetGenericArguments()[0];
@@ -63,7 +65,7 @@ internal class PropertyInputService : IPropertyInputService
 
     public void RemovePropertyInput(PropertyInputRegistration registration)
     {
-        lock (_registeredPropertyEditors)
+        lock (_registeredPropertyEditorsLock)
         {
             if (_registeredPropertyEditors.Contains(registration))
             {

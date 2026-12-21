@@ -26,6 +26,9 @@ public sealed class Layer : RenderProfileElement
     private LayerShape? _layerShape;
     private List<ArtemisLed> _leds = [];
     private List<LedEntity> _missingLeds = [];
+    private SKRegion? _clipRegion;
+    private SKPath? _clipRegionPath;
+    private SKMatrix _clipRegionMatrix;
 
     /// <summary>
     ///     Creates a new instance of the <see cref="Layer" /> class with the provided <paramref name="parent" />.
@@ -239,6 +242,7 @@ public sealed class Layer : RenderProfileElement
         _layerBrush?.Dispose();
         _general.Dispose();
         _transform.Dispose();
+        _clipRegion?.Dispose();
 
         base.Dispose(disposing);
     }
@@ -336,8 +340,15 @@ public sealed class Layer : RenderProfileElement
         }
 
         // LEDs
+        // Keep the LEDs of devices that are not available, each LED is stored once
+        HashSet<LedEntity> savedLeds = new(LedEntity.LedEntityComparer);
         LayerEntity.Leds.Clear();
-        SaveMissingLeds();
+        foreach (LedEntity missingLed in _missingLeds)
+        {
+            if (savedLeds.Add(missingLed))
+                LayerEntity.Leds.Add(missingLed);
+        }
+
         foreach (ArtemisLed artemisLed in Leds)
         {
             LedEntity ledEntity = new()
@@ -346,7 +357,8 @@ public sealed class Layer : RenderProfileElement
                 LedName = artemisLed.RgbLed.Id.ToString(),
                 PhysicalLayout = artemisLed.Device.DeviceType == RGBDeviceType.Keyboard ? (int) artemisLed.Device.PhysicalLayout : null
             };
-            LayerEntity.Leds.Add(ledEntity);
+            if (savedLeds.Add(ledEntity))
+                LayerEntity.Leds.Add(ledEntity);
         }
 
         // Adaption hints
@@ -465,10 +477,9 @@ public sealed class Layer : RenderProfileElement
         try
         {
             using SKAutoCanvasRestore _ = new(canvas);
-            canvas.Translate(Bounds.Left - basePosition.X, Bounds.Top - basePosition.Y);
-            using SKPath clipPath = new(Path);
-            clipPath.Transform(SKMatrix.CreateTranslation(Bounds.Left * -1, Bounds.Top * -1));
-            canvas.ClipPath(clipPath, SKClipOperation.Intersect, true);
+            canvas.Translate(-basePosition.X, -basePosition.Y);
+            ClipToLeds(canvas, Path);
+            canvas.Translate(Bounds.Left, Bounds.Top);
             SKRectI layerBounds = SKRectI.Create(0, 0, Bounds.Width, Bounds.Height);
 
             // Apply blend mode and color
@@ -512,6 +523,27 @@ public sealed class Layer : RenderProfileElement
         {
             layerPaint.DisposeSelfAndProperties();
         }
+    }
+
+    // LED rectangles are snapped to whole canvas pixels, so the clip needs no anti-aliasing. A region made of the LED
+    // rectangles clips a lot faster than a path with a rectangle per LED. Regions are in device pixels, so it's made from
+    // the path transformed like the canvas and kept until the LEDs or the canvas transformation change
+    private void ClipToLeds(SKCanvas canvas, SKPath path)
+    {
+        SKMatrix matrix = canvas.TotalMatrix;
+        if (_clipRegion == null || !ReferenceEquals(_clipRegionPath, path) || !_clipRegionMatrix.Equals(matrix))
+        {
+            using SKPath devicePath = new(path);
+            devicePath.Transform(matrix);
+            SKRect bounds = devicePath.Bounds;
+            using SKRegion clip = new(new SKRectI((int) MathF.Floor(bounds.Left), (int) MathF.Floor(bounds.Top), (int) MathF.Ceiling(bounds.Right), (int) MathF.Ceiling(bounds.Bottom)));
+            _clipRegion ??= new SKRegion();
+            _clipRegion.SetPath(devicePath, clip);
+            _clipRegionPath = path;
+            _clipRegionMatrix = matrix;
+        }
+
+        canvas.ClipRegion(_clipRegion);
     }
 
     private void RenderCopies(SKCanvas canvas, SKPointI basePosition)
@@ -647,20 +679,34 @@ public sealed class Layer : RenderProfileElement
         return position;
     }
 
+    private static bool NeedsOwnLayer(SKPaint layerPaint)
+    {
+        return layerPaint.BlendMode != SKBlendMode.SrcOver || layerPaint.Color.Alpha != 255 ||
+               layerPaint.ImageFilter != null || layerPaint.ColorFilter != null || layerPaint.MaskFilter != null || layerPaint.Shader != null;
+    }
+
     private void DelegateRendering(SKCanvas canvas, SKPath renderPath, SKRect bounds, SKPaint layerPaint)
     {
         if (LayerBrush == null)
             throw new ArtemisCoreException("The layer is not yet ready for rendering");
 
+        bool hasEffects = false;
         foreach (BaseLayerEffect baseLayerEffect in LayerEffects)
         {
-            if (!baseLayerEffect.Suspended)
-                baseLayerEffect.InternalPreProcess(canvas, bounds, layerPaint);
+            if (baseLayerEffect.Suspended)
+                continue;
+            hasEffects = true;
+            baseLayerEffect.InternalPreProcess(canvas, bounds, layerPaint);
         }
 
         try
         {
-            canvas.SaveLayer(layerPaint);
+            // Without effects, at full opacity and with normal blending, compositing a layer of its own changes nothing, so
+            // the brush draws straight onto the canvas and saves the cost of the layer
+            if (hasEffects || NeedsOwnLayer(layerPaint))
+                canvas.SaveLayer(layerPaint);
+            else
+                canvas.Save();
             canvas.ClipPath(renderPath);
 
             // Restore the blend mode before doing the actual render
@@ -812,27 +858,25 @@ public sealed class Layer : RenderProfileElement
             throw new ObjectDisposedException("Layer");
 
         List<ArtemisLed> leds = [];
+        List<LedEntity> missingLeds = [];
 
-        // Get the surface LEDs for this layer
+        // Get the surface LEDs for this layer, LEDs of devices that are not available are kept so saving doesn't lose them
         List<ArtemisLed> availableLeds = devices.SelectMany(d => d.Leds).ToList();
         foreach (LedEntity ledEntity in LayerEntity.Leds)
         {
-            ArtemisLed? match = availableLeds.FirstOrDefault(a => a.Device.Identifier == ledEntity.DeviceIdentifier &&
+            // Profiles from before RGB.NET 4 refer to devices by their legacy identifier, the next save stores the current one
+            ArtemisLed? match = availableLeds.FirstOrDefault(a => (a.Device.Identifier == ledEntity.DeviceIdentifier || a.Device.LegacyIdentifier == ledEntity.DeviceIdentifier) &&
                                                                   a.RgbLed.Id.ToString() == ledEntity.LedName);
-            if (match != null && !leds.Contains(match))
+            if (match == null)
+                missingLeds.Add(ledEntity);
+            else if (!leds.Contains(match))
                 leds.Add(match);
-            else
-                _missingLeds.Add(ledEntity);
         }
 
         _leds = leds;
+        _missingLeds = missingLeds;
         Leds = new ReadOnlyCollection<ArtemisLed>(_leds);
         CalculateRenderProperties();
-    }
-
-    private void SaveMissingLeds()
-    {
-        LayerEntity.Leds.AddRange(_missingLeds.Except(LayerEntity.Leds, LedEntity.LedEntityComparer));
     }
 
     #endregion

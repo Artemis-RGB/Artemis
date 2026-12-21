@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using RGB.NET.Core;
@@ -10,10 +11,6 @@ internal class InputService : IInputService
 {
     private readonly ILogger _logger;
     private readonly IDeviceService _deviceService;
-    private ArtemisDevice? _firstKeyboard;
-    private ArtemisDevice? _firstMouse;
-    private int _keyboardCount;
-    private int _mouseCount;
 
     public InputService(ILogger logger, IDeviceService deviceService)
     {
@@ -22,6 +19,8 @@ internal class InputService : IInputService
 
         _deviceService.DeviceAdded += DeviceServiceOnDevicesModified;
         _deviceService.DeviceRemoved += DeviceServiceOnDevicesModified;
+        _deviceService.DeviceEnabled += DeviceServiceOnDevicesModified;
+        _deviceService.DeviceDisabled += DeviceServiceOnDevicesModified;
         BustIdentifierCache();
     }
 
@@ -136,8 +135,9 @@ internal class InputService : IInputService
 
     #region Identification
 
-    private readonly Dictionary<Tuple<InputProvider, object>, ArtemisDevice> _deviceCache = new();
-    private List<ArtemisDevice> _devices = [];
+    // Input arrives on the input providers' threads while devices change on others, so everything a lookup needs is kept
+    // in one object that is replaced as a whole
+    private InputDevices _inputDevices = InputDevices.Empty;
     private ArtemisDevice? _identifyingDevice;
 
     public void IdentifyDevice(ArtemisDevice device)
@@ -168,59 +168,48 @@ internal class InputService : IInputService
         if (provider == null) throw new ArgumentNullException(nameof(provider));
         if (identifier == null) throw new ArgumentNullException(nameof(identifier));
 
+        InputDevices inputDevices = _inputDevices;
+
         // We will almost always only have zero or one of each
         if (type == InputDeviceType.Keyboard)
         {
-            if (_keyboardCount == 0)
+            if (inputDevices.KeyboardCount == 0)
                 return null;
-            if (_keyboardCount == 1)
-                return _firstKeyboard;
+            if (inputDevices.KeyboardCount == 1)
+                return inputDevices.FirstKeyboard;
         }
 
         if (type == InputDeviceType.Mouse)
         {
-            if (_mouseCount == 0)
+            if (inputDevices.MouseCount == 0)
                 return null;
-            if (_mouseCount == 1)
-                return _firstMouse;
+            if (inputDevices.MouseCount == 1)
+                return inputDevices.FirstMouse;
         }
 
         // Try cache first
-        ArtemisDevice? cacheMatch = GetDeviceFromCache(provider, identifier);
-        if (cacheMatch != null)
+        if (inputDevices.Cache.TryGetValue((provider, identifier), out ArtemisDevice? cacheMatch))
             return cacheMatch;
 
-        ArtemisDevice? match = _devices.FirstOrDefault(m => m.InputIdentifiers.Any(i => Equals(i.InputProvider, provider.ProviderName) && Equals(i.Identifier, identifier)));
+        ArtemisDevice? match = inputDevices.Identified.FirstOrDefault(m => m.InputIdentifiers.Any(i => Equals(i.InputProvider, provider.ProviderName) && Equals(i.Identifier, identifier)));
 
         // If a match was found cache it to speed up the next event and return the match
         if (match != null)
         {
-            AddDeviceToCache(match, provider, identifier);
+            inputDevices.Cache.TryAdd((provider, identifier), match);
             return match;
         }
 
         if (type == InputDeviceType.Keyboard)
-            return _firstKeyboard;
+            return inputDevices.FirstKeyboard;
         if (type == InputDeviceType.Mouse)
-            return _firstMouse;
+            return inputDevices.FirstMouse;
         return null;
     }
 
     public void BustIdentifierCache()
     {
-        _deviceCache.Clear();
-        _devices = _deviceService.EnabledDevices.Where(d => d.InputIdentifiers.Any()).ToList();
-    }
-
-    private void AddDeviceToCache(ArtemisDevice match, InputProvider provider, object identifier)
-    {
-        _deviceCache.TryAdd(new Tuple<InputProvider, object>(provider, identifier), match);
-    }
-
-    private ArtemisDevice? GetDeviceFromCache(InputProvider provider, object identifier)
-    {
-        _deviceCache.TryGetValue(new Tuple<InputProvider, object>(provider, identifier), out ArtemisDevice? device);
-        return device;
+        _inputDevices = new InputDevices(_deviceService.Devices.Where(d => d.IsEnabled).ToList());
     }
     
     private void InputProviderOnIdentifierReceived(object? sender, InputProviderIdentifierEventArgs e)
@@ -243,12 +232,28 @@ internal class InputService : IInputService
 
     private void DeviceServiceOnDevicesModified(object? sender, DeviceEventArgs args)
     {
-        _firstKeyboard = _deviceService.Devices.FirstOrDefault(d => d.DeviceType == RGBDeviceType.Keyboard);
-        _firstMouse = _deviceService.Devices.FirstOrDefault(d => d.DeviceType == RGBDeviceType.Mouse);
-        _keyboardCount = _deviceService.Devices.Count(d => d.DeviceType == RGBDeviceType.Keyboard);
-        _mouseCount = _deviceService.Devices.Count(d => d.DeviceType == RGBDeviceType.Mouse);
-
         BustIdentifierCache();
+    }
+
+    private sealed class InputDevices
+    {
+        public static readonly InputDevices Empty = new([]);
+
+        public InputDevices(List<ArtemisDevice> enabledDevices)
+        {
+            FirstKeyboard = enabledDevices.FirstOrDefault(d => d.DeviceType == RGBDeviceType.Keyboard);
+            FirstMouse = enabledDevices.FirstOrDefault(d => d.DeviceType == RGBDeviceType.Mouse);
+            KeyboardCount = enabledDevices.Count(d => d.DeviceType == RGBDeviceType.Keyboard);
+            MouseCount = enabledDevices.Count(d => d.DeviceType == RGBDeviceType.Mouse);
+            Identified = enabledDevices.Where(d => d.InputIdentifiers.Any()).ToArray();
+        }
+
+        public ArtemisDevice? FirstKeyboard { get; }
+        public ArtemisDevice? FirstMouse { get; }
+        public int KeyboardCount { get; }
+        public int MouseCount { get; }
+        public ArtemisDevice[] Identified { get; }
+        public ConcurrentDictionary<(InputProvider Provider, object Identifier), ArtemisDevice> Cache { get; } = new();
     }
 
     #endregion
@@ -267,18 +272,7 @@ internal class InputService : IInputService
         if (UpdatePressedKeys(e.Device, e.Key, e.IsDown))
             return;
 
-        // Get the LED
-        bool foundLedId = InputKeyUtilities.TryGetLedIdFromKeyboardKey(e.Key, out LedId ledId);
-        // If we find a backslash but the keyboard is ISO, we need to use the non-US backslash.
-        // The scancode is the same, but the LED ID is different
-        if (ledId == LedId.Keyboard_Backslash && e.Device?.PhysicalLayout == KeyboardLayoutType.ISO)
-        {
-            ledId = LedId.Keyboard_NonUsTilde;
-        }
-
-        ArtemisLed? led = null;
-        if (foundLedId && e.Device != null)
-            led = e.Device.GetLed(ledId, true);
+        ArtemisLed? led = e.Device != null ? InputKeyUtilities.GetLedFromKeyboardKey(e.Device, e.Key, true) : null;
 
         // Create the UpDown event args because it can be used for every event
         ArtemisKeyboardKeyUpDownEventArgs eventArgs = new(e.Device, led, e.Key, keyboardModifierKey, e.IsDown);

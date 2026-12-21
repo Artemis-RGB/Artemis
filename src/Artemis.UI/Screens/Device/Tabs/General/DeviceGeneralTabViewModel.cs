@@ -72,7 +72,7 @@ public partial class DeviceGeneralTabViewModel : ActivatableViewModelBase
         });
     }
 
-    public bool RequiresManualSetup => !Device.DeviceProvider.CanDetectPhysicalLayout || !Device.DeviceProvider.CanDetectLogicalLayout;
+    public bool RequiresManualSetup => IsKeyboard && (!Device.IsPhysicalLayoutDetected || !Device.IsLogicalLayoutDetected);
 
     public ArtemisDevice Device { get; }
     
@@ -127,9 +127,9 @@ public partial class DeviceGeneralTabViewModel : ActivatableViewModelBase
     {
         if (!RequiresManualSetup)
             return;
-        if (!Device.DeviceProvider.CanDetectPhysicalLayout && !await DevicePhysicalLayoutDialogViewModel.SelectPhysicalLayout(_windowService, Device))
+        if (!Device.IsPhysicalLayoutDetected && !await DevicePhysicalLayoutDialogViewModel.SelectPhysicalLayout(_windowService, Device))
             return;
-        if (!Device.DeviceProvider.CanDetectLogicalLayout && !await Layout.DeviceLogicalLayoutDialogViewModel.SelectLogicalLayout(_windowService, Device))
+        if (!Device.IsLogicalLayoutDetected && !await Layout.DeviceLogicalLayoutDialogViewModel.SelectLogicalLayout(_windowService, Device))
             return;
 
         await Task.Delay(400);
@@ -158,7 +158,7 @@ public partial class DeviceGeneralTabViewModel : ActivatableViewModelBase
         Device.RedScale = RedScale / 100f;
         Device.GreenScale = GreenScale / 100f;
         Device.BlueScale = BlueScale / 100f;
-        Device.RgbDevice.Update(true);
+        Device.RgbDevice.RequestFlush();
     }
 
     public void ResetScaling()
@@ -166,7 +166,7 @@ public partial class DeviceGeneralTabViewModel : ActivatableViewModelBase
         RedScale = _initialRedScale * 100;
         GreenScale = _initialGreenScale * 100;
         BlueScale = _initialBlueScale * 100;
-        Device.RgbDevice.Update(true);
+        Device.RgbDevice.RequestFlush();
     }
 
     private void OnFrameRendering(object? sender, FrameRenderingEventArgs e)

@@ -76,6 +76,19 @@ public class ColorQuantizerTests
     }
 
     [Fact]
+    public void Quantize_KeepsEveryColorWhenThereAreNoMoreColorsThanRequested()
+    {
+        // Like a 16-color icon: few colors, some used a lot more than others. Each of them should come back unchanged
+        SKColor[] distinct = [SKColors.White, SKColors.Black, new(0, 120, 215), new(255, 185, 0), new(16, 124, 16), new(232, 17, 35)];
+        int[] amounts = [400, 300, 120, 60, 20, 4];
+        SKColor[] colors = distinct.Zip(amounts).SelectMany(x => Enumerable.Repeat(x.First, x.Second)).ToArray();
+
+        SKColor[] result = ColorQuantizer.Quantize(colors, 8);
+
+        result.ShouldBe(distinct, ignoreOrder: true);
+    }
+
+    [Fact]
     public void QuantizeSplit_NeedsAtLeastAsManyColorsAsItReturns()
     {
         SKColor[] colors = Enumerable.Repeat(SKColors.Red, 7).ToArray();

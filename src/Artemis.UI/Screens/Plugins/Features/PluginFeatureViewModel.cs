@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
+using System.Reactive.Linq;
 using System.Threading.Tasks;
 using Artemis.Core;
 using Artemis.Core.DeviceProviders;
@@ -14,27 +15,34 @@ using Artemis.Core.Services;
 using Artemis.UI.Shared;
 using Artemis.UI.Shared.Services;
 using Artemis.UI.Shared.Services.Builders;
+using Artemis.UI.Shared.Utilities;
 using Avalonia.Threading;
 using Material.Icons;
 using PropertyChanged.SourceGenerator;
 using ReactiveUI;
+using RGB.NET.Core;
 
 namespace Artemis.UI.Screens.Plugins.Features;
 
 public partial class PluginFeatureViewModel : ActivatableViewModelBase
 {
     private readonly ICoreService _coreService;
+    private readonly IDeviceService _deviceService;
     private readonly IPluginManagementService _pluginManagementService;
     private readonly IWindowService _windowService;
     [Notify] private bool _enabling;
+    [Notify] private PluginFeatureStateDescription? _stateDescription;
+    [Notify] private bool _canRescan;
 
     public PluginFeatureViewModel(PluginFeatureInfo pluginFeatureInfo,
         bool showShield,
         ICoreService coreService,
+        IDeviceService deviceService,
         IWindowService windowService,
         IPluginManagementService pluginManagementService)
     {
         _coreService = coreService;
+        _deviceService = deviceService;
         _windowService = windowService;
         _pluginManagementService = pluginManagementService;
 
@@ -45,6 +53,7 @@ public partial class PluginFeatureViewModel : ActivatableViewModelBase
         ViewLoadException = ReactiveCommand.Create(ExecuteViewLoadException);
         InstallPrerequisites = ReactiveCommand.CreateFromTask(ExecuteInstallPrerequisites);
         RemovePrerequisites = ReactiveCommand.CreateFromTask(ExecuteRemovePrerequisites);
+        RescanDevices = ReactiveCommand.Create(ExecuteRescanDevices);
 
         this.WhenActivated(d =>
         {
@@ -64,6 +73,30 @@ public partial class PluginFeatureViewModel : ActivatableViewModelBase
                 FeatureInfo.Plugin.Enabled -= PluginOnToggled;
                 FeatureInfo.Plugin.Disabled -= PluginOnToggled;
             }).DisposeWith(d);
+
+            if (FeatureInfo.Instance is { } feature)
+            {
+                // Problems are reported from any thread and the state events are raised on RGB.NET threads, disabling stops
+                // the provider before IsEnabled changes
+                List<IObservable<Unit>> changes =
+                [
+                    Observable.FromEventPattern(x => feature.ReportedProblemChanged += x, x => feature.ReportedProblemChanged -= x).Select(_ => Unit.Default),
+                    Observable.FromEventPattern<PluginFeatureEventArgs>(x => _pluginManagementService.PluginFeatureDisabled += x, x => _pluginManagementService.PluginFeatureDisabled -= x)
+                        .Where(e => e.EventArgs.PluginFeature == feature)
+                        .Select(_ => Unit.Default)
+                ];
+                if (feature is DeviceProvider deviceProvider)
+                {
+                    changes.Add(Observable.FromEventPattern<ProviderStateChangedEventArgs>(x => deviceProvider.StateChanged += x, x => deviceProvider.StateChanged -= x).Select(_ => Unit.Default));
+                    changes.Add(Observable.FromEventPattern(x => deviceProvider.StartProblemsChanged += x, x => deviceProvider.StartProblemsChanged -= x).Select(_ => Unit.Default));
+                }
+
+                changes.Merge()
+                    .ObserveOn(RxApp.MainThreadScheduler)
+                    .Subscribe(_ => UpdateState(feature))
+                    .DisposeWith(d);
+                UpdateState(feature);
+            }
         });
     }
 
@@ -71,6 +104,7 @@ public partial class PluginFeatureViewModel : ActivatableViewModelBase
     public ReactiveCommand<Unit, Unit> ViewLoadException { get; }
     public ReactiveCommand<Unit, Unit> InstallPrerequisites { get; }
     public ReactiveCommand<Unit, Unit> RemovePrerequisites { get; }
+    public ReactiveCommand<Unit, Unit> RescanDevices { get; }
 
     public PluginFeatureInfo FeatureInfo { get; }
     public Exception? LoadException => FeatureInfo.LoadException;
@@ -86,6 +120,33 @@ public partial class PluginFeatureViewModel : ActivatableViewModelBase
     public bool CanInstallPrerequisites => FeatureInfo.PlatformPrerequisites.Any();
     public bool CanRemovePrerequisites => FeatureInfo.PlatformPrerequisites.Any(p => p.UninstallActions.Any());
     public bool IsPopupEnabled => CanInstallPrerequisites || CanRemovePrerequisites;
+
+    /// <summary>
+    ///     Gets whether the feature is a device provider whose LEDs can be turned off when it stops
+    /// </summary>
+    public bool CanTurnOffLeds => FeatureInfo.Instance is DeviceProvider {TurnOffLedsOnStopSetting: not null};
+
+    /// <summary>
+    ///     Gets or sets whether the LEDs of the device provider are turned off when it stops, saved right away. It's used the
+    ///     next time the provider stops
+    /// </summary>
+    public bool TurnOffLedsOnStop
+    {
+        get => FeatureInfo.Instance is DeviceProvider {TurnOffLedsOnStopSetting: { } setting} && setting.Value;
+        set
+        {
+            if (FeatureInfo.Instance is DeviceProvider {TurnOffLedsOnStopSetting: { } setting} && setting.Value != value)
+            {
+                setting.Value = value;
+                setting.Save();
+            }
+
+            this.RaisePropertyChanged();
+        }
+    }
+
+    public bool HasMenu => CanInstallPrerequisites || CanTurnOffLeds;
+    public bool ShowMenuSeparator => CanInstallPrerequisites && CanTurnOffLeds;
 
     public MaterialIconKind FeatureIcon
     {
@@ -135,6 +196,18 @@ public partial class PluginFeatureViewModel : ActivatableViewModelBase
     {
         if (LoadException != null)
             _windowService.ShowExceptionDialog("Feature failed to enable", LoadException);
+    }
+
+    private void ExecuteRescanDevices()
+    {
+        if (FeatureInfo.Instance is DeviceProvider deviceProvider)
+            _deviceService.RequestRescan(deviceProvider);
+    }
+
+    private void UpdateState(PluginFeature feature)
+    {
+        StateDescription = feature.IsEnabled ? PluginFeatureStateDescription.For(feature) : null;
+        CanRescan = feature is DeviceProvider {IsEnabled: true, State: ProviderState.Ready};
     }
 
     private async Task ExecuteInstallPrerequisites()
@@ -232,6 +305,12 @@ public partial class PluginFeatureViewModel : ActivatableViewModelBase
     private void PluginOnToggled(object? sender, EventArgs e)
     {
         this.RaisePropertyChanged(nameof(CanToggleEnabled));
+
+        // The feature is created when its plugin is enabled
+        this.RaisePropertyChanged(nameof(CanTurnOffLeds));
+        this.RaisePropertyChanged(nameof(TurnOffLedsOnStop));
+        this.RaisePropertyChanged(nameof(HasMenu));
+        this.RaisePropertyChanged(nameof(ShowMenuSeparator));
     }
     
     private async Task ShowFailureDialog(string action, string message)

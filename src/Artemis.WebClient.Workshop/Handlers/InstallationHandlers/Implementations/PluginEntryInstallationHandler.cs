@@ -63,13 +63,20 @@ public class PluginEntryInstallationHandler : IEntryInstallationHandler
         using ZipArchive archive = new(stream);
         archive.ExtractToDirectory(releaseDirectory.FullName);
 
-        PluginInfo pluginInfo = CoreJson.Deserialize<PluginInfo>(await File.ReadAllTextAsync(Path.Combine(releaseDirectory.FullName, "plugin.json"), cancellationToken))!;
+        PluginInfo pluginInfo = _pluginManagementService.ReadPluginInfo(releaseDirectory);
         installedEntry.SetMetadata("PluginId", pluginInfo.Guid);
 
         // If the plugin management service isn't loaded yet (happens while migrating from built-in plugins) we're done here
         if (!_pluginManagementService.LoadedPlugins)
             return ApplyAndSave(null, installedEntry, release);
-        
+
+        // Checked before the version that's installed is removed
+        if (pluginInfo.IncompatibilityReason is { } incompatibilityReason)
+        {
+            DeleteReleaseDirectory(releaseDirectory);
+            return EntryInstallResult.FromFailure($"{pluginInfo.Name} can't be used here. {incompatibilityReason}.");
+        }
+
         // If there is already a version of the plugin installed, remove it
         Plugin? currentVersion = _pluginManagementService.GetAllPlugins().FirstOrDefault(p => p.Guid == pluginInfo.Guid);
         if (currentVersion != null)
@@ -93,15 +100,7 @@ public class PluginEntryInstallationHandler : IEntryInstallationHandler
         catch (Exception e)
         {
             // If the plugin ended up being invalid yoink it out again, shoooo
-            try
-            {
-                releaseDirectory.Delete(true);
-            }
-            catch (Exception)
-            {
-                // ignored, will get cleaned up as an orphaned file
-            }
-            
+            DeleteReleaseDirectory(releaseDirectory);
             return EntryInstallResult.FromException(e);
         }
 
@@ -134,6 +133,18 @@ public class PluginEntryInstallationHandler : IEntryInstallationHandler
         // Remove entry
         _workshopService.RemoveInstalledEntry(installedEntry);
         return Task.FromResult(EntryUninstallResult.FromSuccess(message));
+    }
+
+    private static void DeleteReleaseDirectory(DirectoryInfo releaseDirectory)
+    {
+        try
+        {
+            releaseDirectory.Delete(true);
+        }
+        catch (Exception)
+        {
+            // ignored, will get cleaned up as an orphaned file
+        }
     }
 
     private EntryInstallResult ApplyAndSave(Plugin? plugin, InstalledEntry installedEntry, IRelease release)

@@ -14,6 +14,7 @@ using Artemis.UI.Shared;
 using Artemis.UI.Shared.Routing;
 using Artemis.UI.Shared.Services;
 using Avalonia;
+using Avalonia.Threading;
 using FluentAvalonia.UI.Controls;
 using PropertyChanged.SourceGenerator;
 using ReactiveUI;
@@ -67,11 +68,13 @@ public partial class SurfaceEditorViewModel : RoutableScreen, IMainScreenViewMod
             _renderService.FrameRendering += RenderServiceOnFrameRendering;
             _deviceService.DeviceAdded += DeviceServiceOnDeviceAdded;
             _deviceService.DeviceRemoved += DeviceServiceOnDeviceRemoved;
+            _deviceService.DeviceStateChanged += DeviceServiceOnDeviceStateChanged;
             Disposable.Create(() =>
             {
                 _renderService.FrameRendering -= RenderServiceOnFrameRendering;
                 _deviceService.DeviceAdded -= DeviceServiceOnDeviceAdded;
                 _deviceService.DeviceRemoved -= DeviceServiceOnDeviceRemoved;
+                _deviceService.DeviceStateChanged -= DeviceServiceOnDeviceStateChanged;
             }).DisposeWith(d);
         });
     }
@@ -159,21 +162,43 @@ public partial class SurfaceEditorViewModel : RoutableScreen, IMainScreenViewMod
             surfaceDeviceViewModel.UpdateMouseDrag(mousePosition, round, ignoreOverlap);
     }
 
+    // Device events are raised on the thread that added or removed the device
     private void DeviceServiceOnDeviceAdded(object? sender, DeviceEventArgs e)
     {
-        if (!e.Device.IsEnabled)
-            return;
-
-        SurfaceDeviceViewModels.Add(_surfaceVmFactory.SurfaceDeviceViewModel(e.Device, this));
-        ListDeviceViewModels.Add(_surfaceVmFactory.ListDeviceViewModel(e.Device));
-        SurfaceDeviceViewModels.Sort(l => l.Device.ZIndex * -1);
-        ListDeviceViewModels.Sort(l => l.Device.ZIndex * -1);
+        Dispatcher.UIThread.Post(() => AddDevice(e.Device));
     }
 
     private void DeviceServiceOnDeviceRemoved(object? sender, DeviceEventArgs e)
     {
-        SurfaceDeviceViewModel? surfaceVm = SurfaceDeviceViewModels.FirstOrDefault(vm => vm.Device == e.Device);
-        ListDeviceViewModel? listVm = ListDeviceViewModels.FirstOrDefault(vm => vm.Device == e.Device);
+        Dispatcher.UIThread.Post(() => RemoveDevice(e.Device));
+    }
+
+    private void DeviceServiceOnDeviceStateChanged(object? sender, DeviceStateEventArgs e)
+    {
+        Dispatcher.UIThread.Post(() => UpdateDeviceState(e.Device));
+    }
+
+    private void UpdateDeviceState(ArtemisDevice device)
+    {
+        SurfaceDeviceViewModels.FirstOrDefault(vm => vm.Device == device)?.UpdateState();
+        ListDeviceViewModels.FirstOrDefault(vm => vm.Device == device)?.UpdateState();
+    }
+
+    private void AddDevice(ArtemisDevice device)
+    {
+        if (!device.IsEnabled)
+            return;
+
+        SurfaceDeviceViewModels.Add(_surfaceVmFactory.SurfaceDeviceViewModel(device, this));
+        ListDeviceViewModels.Add(_surfaceVmFactory.ListDeviceViewModel(device));
+        SurfaceDeviceViewModels.Sort(l => l.Device.ZIndex * -1);
+        ListDeviceViewModels.Sort(l => l.Device.ZIndex * -1);
+    }
+
+    private void RemoveDevice(ArtemisDevice device)
+    {
+        SurfaceDeviceViewModel? surfaceVm = SurfaceDeviceViewModels.FirstOrDefault(vm => vm.Device == device);
+        ListDeviceViewModel? listVm = ListDeviceViewModels.FirstOrDefault(vm => vm.Device == device);
         if (surfaceVm != null)
             SurfaceDeviceViewModels.Remove(surfaceVm);
         if (listVm != null)

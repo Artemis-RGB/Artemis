@@ -17,6 +17,36 @@ public static class InputKeyUtilities
     }
     
     /// <summary>
+    ///     Finds the LED of a keyboard key on a keyboard.
+    /// </summary>
+    /// <remarks>
+    ///     ISO keyboards report the backslash key, their LED is <see cref="LedId.Keyboard_NonUsTilde" />. F13 to F24 fall
+    ///     back to <see cref="LedId.Keyboard_Custom17" /> to <see cref="LedId.Keyboard_Custom28" />, the LEDs Artemis used
+    ///     for them before RGB.NET had LED ids for these keys, so input mappings made for those keep working.
+    /// </remarks>
+    /// <param name="device">The keyboard to look on.</param>
+    /// <param name="key">The key to find the LED of.</param>
+    /// <param name="applyInputMapping">
+    ///     If <see langword="true" />, LEDs mapped to different LEDs in <see cref="ArtemisDevice.InputMappings" /> are
+    ///     taken into consideration
+    /// </param>
+    /// <returns>If found, the LED of the key; otherwise <see langword="null" />.</returns>
+    public static ArtemisLed? GetLedFromKeyboardKey(ArtemisDevice device, KeyboardKey key, bool applyInputMapping)
+    {
+        if (!TryGetLedIdFromKeyboardKey(key, out LedId ledId))
+            return null;
+
+        // The scancode is the same, but the LED ID is different
+        if (ledId == LedId.Keyboard_Backslash && device.PhysicalLayout == KeyboardLayoutType.ISO)
+            ledId = LedId.Keyboard_NonUsTilde;
+
+        ArtemisLed? led = device.GetLed(ledId, applyInputMapping);
+        if (led == null && ledId is >= LedId.Keyboard_F13 and <= LedId.Keyboard_F24)
+            led = device.GetLed(LedId.Keyboard_Custom17 + (ledId - LedId.Keyboard_F13), applyInputMapping);
+        return led;
+    }
+
+    /// <summary>
     ///     Tries to convert a <see cref="MouseButton" /> to a <see cref="LedId" />.
     /// </summary>
     public static bool TryGetLedIdFromMouseButton(MouseButton button, out LedId ledId)
@@ -120,18 +150,18 @@ public static class InputKeyUtilities
             KeyboardKey.F10 => LedId.Keyboard_F10,
             KeyboardKey.F11 => LedId.Keyboard_F11,
             KeyboardKey.F12 => LedId.Keyboard_F12,
-            KeyboardKey.F13 => LedId.Keyboard_Custom17,
-            KeyboardKey.F14 => LedId.Keyboard_Custom18,
-            KeyboardKey.F15 => LedId.Keyboard_Custom19,
-            KeyboardKey.F16 => LedId.Keyboard_Custom20,
-            KeyboardKey.F17 => LedId.Keyboard_Custom21,
-            KeyboardKey.F18 => LedId.Keyboard_Custom22,
-            KeyboardKey.F19 => LedId.Keyboard_Custom23,
-            KeyboardKey.F20 => LedId.Keyboard_Custom24,
-            KeyboardKey.F21 => LedId.Keyboard_Custom25,
-            KeyboardKey.F22 => LedId.Keyboard_Custom26,
-            KeyboardKey.F23 => LedId.Keyboard_Custom27,
-            KeyboardKey.F24 => LedId.Keyboard_Custom28,
+            KeyboardKey.F13 => LedId.Keyboard_F13,
+            KeyboardKey.F14 => LedId.Keyboard_F14,
+            KeyboardKey.F15 => LedId.Keyboard_F15,
+            KeyboardKey.F16 => LedId.Keyboard_F16,
+            KeyboardKey.F17 => LedId.Keyboard_F17,
+            KeyboardKey.F18 => LedId.Keyboard_F18,
+            KeyboardKey.F19 => LedId.Keyboard_F19,
+            KeyboardKey.F20 => LedId.Keyboard_F20,
+            KeyboardKey.F21 => LedId.Keyboard_F21,
+            KeyboardKey.F22 => LedId.Keyboard_F22,
+            KeyboardKey.F23 => LedId.Keyboard_F23,
+            KeyboardKey.F24 => LedId.Keyboard_F24,
             KeyboardKey.NumLock => LedId.Keyboard_NumLock,
             KeyboardKey.ScrollLock => LedId.Keyboard_ScrollLock,
             KeyboardKey.LeftShift => LedId.Keyboard_LeftShift,

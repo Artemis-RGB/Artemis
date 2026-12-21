@@ -13,11 +13,14 @@ public class DeviceLedsTabLedViewModel : ViewModelBase
     {
         _selectedLeds = selectedLeds;
         ArtemisLed = artemisLed;
+        // The key the device provider uses to address the LED in its SDK, if it has one
+        HardwareKey = artemisLed.RgbLed.Device.TryGetHardwareKey(artemisLed.RgbLed.Id, out object? key) ? key.ToString() : null;
 
         Update();
     }
 
     public ArtemisLed ArtemisLed { get; }
+    public string? HardwareKey { get; }
 
     public bool IsSelected
     {

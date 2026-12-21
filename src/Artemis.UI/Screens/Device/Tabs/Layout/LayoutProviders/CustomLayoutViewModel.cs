@@ -50,7 +50,7 @@ public class CustomLayoutViewModel : ViewModelBase, ILayoutProviderViewModel
     {
         string[]? files = await _windowService.CreateOpenFileDialog()
             .WithTitle("Select device layout file")
-            .HavingFilter(f => f.WithName("Layout files").WithExtension("xml"))
+            .HavingFilter(f => f.WithName("Layout files").WithExtension("json").WithExtension("xml"))
             .ShowAsync();
 
         if (files?.Length > 0)

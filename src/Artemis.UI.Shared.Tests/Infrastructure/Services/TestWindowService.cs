@@ -13,10 +13,11 @@ public class TestWindowService : IWindowService
     ///     Gets every exception dialog that would have been shown, in order. Dialogs may be requested from another thread.
     /// </summary>
     public List<(string Title, Exception Exception)> ExceptionDialogs { get; } = [];
+    public Lock ExceptionDialogsLock { get; } = new();
 
     public void ShowExceptionDialog(string title, Exception exception, string? customMessage = null)
     {
-        lock (ExceptionDialogs)
+        lock (ExceptionDialogsLock)
             ExceptionDialogs.Add((title, exception));
     }
 

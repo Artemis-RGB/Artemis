@@ -10,6 +10,11 @@
              x:Class="Artemis.UI.Screens.Device.DeviceSettingsView">
     <Border Classes="card" Padding="0" Width="240" ClipToBounds="True" Margin="5">
         <Grid RowDefinitions="160,*,Auto">
+            <Grid.Styles>
+                <Style Selector="shared|DeviceVisualizer.not-connected">
+                    <Setter Property="Opacity" Value="0.35" />
+                </Style>
+            </Grid.Styles>
             <Rectangle Grid.Row="0" Fill="{DynamicResource CheckerboardBrush}" />
             <shared:DeviceVisualizer Grid.Row="0"
                                      VerticalAlignment="Center"
@@ -17,7 +22,22 @@
                                      Margin="10"
                                      ShowColors="False"
                                      Device="{CompiledBinding Device}"
-                                     RenderOptions.BitmapInterpolationMode="MediumQuality" />
+                                     RenderOptions.BitmapInterpolationMode="MediumQuality"
+                                     Classes.not-connected="{CompiledBinding StateDescription, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <Border Grid.Row="0"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    Margin="5"
+                    Padding="6 2"
+                    CornerRadius="4"
+                    Background="#C0000000"
+                    IsVisible="{CompiledBinding StateDescription, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    ToolTip.Tip="{CompiledBinding StateDescription.Description, FallbackValue={x:Null}}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <avalonia:MaterialIcon Kind="{CompiledBinding StateDescription.Icon, FallbackValue=HelpCircleOutline}" Width="14" Height="14" Foreground="White" />
+                    <TextBlock Text="{CompiledBinding StateDescription.Label, FallbackValue={x:Null}}" Foreground="White" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
             <Button Grid.Row="0"
                     Classes="icon-button icon-button-large"
                     VerticalAlignment="Bottom"
@@ -49,6 +69,21 @@
                             <MenuItem Header="Identity input" Command="{CompiledBinding DetectInput}">
                                 <MenuItem.Icon>
                                     <avalonia:MaterialIcon Kind="GestureDoubleTap" />
+                                </MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="{CompiledBinding RescanHeader}"
+                                      Command="{CompiledBinding RescanDeviceProvider}"
+                                      ToolTip.Tip="Asks the device provider to look for devices again, for example after switching on a wireless device">
+                                <MenuItem.Icon>
+                                    <avalonia:MaterialIcon Kind="Refresh" />
+                                </MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="-" />
+                            <MenuItem Header="Forget device"
+                                      Command="{CompiledBinding Forget}"
+                                      ToolTip.Tip="Removes the disconnected device and its settings, if it comes back it's set up as a new device">
+                                <MenuItem.Icon>
+                                    <avalonia:MaterialIcon Kind="DeleteOutline" />
                                 </MenuItem.Icon>
                             </MenuItem>
                         </MenuFlyout>

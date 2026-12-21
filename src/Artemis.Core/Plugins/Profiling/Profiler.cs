@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading;
 
 namespace Artemis.Core;
 
@@ -8,6 +9,8 @@ namespace Artemis.Core;
 /// </summary>
 public class Profiler
 {
+    private readonly Lock _lock = new();
+
     internal Profiler(Plugin plugin, string name)
     {
         Plugin = plugin;
@@ -35,7 +38,7 @@ public class Profiler
     /// <param name="identifier">A unique identifier for this measurement</param>
     public void StartMeasurement(string identifier)
     {
-        lock (Measurements)
+        lock (_lock)
         {
             if (!Measurements.TryGetValue(identifier, out ProfilingMeasurement? measurement))
             {
@@ -55,7 +58,7 @@ public class Profiler
     public long StopMeasurement(string identifier)
     {
         long lockRequestedAt = Stopwatch.GetTimestamp();
-        lock (Measurements)
+        lock (_lock)
         {
             if (!Measurements.TryGetValue(identifier, out ProfilingMeasurement? measurement))
             {
@@ -73,7 +76,7 @@ public class Profiler
     /// <param name="identifier"></param>
     public void ClearMeasurements(string identifier)
     {
-        lock (Measurements)
+        lock (_lock)
         {
             Measurements.Remove(identifier);
         }

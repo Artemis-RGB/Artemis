@@ -299,7 +299,7 @@ public class ProfileActivationTests : ProfileServiceTestBase
     }
 
     [Fact]
-    public void ChangingTheDevices_UpdatesTheLedsOfActiveProfiles()
+    public void ChangingTheDevices_UpdatesTheLedsOfActiveProfilesOnTheNextUpdate()
     {
         TestDeviceProvider deviceProvider = AddDeviceProvider(TestLayouts.KeyboardAnsi);
         IDeviceService deviceService = Resolve<IDeviceService>();
@@ -309,12 +309,39 @@ public class ProfileActivationTests : ProfileServiceTestBase
         Layer layer = AddLayer<SolidColorTestBrush>(profile, brushes, deviceService.Devices.Single().Leds.Take(3));
         layer.Save();
 
-        deviceService.RemoveDeviceProvider(deviceProvider);
+        IReadOnlyCollection<ArtemisLed> original = layer.Leds;
+
+        // Devices change on other threads, the LEDs a frame renders only change when the profiles update
+        DisableFeature(deviceProvider);
+        layer.Leds.ShouldBeSameAs(original);
+        ProfileService.UpdateProfiles(0);
         layer.Leds.ShouldBeEmpty();
 
-        deviceService.AddDeviceProvider(deviceProvider);
+        EnableFeature(deviceProvider);
+        layer.Leds.ShouldBeEmpty();
+        ProfileService.UpdateProfiles(0);
         layer.Leds.Count.ShouldBe(3);
         layer.Leds.First().Device.ShouldBeSameAs(deviceService.Devices.Single());
+    }
+
+    [Fact]
+    public void ChangingTheDevices_UpdatesTheLedsOfAllActiveProfilesWhileEditing()
+    {
+        TestDeviceProvider deviceProvider = AddDeviceProvider(TestLayouts.KeyboardAnsi);
+        IDeviceService deviceService = Resolve<IDeviceService>();
+        TestLayerBrushProvider brushes = EnableFeature(new TestLayerBrushProvider());
+        ProfileConfiguration configuration = ProfileService.CreateProfileConfiguration(General, "Test profile", "TestTube");
+        Layer layer = AddLayer<SolidColorTestBrush>(ProfileService.ActivateProfile(configuration), brushes, deviceService.Devices.Single().Leds.Take(3));
+        layer.Save();
+        ProfileConfiguration focus = ProfileService.CreateProfileConfiguration(General, "Focus", "TestTube");
+        ProfileService.ActivateProfile(focus);
+        ProfileService.FocusProfile = focus;
+
+        DisableFeature(deviceProvider);
+        ProfileService.UpdateProfiles(0);
+
+        // Only the focus profile updates, but every active profile gets the new LEDs
+        layer.Leds.ShouldBeEmpty();
     }
 
     [Fact]
@@ -438,8 +465,9 @@ public class ProfileActivationTests : ProfileServiceTestBase
         TestLayerBrushProvider brushes = EnableFeature(new TestLayerBrushProvider());
         ProfileConfiguration configuration = ProfileService.CreateProfileConfiguration(General, "Red", "TestTube");
         Profile profile = ProfileService.ActivateProfile(configuration);
-        // The solid test brush is red by default
-        AddLayer<SolidColorTestBrush>(profile, brushes, [led]);
+        // The solid test brush is red by default. Saved like the editor does, adding the devices made the profile service
+        // populate the LEDs of active profiles from storage on the next update
+        AddLayer<SolidColorTestBrush>(profile, brushes, [led]).Save();
         profile.Reset();
         return (configuration, led);
     }

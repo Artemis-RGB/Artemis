@@ -1,3 +1,4 @@
+﻿using Artemis.Core.DeviceProviders;
 using Artemis.Core.Services;
 using Artemis.Core.Tests.Infrastructure.Plugins.DeviceProviders;
 using Artemis.Core.Tests.Infrastructure.Services;
@@ -9,14 +10,17 @@ namespace Artemis.Core.Tests.Services;
 
 public class DeviceServiceTests : ServiceTestBase
 {
-    private static readonly string KeyboardTkl = Path.Combine(AppContext.BaseDirectory, "DefaultLayouts", "Artemis", "Keyboard", "Artemis TKL keyboard-ANSI.xml");
-    private static readonly string Headset = Path.Combine(AppContext.BaseDirectory, "DefaultLayouts", "Artemis", "Headset", "Artemis 4 LEDs headset.xml");
+    private static readonly string KeyboardTkl = TestLayouts.Keyboard("Artemis TKL keyboard");
+    private static readonly string Headset = TestLayouts.Headset(4);
 
     private IDeviceService Devices => Resolve<IDeviceService>();
 
     [Fact]
-    public void AddDeviceProvider_AddsItsDevices()
+    public void EnablingADeviceProvider_AddsItsDevices()
     {
+        // Device providers are started on the render service's surface. Creating the render service applies the render
+        // scale, which recalculates the devices and raises LedsChanged too. In the app it exists before any provider is added.
+        Resolve<IRenderService>();
         List<ArtemisDevice> added = [];
         List<DeviceProviderEventArgs> providersAdded = [];
         int ledsChanged = 0;
@@ -37,7 +41,7 @@ public class DeviceServiceTests : ServiceTestBase
     }
 
     [Fact]
-    public void AddDeviceProvider_StoresNewDevices()
+    public void EnablingADeviceProvider_StoresNewDevices()
     {
         AddDeviceProvider(TestLayouts.KeyboardAnsi);
 
@@ -48,7 +52,7 @@ public class DeviceServiceTests : ServiceTestBase
     }
 
     [Fact]
-    public void AddDeviceProvider_GivesDevicesTheDefaultLayout()
+    public void EnablingADeviceProvider_GivesDevicesTheDefaultLayout()
     {
         AddDeviceProvider(TestLayouts.KeyboardAnsi);
 
@@ -60,10 +64,27 @@ public class DeviceServiceTests : ServiceTestBase
     }
 
     [Theory]
-    [InlineData("Artemis 1 LED headset.xml")]
-    [InlineData("Artemis 2 LEDs headset.xml")]
-    [InlineData("Artemis 4 LEDs headset.xml")]
-    public void AddDeviceProvider_GivesHeadsetsTheDefaultLayoutForTheirNumberOfLeds(string layoutFile)
+    [InlineData(KeyboardLayoutType.ANSI, null)]
+    [InlineData(KeyboardLayoutType.ISO, KeyboardLayoutType.ISO)]
+    [InlineData(KeyboardLayoutType.JIS, KeyboardLayoutType.ISO)]
+    public void TheDefaultKeyboardLayout_HasTheVariantOfThePhysicalLayout(KeyboardLayoutType physicalLayout, KeyboardLayoutType? variant)
+    {
+        AddDeviceProvider(TestLayouts.KeyboardAnsi);
+        ArtemisDevice keyboard = Devices.Devices.Single();
+
+        keyboard.PhysicalLayout = physicalLayout;
+        Devices.LoadDeviceLayout(keyboard);
+
+        keyboard.Layout.ShouldNotBeNull().FilePath.ShouldEndWith("Artemis L keyboard.json");
+        keyboard.Layout.Variant.ShouldBe(variant);
+        keyboard.Layout.Leds.Any(l => l.RgbLayout.Id == "Keyboard_NonUsBackslash").ShouldBe(variant == KeyboardLayoutType.ISO);
+    }
+
+    [Theory]
+    [InlineData("Artemis 1 LED headset.json")]
+    [InlineData("Artemis 2 LEDs headset.json")]
+    [InlineData("Artemis 4 LEDs headset.json")]
+    public void EnablingADeviceProvider_GivesHeadsetsTheDefaultLayoutForTheirNumberOfLeds(string layoutFile)
     {
         AddDeviceProvider(Path.Combine(AppContext.BaseDirectory, "DefaultLayouts", "Artemis", "Headset", layoutFile));
 
@@ -73,34 +94,72 @@ public class DeviceServiceTests : ServiceTestBase
     }
 
     [Fact]
-    public void AddDeviceProvider_WithoutDevices_AddsNothing()
+    public void EnablingADeviceProvider_WithoutDevices_AddsTheProviderWithoutDevices()
     {
-        int providersAdded = 0;
-        Devices.DeviceProviderAdded += (_, _) => providersAdded++;
+        // Devices can still arrive later, the provider runs
+        List<DeviceProviderEventArgs> providersAdded = [];
+        Devices.DeviceProviderAdded += (_, e) => providersAdded.Add(e);
 
         AddDeviceProvider();
 
         Devices.Devices.ShouldBeEmpty();
-        providersAdded.ShouldBe(0);
+        providersAdded.ShouldHaveSingleItem().Devices.ShouldBeEmpty();
     }
 
     [Fact]
-    public void AddDeviceProvider_ASecondTime_ReplacesItsDevices()
+    public void EnablingADeviceProvider_CreatesAndStartsItsRgbProvider()
     {
         TestDeviceProvider provider = AddDeviceProvider(TestLayouts.KeyboardAnsi);
-        ArtemisDevice before = Devices.Devices.Single();
+
+        provider.CreatedProviders.ShouldBe(1);
+        IRGBDeviceProvider rgbProvider = provider.RgbDeviceProvider.ShouldNotBeNull();
+        rgbProvider.State.ShouldBe(ProviderState.Ready);
+        Resolve<IRenderService>().Surface.Providers.ShouldContain(rgbProvider);
+        DeviceProviderContext context = provider.LastContext.ShouldNotBeNull();
+        context.PluginDirectory.ShouldBe(TestPlugin.Plugin.Directory);
+        context.LoggerFactory.ShouldBeSameAs(Resolve<Microsoft.Extensions.Logging.ILoggerFactory>());
+    }
+
+    [Fact]
+    public void DisablingADeviceProvider_RemovesItsDevicesAndDisposesItsRgbProvider()
+    {
+        TestDeviceProvider provider = AddDeviceProvider(TestLayouts.KeyboardAnsi, TestLayouts.SmallLedStrip);
+        IRGBDeviceProvider rgbProvider = provider.RgbDeviceProvider!;
+        List<ArtemisDevice> devices = Devices.Devices.ToList();
         List<ArtemisDevice> removed = [];
         Devices.DeviceRemoved += (_, e) => removed.Add(e.Device);
 
-        Devices.AddDeviceProvider(provider);
+        DisableFeature(provider);
 
-        removed.ShouldBe([before]);
-        Devices.Devices.Single().ShouldNotBeSameAs(before);
-        Devices.Devices.Single().Identifier.ShouldBe(before.Identifier);
+        removed.ShouldBe(devices, ignoreOrder: true);
+        Devices.Devices.ShouldBeEmpty();
+        provider.RgbDeviceProvider.ShouldBeNull();
+        RGBSurface surface = Resolve<IRenderService>().Surface;
+        surface.Providers.ShouldNotContain(rgbProvider);
+        surface.Devices.ShouldBeEmpty();
+        rgbProvider.State.ShouldBe(ProviderState.Stopped);
+        Should.Throw<ObjectDisposedException>(() => rgbProvider.StartAsync());
     }
 
     [Fact]
-    public void AddDeviceProvider_RestoresStoredDeviceSettings()
+    public void ReenablingADeviceProvider_ReplacesItsDevicesWithANewRgbProvider()
+    {
+        TestDeviceProvider provider = AddDeviceProvider(TestLayouts.KeyboardAnsi);
+        ArtemisDevice before = Devices.Devices.Single();
+        IRGBDeviceProvider firstProvider = provider.RgbDeviceProvider!;
+
+        DisableFeature(provider);
+        EnableFeature(provider);
+
+        provider.CreatedProviders.ShouldBe(2);
+        provider.RgbDeviceProvider.ShouldNotBeNull().ShouldNotBeSameAs(firstProvider);
+        Devices.Devices.Single().ShouldNotBeSameAs(before);
+        Devices.Devices.Single().Identifier.ShouldBe(before.Identifier);
+        Devices.Devices.Single().RgbDevice.ShouldBeSameAs(provider.RgbDeviceProvider.Devices.Single());
+    }
+
+    [Fact]
+    public void ReenablingADeviceProvider_RestoresStoredDeviceSettings()
     {
         TestDeviceProvider provider = AddDeviceProvider(TestLayouts.KeyboardAnsi);
         ArtemisDevice keyboard = Devices.Devices.Single();
@@ -109,26 +168,29 @@ public class DeviceServiceTests : ServiceTestBase
         keyboard.Scale = 2;
         keyboard.RedScale = 0.5f;
         Devices.SaveDevice(keyboard);
-        Devices.RemoveDeviceProvider(provider);
+        Devices.LoadDeviceLayout(keyboard);
+        DisableFeature(provider);
 
-        Devices.AddDeviceProvider(provider);
+        EnableFeature(provider);
 
+        // Restored before enabling returns
         ArtemisDevice restored = Devices.Devices.Single();
         restored.ShouldNotBeSameAs(keyboard);
         restored.X.ShouldBe(100);
         restored.Y.ShouldBe(50);
         restored.Scale.ShouldBe(2);
         restored.RedScale.ShouldBe(0.5f);
+        restored.Layout.ShouldNotBeNull().FilePath.ShouldBe(keyboard.Layout!.FilePath);
     }
 
     [Fact]
-    public void AddDeviceProvider_KeepsDisabledDevicesDisabled()
+    public void ReenablingADeviceProvider_KeepsDisabledDevicesDisabled()
     {
         TestDeviceProvider provider = AddDeviceProvider(TestLayouts.KeyboardAnsi);
         Devices.DisableDevice(Devices.Devices.Single());
-        Devices.RemoveDeviceProvider(provider);
+        DisableFeature(provider);
 
-        Devices.AddDeviceProvider(provider);
+        EnableFeature(provider);
 
         Devices.Devices.Single().IsEnabled.ShouldBeFalse();
         Devices.EnabledDevices.ShouldBeEmpty();
@@ -145,17 +207,18 @@ public class DeviceServiceTests : ServiceTestBase
         Devices.SaveDevices();
 
         // Sorting happens when devices are added
-        Devices.AddDeviceProvider(provider);
+        DisableFeature(provider);
+        EnableFeature(provider);
 
         Devices.Devices.Select(d => d.DeviceType).ShouldBe([RGBDeviceType.LedStripe, RGBDeviceType.Keyboard]);
         Devices.EnabledDevices.Select(d => d.DeviceType).ShouldBe([RGBDeviceType.LedStripe, RGBDeviceType.Keyboard]);
     }
 
     [Fact]
-    public void RemoveDeviceProvider_RemovesItsDevices()
+    public void DisablingADeviceProvider_OnlyRemovesItsOwnDevices()
     {
         TestDeviceProvider keyboardProvider = AddDeviceProvider(TestLayouts.KeyboardAnsi);
-        AddDeviceProvider(new SuspendableTestDeviceProvider(), TestLayouts.SmallLedStrip);
+        AddDeviceProvider(new ControlTestDeviceProvider(), TestLayouts.SmallLedStrip);
         ArtemisDevice keyboard = Devices.Devices.Single(d => d.DeviceProvider == keyboardProvider);
         List<ArtemisDevice> removed = [];
         List<DeviceProviderEventArgs> providersRemoved = [];
@@ -164,7 +227,7 @@ public class DeviceServiceTests : ServiceTestBase
         Devices.DeviceProviderRemoved += (_, e) => providersRemoved.Add(e);
         Devices.LedsChanged += (_, _) => ledsChanged++;
 
-        Devices.RemoveDeviceProvider(keyboardProvider);
+        DisableFeature(keyboardProvider);
 
         Devices.Devices.ShouldNotContain(keyboard);
         Devices.EnabledDevices.ShouldNotContain(keyboard);
@@ -267,6 +330,7 @@ public class DeviceServiceTests : ServiceTestBase
 
         // Keep the current value, other tests rely on it
         RenderScale.SetRenderScaleMultiplier(RenderScale.RenderScaleMultiplier);
+        WaitForDeviceService();
 
         ledsChanged.ShouldBe(1);
     }
@@ -275,7 +339,6 @@ public class DeviceServiceTests : ServiceTestBase
     public void AutoArrangeDevices_PlacesDevicesAroundTheKeyboard()
     {
         AddDeviceProvider(TestLayouts.KeyboardAnsi, TestLayouts.SmallLedStrip, Headset);
-        using RGBSurface surface = AttachToSurface();
         ArtemisDevice keyboard = Devices.Devices.Single(d => d.DeviceType == RGBDeviceType.Keyboard);
         ArtemisDevice headset = Devices.Devices.Single(d => d.DeviceType == RGBDeviceType.Headset);
         ArtemisDevice strip = Devices.Devices.Single(d => d.DeviceType == RGBDeviceType.LedStripe);
@@ -298,7 +361,6 @@ public class DeviceServiceTests : ServiceTestBase
     public void AutoArrangeDevices_StacksWideDevicesOfTheSameTypeVertically()
     {
         AddDeviceProvider(TestLayouts.KeyboardAnsi, KeyboardTkl);
-        using RGBSurface surface = AttachToSurface();
 
         Devices.AutoArrangeDevices(false);
 
@@ -313,7 +375,6 @@ public class DeviceServiceTests : ServiceTestBase
     public void AutoArrangeDevices_LeftHanded_PlacesTheHeadsetTheSameWay()
     {
         AddDeviceProvider(TestLayouts.KeyboardAnsi, Headset);
-        using RGBSurface surface = AttachToSurface();
         ArtemisDevice headset = Devices.Devices.Single(d => d.DeviceType == RGBDeviceType.Headset);
 
         Devices.AutoArrangeDevices(true);
@@ -326,7 +387,6 @@ public class DeviceServiceTests : ServiceTestBase
     public void AutoArrangeDevices_AppliesDefaultCategoriesAndStoresTheDevices()
     {
         AddDeviceProvider(TestLayouts.KeyboardAnsi, TestLayouts.SmallLedStrip);
-        using RGBSurface surface = AttachToSurface();
 
         Devices.AutoArrangeDevices(false);
 
@@ -337,59 +397,9 @@ public class DeviceServiceTests : ServiceTestBase
         context.Devices.Single(d => d.Id == stripId).X.ShouldBe(461);
     }
 
-    [Fact]
-    public void AutoArrangeDevices_WithoutASurface_UsesTheOldPositions()
-    {
-        AddDeviceProvider(TestLayouts.KeyboardAnsi, TestLayouts.SmallLedStrip);
-        ArtemisDevice strip = Devices.Devices.Single(d => d.DeviceType == RGBDeviceType.LedStripe);
-
-        Devices.AutoArrangeDevices(false);
-
-        // Arranging measures where devices are on the RGB.NET surface, which only follows the Artemis position while the
-        // device is attached to one. Artemis attaches devices when it starts rendering, here the keyboard is still at 0
-        // on the surface, so the strip ends up 10 closer than with a surface (461)
-        strip.X.ShouldBe(451);
-    }
-
-    [Fact]
-    public void SuspendAndResumeDeviceProviders_OnlyAffectProvidersThatSupportIt()
-    {
-        // The render service, which the device service pauses while suspending, needs the module service
-        ResolveModuleService();
-        SuspendableTestDeviceProvider suspendable = EnableFeature(new SuspendableTestDeviceProvider());
-        TestDeviceProvider regular = AddDeviceProvider(TestLayouts.KeyboardAnsi);
-
-        Devices.SuspendDeviceProviders();
-
-        Devices.SuspendedDeviceProviders.ShouldBe([suspendable]);
-        suspendable.Suspended.ShouldBe(1);
-        suspendable.IsEnabled.ShouldBeFalse();
-        regular.IsEnabled.ShouldBeTrue();
-
-        // Suspending again doesn't suspend it twice
-        Devices.SuspendDeviceProviders();
-        suspendable.Suspended.ShouldBe(1);
-
-        Devices.ResumeDeviceProviders();
-
-        Devices.SuspendedDeviceProviders.ShouldBeEmpty();
-        suspendable.IsEnabled.ShouldBeTrue();
-        Resolve<IRenderService>().IsPaused.ShouldBeTrue();
-    }
-
     private DeviceEntity StoredDevice()
     {
         using var context = Services.CreateDbContext();
         return context.Devices.Single();
-    }
-
-    /// <summary>
-    ///     Attaches the devices to an RGB.NET surface, like the render service does when Artemis starts rendering
-    /// </summary>
-    private RGBSurface AttachToSurface()
-    {
-        RGBSurface surface = new();
-        surface.Attach(Devices.Devices.Select(d => d.RgbDevice));
-        return surface;
     }
 }

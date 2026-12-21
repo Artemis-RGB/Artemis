@@ -177,6 +177,30 @@ public class BlendModeTests : RenderTestBase
         frame.GetColor(Keyboard, LedId.Keyboard_A).ShouldBeColor(SKColor.Parse(expectedInFolder));
     }
 
+    [Fact]
+    public void TranslucentBrushes_StackAsIfEachLayerHadALayerOfItsOwn()
+    {
+        // At normal blending and full opacity without effects a layer draws straight onto the canvas, which has to look the
+        // same as compositing a layer of its own apart from rounding
+        SKColor[] colors = [new(200, 100, 50, 90), new(40, 160, 220, 140), new(250, 250, 0, 60), new(0, 90, 30, 200)];
+        Profile profile = Harness.CreateProfile();
+        foreach (SKColor color in colors)
+            AddSolid(profile.GetRootFolder(), color, SKBlendMode.SrcOver, 100);
+
+        using RenderFrame frame = Harness.Render(profile, TimeSpan.FromSeconds(0.1));
+
+        SKColor expected = ReferenceRender(canvas =>
+        {
+            using (RootFolder(canvas))
+            {
+                // The first child renders on top
+                foreach (SKColor color in colors.Reverse())
+                    DrawLayer(canvas, color, SKBlendMode.SrcOver, 255);
+            }
+        });
+        frame.GetColor(Keyboard, LedId.Keyboard_A).ShouldBeColor(expected);
+    }
+
     private void AddSolid(Folder parent, SKColor color, SKBlendMode blendMode, float opacity)
     {
         (Layer layer, SolidColorTestBrush brush) = Harness.AddLayer<SolidColorTestBrush>(parent, [Led(LedId.Keyboard_A)], $"{color} {blendMode}");

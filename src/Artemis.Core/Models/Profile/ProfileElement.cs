@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using SkiaSharp;
 
 namespace Artemis.Core;
@@ -12,6 +13,7 @@ namespace Artemis.Core;
 public abstract class ProfileElement : BreakableModel, IDisposable, IPluginFeatureDependent
 {
     internal readonly List<ProfileElement> ChildrenList;
+    internal readonly Lock ChildrenLock = new();
     private Guid _entityId;
     private string? _name;
     private int _order;
@@ -216,7 +218,7 @@ public abstract class ProfileElement : BreakableModel, IDisposable, IPluginFeatu
             current = current.Parent;
         }
 
-        lock (ChildrenList)
+        lock (ChildrenLock)
         {
             if (ChildrenList.Contains(child))
                 return;
@@ -253,7 +255,7 @@ public abstract class ProfileElement : BreakableModel, IDisposable, IPluginFeatu
         if (Disposed)
             throw new ObjectDisposedException(GetType().Name);
 
-        lock (ChildrenList)
+        lock (ChildrenLock)
         {
             ChildrenList.Remove(child);
             StreamlineOrder();

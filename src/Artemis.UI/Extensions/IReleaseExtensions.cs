@@ -1,5 +1,4 @@
-﻿using System;
-using Artemis.Core;
+﻿using Artemis.Core;
 using Artemis.WebClient.Workshop;
 
 namespace Artemis.UI.Extensions;
@@ -14,10 +13,7 @@ public static class ReleaseExtensions
         /// <returns>A value indicating whether the release is compatible with the current version of Artemis.</returns>
         public bool IsCompatible()
         {
-            if (release.MinimumVersion == null || Constants.CurrentVersion == "local")
-                return true;
-
-            return Version.Parse(release.MinimumVersion) <= Version.Parse(Constants.CurrentVersion);
+            return VersionUtilities.MeetsMinimumVersion(Constants.CurrentVersion, release.MinimumVersion);
         }
     }
 }

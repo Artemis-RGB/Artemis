@@ -31,7 +31,7 @@ public static class ColorQuantizer
     /// </summary>
     /// <param name="colors">The colors to quantize</param>
     /// <param name="amount">How many colors to return. Must be a power of two.</param>
-    /// <returns><paramref name="amount"/> colors.</returns>
+    /// <returns>Up to <paramref name="amount"/> colors, fewer if the colors don't have that many distinct colors.</returns>
     public static SKColor[] Quantize(Span<SKColor> colors, int amount)
     {
         if (!BitOperations.IsPow2(amount))
@@ -42,17 +42,17 @@ public static class ColorQuantizer
     }
    
     /// <summary>
-    /// Quantizes a span of colors, splitting the average <paramref name="splits"/> number of times.
+    /// Quantizes a span of colors into up to (2 ^ <paramref name="splits"/>) representative colors, using Wu's quantizer.
     /// </summary>
     /// <param name="colors">The colors to quantize</param>
-    /// <param name="splits">How many splits to execute. Each split doubles the number of colors returned.</param>
-    /// <returns>Up to (2 ^ <paramref name="splits"/>) number of colors.</returns>
+    /// <param name="splits">How many times to double the number of colors returned.</param>
+    /// <returns>Up to (2 ^ <paramref name="splits"/>) colors, fewer if the colors don't have that many distinct colors.</returns>
     public static SKColor[] QuantizeSplit(Span<SKColor> colors, int splits)
     {
         if (colors.Length < (1 << splits)) throw new ArgumentException($"The color array must at least contain ({(1 << splits)}) to perform {splits} splits.");
 
         // DarthAffe 22.07.2024: This is not ideal as it allocates an additional array, but i don't see a way to get SKColors out here
-        return MemoryMarshal.Cast<ColorBGRA, SKColor>(MemoryMarshal.Cast<SKColor, ColorBGRA>(colors).CreateSimpleColorPalette(1 << splits)).ToArray();
+        return MemoryMarshal.Cast<ColorBGRA, SKColor>(MemoryMarshal.Cast<SKColor, ColorBGRA>(colors).CreateWuColorPalette(1 << splits)).ToArray();
     }
 
     /// <summary>

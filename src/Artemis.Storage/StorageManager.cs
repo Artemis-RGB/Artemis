@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Microsoft.EntityFrameworkCore;
 
 namespace Artemis.Storage;
@@ -9,7 +10,7 @@ public static class StorageManager
 {
     private static bool _ranMigrations;
     private static bool _inUse;
-    private static object _factoryLock = new();
+    private static readonly Lock _factoryLock = new();
 
     /// <summary>
     ///     Creates a backup of the database if the last backup is older than 10 minutes

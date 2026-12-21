@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Threading;
 using Artemis.Storage.Entities.Plugins;
 using Artemis.Storage.Repositories.Interfaces;
 
@@ -12,6 +13,7 @@ public class PluginSettings
 {
     private readonly IPluginRepository _pluginRepository;
     private readonly Dictionary<string, IPluginSetting> _settingEntities;
+    private readonly Lock _settingEntitiesLock = new();
 
     internal PluginSettings(Plugin plugin, IPluginRepository pluginRepository)
     {
@@ -38,7 +40,7 @@ public class PluginSettings
         if (name.Length > 128)
             throw new ArtemisCoreException("Setting name cannot be longer than 128 characters");
 
-        lock (_settingEntities)
+        lock (_settingEntitiesLock)
         {
             // Return cached value if available
             if (_settingEntities.ContainsKey(name))

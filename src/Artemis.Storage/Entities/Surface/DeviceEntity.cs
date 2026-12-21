@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
 namespace Artemis.Storage.Entities.Surface;
@@ -14,6 +15,17 @@ public class DeviceEntity
 
     [MaxLength(512)]
     public string Id { get; set; } = string.Empty;
+
+    /// <summary>
+    ///     What kind of identifier <see cref="Id" /> is
+    /// </summary>
+    public DeviceIdKind IdKind { get; set; }
+
+    /// <summary>
+    ///     The identifier the device was stored under before it got its RGB.NET device id, if it had one
+    /// </summary>
+    [MaxLength(512)]
+    public string? LegacyId { get; set; }
 
     [MaxLength(512)]
     public string DeviceProvider { get; set; } = string.Empty;
@@ -38,6 +50,34 @@ public class DeviceEntity
 
     [MaxLength(512)]
     public string? LayoutParameter { get; set; }
+
+    /// <summary>
+    ///     The name of the device when it was last seen, so it can be shown while it's not connected
+    /// </summary>
+    [MaxLength(512)]
+    public string? Name { get; set; }
+
+    /// <summary>
+    ///     The manufacturer of the device when it was last seen
+    /// </summary>
+    [MaxLength(512)]
+    public string? Manufacturer { get; set; }
+
+    /// <summary>
+    ///     The model of the device when it was last seen
+    /// </summary>
+    [MaxLength(512)]
+    public string? Model { get; set; }
+
+    /// <summary>
+    ///     The RGB.NET device type of the device when it was last seen
+    /// </summary>
+    public int? DeviceType { get; set; }
+
+    /// <summary>
+    ///     When the device was last seen
+    /// </summary>
+    public DateTimeOffset? LastSeen { get; set; }
 
     public List<DeviceInputIdentifierEntity> InputIdentifiers { get; set; }
     public List<InputMappingEntity> InputMappings { get; set; }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading;
 using Artemis.Core.DeviceProviders;
 using Artemis.Core.Providers;
 using Artemis.Core.Services;
@@ -17,24 +18,28 @@ namespace Artemis.Core;
 /// </summary>
 public class ArtemisDevice : CorePropertyChanged
 {
-    private readonly List<OriginalLed> _originalLeds;
-    private readonly Size _originalSize;
+    private List<OriginalLed> _originalLeds;
+    private Size _originalSize;
+    private string _computedLegacyIdentifier;
     private SKPath? _path;
+    private long _renderedFrames;
     private SKRect _rectangle;
 
     internal ArtemisDevice(IRGBDevice rgbDevice, DeviceProvider deviceProvider)
     {
-        rgbDevice.EnsureValidDimensions();
-        _originalLeds = new List<OriginalLed>(rgbDevice.Select(l => new OriginalLed(l)));
+        _originalLeds = new List<OriginalLed>(rgbDevice.Leds.Select(l => new OriginalLed(l)));
         _originalSize = rgbDevice.Size;
 
         RgbDevice = rgbDevice;
-        Identifier = rgbDevice.GetDeviceIdentifier();
+        Identifier = rgbDevice.Id.ToString();
+        _computedLegacyIdentifier = rgbDevice.GetLegacyDeviceIdentifier();
+        State = GetState(rgbDevice.ConnectionState);
         DeviceEntity = new DeviceEntity();
         DeviceProvider = deviceProvider;
+        UpdateLastSeen();
 
-        Rotation = 0;
-        Scale = 1;
+        DeviceEntity.Rotation = 0;
+        DeviceEntity.Scale = 1;
         ZIndex = 1;
         RedScale = 1;
         GreenScale = 1;
@@ -53,22 +58,22 @@ public class ArtemisDevice : CorePropertyChanged
 
         CreateArtemisLeds(false);
         ApplyKeyboardLayout();
-        CalculateRenderProperties();
+        ApplyPlacement();
         Save();
-
-        RgbDevice.PropertyChanged += RgbDeviceOnPropertyChanged;
     }
 
     internal ArtemisDevice(IRGBDevice rgbDevice, DeviceProvider deviceProvider, DeviceEntity deviceEntity)
     {
-        rgbDevice.EnsureValidDimensions();
-        _originalLeds = new List<OriginalLed>(rgbDevice.Select(l => new OriginalLed(l)));
+        _originalLeds = new List<OriginalLed>(rgbDevice.Leds.Select(l => new OriginalLed(l)));
         _originalSize = rgbDevice.Size;
 
         RgbDevice = rgbDevice;
-        Identifier = rgbDevice.GetDeviceIdentifier();
+        Identifier = rgbDevice.Id.ToString();
+        _computedLegacyIdentifier = rgbDevice.GetLegacyDeviceIdentifier();
+        State = GetState(rgbDevice.ConnectionState);
         DeviceEntity = deviceEntity;
         DeviceProvider = deviceProvider;
+        UpdateLastSeen();
 
         LedIds = new ReadOnlyDictionary<LedId, ArtemisLed>(new Dictionary<LedId, ArtemisLed>());
         Leds = new ReadOnlyCollection<ArtemisLed>(new List<ArtemisLed>());
@@ -86,15 +91,20 @@ public class ArtemisDevice : CorePropertyChanged
         CreateArtemisLeds(false);
         Load();
         ApplyKeyboardLayout();
-        CalculateRenderProperties();
-
-        RgbDevice.PropertyChanged += RgbDeviceOnPropertyChanged;
+        ApplyPlacement();
     }
 
     /// <summary>
-    ///     Gets the (hopefully unique and persistent) ID of this device
+    ///     Gets the ID of this device: its RGB.NET device id, made of the provider name and a hardware key such as a serial
+    ///     number
     /// </summary>
     public string Identifier { get; }
+
+    /// <summary>
+    ///     Gets the ID Artemis used for this device before RGB.NET 4, made of its name, manufacturer, model and type. Profiles
+    ///     made back then refer to the device by it, so layers find their LEDs by either ID
+    /// </summary>
+    public string LegacyIdentifier => DeviceEntity.LegacyId ?? _computedLegacyIdentifier;
 
     /// <summary>
     ///     Gets the rectangle covering the device
@@ -117,7 +127,7 @@ public class ArtemisDevice : CorePropertyChanged
     /// <summary>
     ///     Gets the RGB.NET device backing this Artemis device
     /// </summary>
-    public IRGBDevice RgbDevice { get; }
+    public IRGBDevice RgbDevice { get; private set; }
 
     /// <summary>
     ///     Gets the device type of the ArtemisDevice
@@ -133,6 +143,12 @@ public class ArtemisDevice : CorePropertyChanged
     ///     Gets a read only collection containing the LEDs of this device
     /// </summary>
     public ReadOnlyCollection<ArtemisLed> Leds { get; private set; }
+
+    /// <summary>
+    ///     Gets the number of frames that gave the LEDs of this device a new <see cref="ArtemisLed.RenderedColor" />. Compare it
+    ///     with an earlier value to find out whether anything was rendered since, for example to redraw a preview.
+    /// </summary>
+    public long RenderedFrames => Interlocked.Read(ref _renderedFrames);
 
     /// <summary>
     ///     Gets a dictionary containing all the LEDs of this device with their corresponding RGB.NET <see cref="LedId" /> as
@@ -169,8 +185,8 @@ public class ArtemisDevice : CorePropertyChanged
         set
         {
             DeviceEntity.X = value;
-            if (RgbDevice.Surface != null)
-                ApplyLocation(DeviceEntity.X, DeviceEntity.Y);
+            RgbDevice.Location = new Point(DeviceEntity.X, DeviceEntity.Y);
+            CalculateRenderProperties();
             OnPropertyChanged(nameof(X));
         }
     }
@@ -184,8 +200,8 @@ public class ArtemisDevice : CorePropertyChanged
         set
         {
             DeviceEntity.Y = value;
-            if (RgbDevice.Surface != null)
-                ApplyLocation(DeviceEntity.X, DeviceEntity.Y);
+            RgbDevice.Location = new Point(DeviceEntity.X, DeviceEntity.Y);
+            CalculateRenderProperties();
             OnPropertyChanged(nameof(Y));
         }
     }
@@ -199,12 +215,8 @@ public class ArtemisDevice : CorePropertyChanged
         set
         {
             DeviceEntity.Rotation = value;
-            if (RgbDevice.Surface != null)
-            {
-                RgbDevice.Rotation = DeviceEntity.Rotation;
-                CalculateRenderProperties();
-            }
-
+            RgbDevice.Rotation = DeviceEntity.Rotation;
+            CalculateRenderProperties();
             OnPropertyChanged(nameof(Rotation));
         }
     }
@@ -218,12 +230,8 @@ public class ArtemisDevice : CorePropertyChanged
         set
         {
             DeviceEntity.Scale = value;
-            if (RgbDevice.Surface != null)
-            {
-                RgbDevice.Scale = DeviceEntity.Scale;
-                CalculateRenderProperties();
-            }
-
+            RgbDevice.Scale = DeviceEntity.Scale;
+            CalculateRenderProperties();
             OnPropertyChanged(nameof(Scale));
         }
     }
@@ -295,6 +303,24 @@ public class ArtemisDevice : CorePropertyChanged
     }
 
     /// <summary>
+    ///     Gets whether the device can currently be written to. A device that isn't connected keeps its place on the surface
+    ///     and in profiles.
+    ///     <para>Note: Changes on the thread of the device service, see <see cref="IDeviceService" /></para>
+    /// </summary>
+    public ArtemisDeviceState State { get; private set; }
+
+    /// <summary>
+    ///     Gets the reason of the last change of <see cref="State" />, <see langword="null" /> if it didn't change since the
+    ///     device was added
+    /// </summary>
+    public ConnectionChangeReason? StateReason { get; private set; }
+
+    /// <summary>
+    ///     Gets the exception that caused the last change of <see cref="State" />, if any
+    /// </summary>
+    public Exception? StateException { get; private set; }
+
+    /// <summary>
     ///     Gets or sets the physical layout of the device e.g. ISO or ANSI.
     ///     <para>Only applicable to keyboards</para>
     /// </summary>
@@ -309,6 +335,24 @@ public class ArtemisDevice : CorePropertyChanged
     }
 
     /// <summary>
+    ///     Gets a boolean indicating whether the <see cref="PhysicalLayout" /> of this keyboard was detected when the device was
+    ///     last set up, see <see cref="DeviceProvider.GetPhysicalLayout" />. If not, the user selects it.
+    ///     <para>Always <see langword="false" /> for devices that aren't keyboards</para>
+    /// </summary>
+    public bool IsPhysicalLayoutDetected
+    {
+        get;
+        private set
+        {
+            if (field == value)
+                return;
+
+            field = value;
+            OnPropertyChanged(nameof(IsPhysicalLayoutDetected));
+        }
+    }
+
+    /// <summary>
     ///     Gets or sets the logical layout of the device e.g. DE, UK or US.
     ///     <para>Only applicable to keyboards</para>
     /// </summary>
@@ -319,6 +363,24 @@ public class ArtemisDevice : CorePropertyChanged
         {
             DeviceEntity.LogicalLayout = value;
             OnPropertyChanged(nameof(LogicalLayout));
+        }
+    }
+
+    /// <summary>
+    ///     Gets a boolean indicating whether the <see cref="LogicalLayout" /> of this keyboard was detected when the device was
+    ///     last set up, see <see cref="DeviceProvider.GetLogicalLayout" />. If not, the user selects it.
+    ///     <para>Always <see langword="false" /> for devices that aren't keyboards</para>
+    /// </summary>
+    public bool IsLogicalLayoutDetected
+    {
+        get;
+        private set
+        {
+            if (field == value)
+                return;
+
+            field = value;
+            OnPropertyChanged(nameof(IsLogicalLayoutDetected));
         }
     }
 
@@ -375,6 +437,14 @@ public class ArtemisDevice : CorePropertyChanged
     public event EventHandler? DeviceUpdated;
 
     /// <summary>
+    ///     Occurs when the device provider replaced the RGB.NET device with a new one, for example because the device came
+    ///     back with different LEDs. <see cref="RgbDevice" />, <see cref="Leds" /> and the layout are new, everything else is
+    ///     kept.
+    ///     <para>Note: Raised on the thread of the device service, see <see cref="IDeviceService" /></para>
+    /// </summary>
+    public event EventHandler? RgbDeviceChanged;
+
+    /// <summary>
     ///     Applies the default categories for this device to the <see cref="Categories" /> list
     /// </summary>
     public void ApplyDefaultCategories()
@@ -428,24 +498,77 @@ public class ArtemisDevice : CorePropertyChanged
         if (layout != null && layout.IsValid && removeExcessiveLeds && !DeviceProvider.RemoveExcessiveLedsSupported)
             throw new ArtemisCoreException($"Cannot apply layout with {nameof(removeExcessiveLeds)} set to true because the device provider does not support it");
 
-        // Always clear the current layout
-        ClearLayout();
+        if (layout != null && !layout.IsValid)
+            layout = null;
+        layout?.ResolveVariant(PhysicalLayout);
 
-        // If a valid layout was supplied, apply the layout to the device
-        if (layout != null && layout.IsValid)
+        // The LEDs as the device provider created them and the layout on top, in one configuration: renderers see the old or the
+        // new LEDs, never a mix, and LEDs both have are moved instead of recreated
+        RgbDevice.ConfigureLeds(builder =>
         {
-            layout.ApplyToDevice(RgbDevice, createMissingLeds, removeExcessiveLeds);
-            Layout = layout;
-        }
-        else
-        {
-            Layout = null;
-        }
+            HashSet<LedId> originalLedIds = [];
+            foreach (OriginalLed originalLed in _originalLeds)
+            {
+                originalLedIds.Add(originalLed.Id);
+                Led led = builder[originalLed.Id] ?? builder.Add(originalLed.Id, originalLed.Location, originalLed.Size);
+                builder.Place(led, originalLed.Location, originalLed.Size, originalLed.Shape, originalLed.ShapeData);
+                builder.SetMetadata(led, null);
+            }
+
+            builder.SetDeviceSize(_originalSize);
+            builder.SetMetadata(null);
+
+            HashSet<LedId> createdLeds = builder.Leds.Select(l => l.Id).Where(id => !originalLedIds.Contains(id)).ToHashSet();
+            if (layout != null)
+                layout.ApplyTo(builder, createMissingLeds, removeExcessiveLeds, createdLeds);
+            else
+                foreach (LedId ledId in createdLeds)
+                    builder.Remove(ledId);
+        });
+        Layout = layout;
 
         // Recreate Artemis LEDs
         CreateArtemisLeds(true);
         // Calculate render properties with the new layout
         CalculateRenderProperties();
+    }
+
+    internal void OnColorsRendered()
+    {
+        Interlocked.Increment(ref _renderedFrames);
+    }
+
+    /// <summary>
+    ///     Takes over a new RGB.NET device of the same device: the device provider replaced the old one. Afterwards the device
+    ///     has its color correction, LEDs, input mappings and placement again, its layout has to be loaded again.
+    /// </summary>
+    internal void Rebind(IRGBDevice rgbDevice)
+    {
+        // The LEDs and their input mappings are recreated from the entity, keep what changed since it was last saved
+        Save();
+
+        RgbDevice = rgbDevice;
+        _computedLegacyIdentifier = rgbDevice.GetLegacyDeviceIdentifier();
+        _originalLeds = new List<OriginalLed>(rgbDevice.Leds.Select(l => new OriginalLed(l)));
+        _originalSize = rgbDevice.Size;
+        Layout = null;
+        UpdateLastSeen();
+
+        RgbDevice.ColorCorrections.Clear();
+        RgbDevice.ColorCorrections.Add(new ScaleColorCorrection(this));
+
+        CreateArtemisLeds(true);
+        ApplyKeyboardLayout();
+        ApplyPlacement();
+        OnPropertyChanged(nameof(RgbDevice));
+    }
+
+    /// <summary>
+    ///     Invokes the <see cref="RgbDeviceChanged" /> event
+    /// </summary>
+    internal void OnRgbDeviceChanged()
+    {
+        RgbDeviceChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -456,25 +579,22 @@ public class ArtemisDevice : CorePropertyChanged
         DeviceUpdated?.Invoke(this, EventArgs.Empty);
     }
 
-    private void ClearLayout()
+    // Keeps what's needed to show the device while it's not connected
+    private void UpdateLastSeen()
     {
-        if (Layout == null)
-            return;
-
-        RgbDevice.DeviceInfo.LayoutMetadata = null;
-        RgbDevice.Size = _originalSize;
-        Layout = null;
-
-        while (RgbDevice.Any())
-            RgbDevice.RemoveLed(RgbDevice.First().Id);
-        foreach (OriginalLed originalLed in _originalLeds)
-            RgbDevice.AddLed(originalLed.Id, originalLed.Location, originalLed.Size, originalLed.CustomData);
+        IRGBDeviceInfo deviceInfo = RgbDevice.DeviceInfo;
+        DeviceEntity.Name = deviceInfo.DeviceName;
+        DeviceEntity.Manufacturer = deviceInfo.Manufacturer;
+        DeviceEntity.Model = deviceInfo.Model;
+        DeviceEntity.DeviceType = (int) deviceInfo.DeviceType;
+        DeviceEntity.LastSeen = DateTimeOffset.UtcNow;
     }
 
     internal void Save()
     {
         // Other properties are computed
         DeviceEntity.Id = Identifier;
+        DeviceEntity.IdKind = DeviceIdKind.DeviceId;
         DeviceEntity.DeviceProvider = DeviceProvider.Plugin.Guid.ToString();
 
         DeviceEntity.InputIdentifiers.Clear();
@@ -531,17 +651,11 @@ public class ArtemisDevice : CorePropertyChanged
 
     private void CreateArtemisLeds(bool loadInputMappings)
     {
-        Leds = RgbDevice.Select(l => new ArtemisLed(l, this)).ToList().AsReadOnly();
+        Leds = RgbDevice.Leds.Select(l => new ArtemisLed(l, this)).ToList().AsReadOnly();
         LedIds = new ReadOnlyDictionary<LedId, ArtemisLed>(Leds.ToDictionary(l => l.RgbLed.Id, l => l));
 
         if (loadInputMappings)
             LoadInputMappings();
-    }
-
-    private void UpdateArtemisLeds()
-    {
-        foreach (ArtemisLed artemisLed in Leds)
-            artemisLed.CalculateRectangles();
     }
 
     private void LoadInputMappings()
@@ -559,38 +673,58 @@ public class ArtemisDevice : CorePropertyChanged
     private void ApplyKeyboardLayout()
     {
         if (RgbDevice.DeviceInfo.DeviceType != RGBDeviceType.Keyboard)
+        {
+            IsPhysicalLayoutDetected = false;
+            IsLogicalLayoutDetected = false;
             return;
+        }
 
-        IKeyboard? keyboard = RgbDevice as IKeyboard;
-        // If supported, detect the device layout so that we can load the correct one
-        if (DeviceProvider.CanDetectPhysicalLayout && keyboard != null)
-            PhysicalLayout = (KeyboardLayoutType) keyboard.DeviceInfo.Layout;
-        else
-            PhysicalLayout = (KeyboardLayoutType) DeviceEntity.PhysicalLayout;
-        if (DeviceProvider.CanDetectLogicalLayout && keyboard != null)
-            LogicalLayout = DeviceProvider.GetLogicalLayout(keyboard);
-        else
-            LogicalLayout = DeviceEntity.LogicalLayout;
+        // The plugin or else RGB.NET tells the layouts, a device neither can tell them for keeps the ones it had
+        KeyboardLayoutType physicalLayout = DeviceProvider.GetPhysicalLayout(RgbDevice);
+        IsPhysicalLayoutDetected = physicalLayout != KeyboardLayoutType.Unknown;
+        PhysicalLayout = IsPhysicalLayoutDetected ? physicalLayout : (KeyboardLayoutType) DeviceEntity.PhysicalLayout;
+
+        string? logicalLayout = DeviceProvider.GetLogicalLayout(RgbDevice);
+        IsLogicalLayoutDetected = logicalLayout != null;
+        LogicalLayout = logicalLayout ?? DeviceEntity.LogicalLayout;
     }
 
-    private void RgbDeviceOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    /// <summary>
+    ///     Changes the state, returns the state it was in before or <see langword="null" /> if it didn't change
+    /// </summary>
+    internal ArtemisDeviceState? SetState(ArtemisDeviceState state, ConnectionChangeReason reason, Exception? exception)
     {
-        if (e.PropertyName != nameof(IRGBDevice.Surface) || RgbDevice.Surface == null)
-            return;
+        ArtemisDeviceState oldState = State;
+        if (oldState == state)
+            return null;
 
+        State = state;
+        StateReason = reason;
+        StateException = exception;
+        OnPropertyChanged(nameof(State));
+        OnPropertyChanged(nameof(StateReason));
+        OnPropertyChanged(nameof(StateException));
+        return oldState;
+    }
+
+    internal static ArtemisDeviceState GetState(DeviceConnectionState connectionState)
+    {
+        return connectionState switch
+        {
+            DeviceConnectionState.Connected => ArtemisDeviceState.Connected,
+            DeviceConnectionState.Disconnected => ArtemisDeviceState.Disconnected,
+            DeviceConnectionState.Suspended => ArtemisDeviceState.Suspended,
+            _ => ArtemisDeviceState.Offline
+        };
+    }
+
+    // Applies the stored placement to the RGB.NET device. It doesn't need to be attached to a surface for that, so a device
+    // is in place before it's attached and a disabled device is where it was stored
+    private void ApplyPlacement()
+    {
         RgbDevice.Rotation = DeviceEntity.Rotation;
         RgbDevice.Scale = DeviceEntity.Scale;
-        ApplyLocation(DeviceEntity.X, DeviceEntity.Y);
-    }
-
-    private void ApplyLocation(float x, float y)
-    {
-        // Workaround for device rotation not applying
-        if (x == 0 && y == 0)
-            RgbDevice.Location = new Point(1, 1);
-        RgbDevice.Location = new Point(x, y);
-
-        UpdateArtemisLeds();
+        RgbDevice.Location = new Point(DeviceEntity.X, DeviceEntity.Y);
         CalculateRenderProperties();
     }
 }

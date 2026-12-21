@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using Artemis.Core;
 using Artemis.Core.Modules;
 using Artemis.Core.Services;
@@ -17,7 +18,9 @@ internal class DataModelUIService : IDataModelUIService
     private readonly IDataModelService _dataModelService;
     private readonly IContainer _container;
     private readonly List<DataModelVisualizationRegistration> _registeredDataModelDisplays;
+    private readonly Lock _registeredDataModelDisplaysLock = new();
     private readonly List<DataModelVisualizationRegistration> _registeredDataModelEditors;
+    private readonly Lock _registeredDataModelEditorsLock = new();
     private readonly PluginSetting<bool> _showFullPaths;
     private readonly PluginSetting<bool> _showDataModelValues;
 
@@ -116,7 +119,7 @@ internal class DataModelUIService : IDataModelUIService
     {
         compatibleConversionTypes ??= new List<Type>();
         Type viewModelType = typeof(T);
-        lock (_registeredDataModelEditors)
+        lock (_registeredDataModelEditorsLock)
         {
             Type supportedType = viewModelType.BaseType!.GetGenericArguments()[0];
             DataModelVisualizationRegistration? existing = _registeredDataModelEditors.FirstOrDefault(r => r.SupportedType == supportedType);
@@ -145,7 +148,7 @@ internal class DataModelUIService : IDataModelUIService
     public DataModelVisualizationRegistration RegisterDataModelDisplay<T>(Plugin plugin) where T : DataModelDisplayViewModel
     {
         Type viewModelType = typeof(T);
-        lock (_registeredDataModelDisplays)
+        lock (_registeredDataModelDisplaysLock)
         {
             Type supportedType = viewModelType.BaseType!.GetGenericArguments()[0];
             DataModelVisualizationRegistration? existing = _registeredDataModelDisplays.FirstOrDefault(r => r.SupportedType == supportedType);
@@ -166,7 +169,7 @@ internal class DataModelUIService : IDataModelUIService
 
     public void RemoveDataModelInput(DataModelVisualizationRegistration registration)
     {
-        lock (_registeredDataModelEditors)
+        lock (_registeredDataModelEditorsLock)
         {
             if (_registeredDataModelEditors.Contains(registration))
             {
@@ -181,7 +184,7 @@ internal class DataModelUIService : IDataModelUIService
 
     public void RemoveDataModelDisplay(DataModelVisualizationRegistration registration)
     {
-        lock (_registeredDataModelDisplays)
+        lock (_registeredDataModelDisplaysLock)
         {
             if (_registeredDataModelDisplays.Contains(registration))
             {
@@ -196,7 +199,7 @@ internal class DataModelUIService : IDataModelUIService
 
     public DataModelDisplayViewModel? GetDataModelDisplayViewModel(Type propertyType, DataModelPropertyAttribute? description, bool fallBackToDefault)
     {
-        lock (_registeredDataModelDisplays)
+        lock (_registeredDataModelDisplaysLock)
         {
             DataModelDisplayViewModel? result;
 
@@ -217,7 +220,7 @@ internal class DataModelUIService : IDataModelUIService
 
     public DataModelInputViewModel? GetDataModelInputViewModel(Type propertyType, DataModelPropertyAttribute? description, object? initialValue, Action<object?, bool> updateCallback)
     {
-        lock (_registeredDataModelEditors)
+        lock (_registeredDataModelEditorsLock)
         {
             // Prefer a VM that natively supports the type
             DataModelVisualizationRegistration? match = _registeredDataModelEditors.FirstOrDefault(d => d.SupportedType == propertyType);

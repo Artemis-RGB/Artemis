@@ -80,19 +80,19 @@ internal class CoreService : ICoreService
             if (parts.Length == 2 && Enum.TryParse(typeof(LogEventLevel), parts[1], true, out object? logLevelArgument))
             {
                 _logger.Information("Setting logging level to {loggingLevel} from startup argument", (LogEventLevel)logLevelArgument!);
-                LoggerFactory.LoggingLevelSwitch.MinimumLevel = (LogEventLevel)logLevelArgument;
+                ArtemisLoggerFactory.Levels.SetMinimumLevel((LogEventLevel)logLevelArgument);
             }
             else
             {
                 _logger.Warning("Failed to set log level from startup argument {argument}", argument);
                 _logger.Information("Setting logging level to {loggingLevel}", _loggingLevel.Value);
-                LoggerFactory.LoggingLevelSwitch.MinimumLevel = _loggingLevel.Value;
+                ArtemisLoggerFactory.Levels.SetMinimumLevel(_loggingLevel.Value);
             }
         }
         else
         {
             _logger.Information("Setting logging level to {loggingLevel}", _loggingLevel.Value);
-            LoggerFactory.LoggingLevelSwitch.MinimumLevel = _loggingLevel.Value;
+            ArtemisLoggerFactory.Levels.SetMinimumLevel(_loggingLevel.Value);
         }
     }
 

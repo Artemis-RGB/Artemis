@@ -7,12 +7,10 @@ namespace Artemis.Core.Tests.Profiles.Adaption;
 /// </summary>
 public static class AdaptionLayouts
 {
-    private static readonly string Root = Path.Combine(AppContext.BaseDirectory, "DefaultLayouts", "Artemis");
-
     public static string KeyboardAnsi => TestLayouts.KeyboardAnsi;
     public static string KeyboardTklAnsi => Keyboard("Artemis TKL keyboard-ANSI");
     public static string KeyboardXlAnsi => Keyboard("Artemis XL keyboard-ANSI");
-    public static string Headset => Path.Combine(Root, "Headset", "Artemis 2 LEDs headset.xml");
+    public static string Headset => TestLayouts.Headset(2);
     public static string LedStrip => TestLayouts.SmallLedStrip;
 
     /// <summary>
@@ -34,6 +32,7 @@ public static class AdaptionLayouts
     /// </summary>
     public static string Keyboard(string name)
     {
-        return Path.Combine(Root, "Keyboard", name + ".xml");
+        // The shipped layouts are ANSI with an ISO variant, the ISO keyboards get the variant as a layout of its own
+        return name.EndsWith("-ISO") ? TestLayouts.IsoKeyboard(name[..^4]) : TestLayouts.Keyboard(name[..^5]);
     }
 }

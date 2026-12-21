@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.Loader;
 using System.Threading;
 using System.Threading.Tasks;
 using Artemis.Core.DeviceProviders;
@@ -24,12 +25,17 @@ namespace Artemis.Core.Services;
 /// </summary>
 internal class PluginManagementService : IPluginManagementService
 {
+    private static readonly HashSet<AssemblyLoadContext> SharedAssemblyResolverContexts = [];
+    private static readonly Lock SharedAssemblyResolverContextsLock = new();
+
     private readonly IDeviceRepository _deviceRepository;
     private readonly IContainer _container;
     private readonly ILogger _logger;
     private readonly IPluginRepository _pluginRepository;
     private readonly List<PluginInfo> _pluginInfos;
+    private readonly Lock _pluginInfosLock = new();
     private readonly List<Plugin> _plugins;
+    private readonly Lock _pluginsLock = new();
     private FileSystemWatcher? _hotReloadWatcher;
     private bool _disposed;
     private bool _isElevated;
@@ -44,6 +50,43 @@ internal class PluginManagementService : IPluginManagementService
         _plugins = [];
     }
 
+    /// <summary>
+    ///     Registers <see cref="ResolveLoadedAssembly" /> on the given load context, once per context. Plugins share the
+    ///     default context, so registering it for every plugin would add another handler with every plugin that loads.
+    /// </summary>
+    /// <returns><see langword="true" /> if the resolver was registered; <see langword="false" /> if it already was.</returns>
+    internal static bool RegisterSharedAssemblyResolver(AssemblyLoadContext context)
+    {
+        lock (SharedAssemblyResolverContextsLock)
+        {
+            if (!SharedAssemblyResolverContexts.Add(context))
+                return false;
+        }
+
+        context.Resolving += ResolveLoadedAssembly;
+        return true;
+    }
+
+    /// <summary>
+    ///     When resolving failed, uses an assembly that is already loaded into the context, if it has the requested major version
+    ///     or a newer one. A plugin built against a newer major version of a library than Artemis comes with then fails to load
+    ///     that library, instead of running against the older one and failing on members it doesn't have. Within a major
+    ///     version libraries stay compatible, a plugin built against a newer minor version or patch gets the one Artemis has.
+    /// </summary>
+    internal static Assembly? ResolveLoadedAssembly(AssemblyLoadContext context, AssemblyName assemblyName)
+    {
+        foreach (Assembly assembly in context.Assemblies)
+        {
+            AssemblyName loadedName = assembly.GetName();
+            if (!string.Equals(loadedName.Name, assemblyName.Name, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (assemblyName.Version == null || (loadedName.Version != null && loadedName.Version.Major >= assemblyName.Version.Major))
+                return assembly;
+        }
+
+        return null;
+    }
+
     public List<DirectoryInfo> AdditionalPluginDirectories { get; } = [];
 
     public bool LoadingPlugins { get; private set; }
@@ -52,7 +95,7 @@ internal class PluginManagementService : IPluginManagementService
 
     public List<PluginInfo> GetAllPluginInfo()
     {
-        lock (_pluginInfos)
+        lock (_pluginInfosLock)
         {
             return [.._pluginInfos];
         }
@@ -60,7 +103,7 @@ internal class PluginManagementService : IPluginManagementService
 
     public List<Plugin> GetAllPlugins()
     {
-        lock (_plugins)
+        lock (_pluginsLock)
         {
             return [.._plugins];
         }
@@ -68,7 +111,7 @@ internal class PluginManagementService : IPluginManagementService
 
     public List<T> GetFeaturesOfType<T>() where T : PluginFeature
     {
-        lock (_plugins)
+        lock (_pluginsLock)
         {
             return _plugins.Where(p => p.IsEnabled)
                 .SelectMany(p => p.Features.Where(f => f.Instance != null && f.Instance.IsEnabled && f.Instance is T))
@@ -82,7 +125,7 @@ internal class PluginManagementService : IPluginManagementService
     {
         if (assembly == null)
             return null;
-        lock (_plugins)
+        lock (_pluginsLock)
         {
             return _plugins.FirstOrDefault(p => p.Assembly == assembly);
         }
@@ -91,7 +134,7 @@ internal class PluginManagementService : IPluginManagementService
     // TODO: move to a more appropriate service
     public DeviceProvider GetDeviceProviderByDevice(IRGBDevice rgbDevice)
     {
-        return GetFeaturesOfType<DeviceProvider>().First(d => d.RgbDeviceProvider.Devices.Contains(rgbDevice));
+        return GetFeaturesOfType<DeviceProvider>().First(d => d.RgbDeviceProvider?.Devices.Contains(rgbDevice) == true);
     }
 
     public Plugin? GetCallingPlugin()
@@ -124,7 +167,7 @@ internal class PluginManagementService : IPluginManagementService
 
     private Plugin? GetPluginByDirectory(DirectoryInfo directory)
     {
-        lock (_plugins)
+        lock (_pluginsLock)
         {
             return _plugins.FirstOrDefault(p => p.Directory.FullName == directory.FullName);
         }
@@ -243,7 +286,7 @@ internal class PluginManagementService : IPluginManagementService
             UnloadPlugin(_plugins[0]);
         // ReSharper restore InconsistentlySynchronizedField
 
-        lock (_plugins)
+        lock (_pluginsLock)
         {
             _plugins.Clear();
         }
@@ -253,21 +296,20 @@ internal class PluginManagementService : IPluginManagementService
     {
         _logger.Verbose("Loading plugin from {directory}", directory.FullName);
 
-        // Load the metadata
-        string metadataFile = Path.Combine(directory.FullName, "plugin.json");
-        if (!File.Exists(metadataFile))
-            _logger.Warning(new ArtemisPluginException("Couldn't find the plugins metadata file at " + metadataFile), "Plugin exception");
-
         // PluginInfo contains the ID which we need to move on
-        PluginInfo pluginInfo = CoreJson.Deserialize<PluginInfo>(File.ReadAllText(metadataFile))!;
-
-        if (!pluginInfo.IsCompatible)
-            return null;
+        PluginInfo pluginInfo = ReadPluginInfo(directory);
 
         if (pluginInfo.Guid == Constants.CorePluginInfo.Guid)
             throw new ArtemisPluginException($"Plugin {pluginInfo} cannot use reserved GUID {pluginInfo.Guid}");
 
-        lock (_plugins)
+        if (pluginInfo.IncompatibilityReason is { } incompatibilityReason)
+        {
+            _logger.Warning("Not loading plugin {plugin}: {reason}", pluginInfo, incompatibilityReason);
+            RecordIncompatiblePlugin(pluginInfo);
+            return null;
+        }
+
+        lock (_pluginsLock)
         {
             // Ensure the plugin is not already loaded
             if (_plugins.Any(p => p.Guid == pluginInfo.Guid))
@@ -275,7 +317,7 @@ internal class PluginManagementService : IPluginManagementService
         }
         
         // There may be info on a plugin that previously failed to load, remove that
-        lock (_pluginInfos)
+        lock (_pluginInfosLock)
         {
             _pluginInfos.RemoveAll(i => i.Guid == pluginInfo.Guid);
             _pluginInfos.Add(pluginInfo);
@@ -308,8 +350,7 @@ internal class PluginManagementService : IPluginManagementService
             configure.LoadInMemory = true;
             configure.PreferSharedTypes = true;
 
-            // Resolving failed, try a loaded assembly but ignoring the version
-            configure.DefaultContext.Resolving += (context, assemblyName) => context.Assemblies.FirstOrDefault(a => a.GetName().Name == assemblyName.Name);
+            RegisterSharedAssemblyResolver(configure.DefaultContext);
         });
 
         try
@@ -378,7 +419,7 @@ internal class PluginManagementService : IPluginManagementService
             plugin.Bootstrapper?.InternalOnPluginLoaded(plugin);
         }
 
-        lock (_plugins)
+        lock (_pluginsLock)
         {
             _plugins.Add(plugin);
         }
@@ -389,8 +430,9 @@ internal class PluginManagementService : IPluginManagementService
 
     public void EnablePlugin(Plugin plugin, bool saveState, bool ignorePluginLock)
     {
-        if (!plugin.Info.IsCompatible)
-            throw new ArtemisPluginException(plugin, $"This plugin only supports the following operating system(s): {plugin.Info.Platforms}");
+        string? incompatibilityReason = plugin.Info.GetIncompatibilityReason(Constants.CurrentVersion);
+        if (incompatibilityReason != null)
+            throw new ArtemisPluginException(plugin, incompatibilityReason);
 
         if (plugin.Assembly == null)
             throw new ArtemisPluginException(plugin, "Cannot enable a plugin that hasn't successfully been loaded");
@@ -490,11 +532,11 @@ internal class PluginManagementService : IPluginManagementService
         }
 
         plugin.Dispose();
-        lock (_pluginInfos)
+        lock (_pluginInfosLock)
         {
             _pluginInfos.Remove(plugin.Info);
         }
-        lock (_plugins)
+        lock (_pluginsLock)
         {
             _plugins.Remove(plugin);
             OnPluginUnloaded(new PluginEventArgs(plugin));
@@ -530,6 +572,34 @@ internal class PluginManagementService : IPluginManagementService
         OnPluginDisabled(new PluginEventArgs(plugin));
     }
 
+    private void RecordIncompatiblePlugin(PluginInfo pluginInfo)
+    {
+        // Listed so the UI can show why it isn't loaded, unless a loaded plugin with the same GUID is listed already
+        lock (_pluginsLock)
+        {
+            if (_plugins.Any(p => p.Guid == pluginInfo.Guid))
+                return;
+        }
+
+        lock (_pluginInfosLock)
+        {
+            _pluginInfos.RemoveAll(i => i.Guid == pluginInfo.Guid);
+            _pluginInfos.Add(pluginInfo);
+        }
+    }
+
+    public PluginInfo ReadPluginInfo(DirectoryInfo directory)
+    {
+        // Load the metadata
+        string metadataFile = Path.Combine(directory.FullName, "plugin.json");
+        if (!File.Exists(metadataFile))
+            _logger.Warning(new ArtemisPluginException("Couldn't find the plugins metadata file at " + metadataFile), "Plugin exception");
+
+        PluginInfo pluginInfo = CoreJson.Deserialize<PluginInfo>(File.ReadAllText(metadataFile))!;
+        pluginInfo.AssemblyIncompatibilityReason = PluginAssemblyCheck.GetIncompatibilityReason(directory);
+        return pluginInfo;
+    }
+
     public Plugin? ImportPlugin(string fileName)
     {
         DirectoryInfo pluginDirectory = new(Constants.PluginsFolder);
@@ -544,6 +614,11 @@ internal class PluginManagementService : IPluginManagementService
         PluginInfo pluginInfo = CoreJson.Deserialize<PluginInfo>(reader.ReadToEnd())!;
         if (!pluginInfo.Main.EndsWith(".dll"))
             throw new ArtemisPluginException("Main entry in plugin.json must point to a .dll file");
+        string metaDataDirectory = metaDataFileEntry.FullName.Replace(metaDataFileEntry.Name, "");
+        pluginInfo.AssemblyIncompatibilityReason = PluginAssemblyCheck.GetIncompatibilityReason(archive, metaDataDirectory);
+        // Checked before the version that's installed is removed
+        if (pluginInfo.IncompatibilityReason is { } incompatibilityReason)
+            throw new ArtemisPluginIncompatibleException(pluginInfo, incompatibilityReason);
 
         Plugin? existing = _plugins.FirstOrDefault(p => p.Guid == pluginInfo.Guid);
         if (existing != null)
@@ -563,7 +638,6 @@ internal class PluginManagementService : IPluginManagementService
         // Extract everything in the same archive directory to the unique plugin directory
         DirectoryInfo directoryInfo = new(Path.Combine(pluginDirectory.FullName, targetDirectory));
         Utilities.CreateAccessibleDirectory(directoryInfo.FullName);
-        string metaDataDirectory = metaDataFileEntry.FullName.Replace(metaDataFileEntry.Name, "");
         foreach (ZipArchiveEntry zipArchiveEntry in archive.Entries)
         {
             if (zipArchiveEntry.FullName.StartsWith(metaDataDirectory) && !zipArchiveEntry.FullName.EndsWith("/"))
@@ -583,7 +657,7 @@ internal class PluginManagementService : IPluginManagementService
     public void RemovePlugin(Plugin plugin, bool removeSettings)
     {
         DirectoryInfo directory = plugin.Directory;
-        lock (_plugins)
+        lock (_pluginsLock)
         {
             if (_plugins.Contains(plugin))
                 UnloadPlugin(plugin);

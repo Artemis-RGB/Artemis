@@ -5,6 +5,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using Artemis.Core.DeviceProviders;
 using Artemis.Storage.Entities.Plugins;
 using DryIoc;
@@ -20,6 +21,9 @@ public class Plugin : CorePropertyChanged, IDisposable
     private readonly List<PluginFeatureInfo> _features;
     private readonly bool _loadedFromStorage;
     private readonly List<Profiler> _profilers;
+
+    // Taken while one of the plugin's features is enabled or disabled
+    internal readonly Lock FeatureLock = new();
 
     private bool _isEnabled;
 

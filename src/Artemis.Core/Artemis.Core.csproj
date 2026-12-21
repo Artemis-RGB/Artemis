@@ -43,18 +43,19 @@
         <PackageReference Include="GenHTTP.Core" />
         <PackageReference Include="GenHTTP.Modules.Webservices" />
         <PackageReference Include="HidSharp" />
-        <PackageReference Include="HPPH.SkiaSharp" />
+        <PackageReference Include="HPPH" />
         <PackageReference Include="Humanizer.Core" />
         <PackageReference Include="JetBrains.Annotations" PrivateAssets="All" />
         <PackageReference Include="McMaster.NETCore.Plugins" />
         <PackageReference Include="RGB.NET.Core" />
         <PackageReference Include="RGB.NET.Layout" />
-        <PackageReference Include="RGB.NET.Presets" />
+        <PackageReference Include="Serilog.Extensions.Logging" />
         <PackageReference Include="Serilog.Sinks.Console" />
         <PackageReference Include="Serilog.Sinks.Debug" />
         <PackageReference Include="Serilog.Sinks.File" />
         <PackageReference Include="SkiaSharp" />
         <PackageReference Include="System.Text.Json" />
+        <PackageReference Include="Tmds.MDns" />
     </ItemGroup>
 
     <ItemGroup>

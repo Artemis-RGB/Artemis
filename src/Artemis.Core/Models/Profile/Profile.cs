@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Artemis.Storage.Entities.Profile;
 using SkiaSharp;
 
@@ -11,7 +12,7 @@ namespace Artemis.Core;
 /// </summary>
 public sealed class Profile : ProfileElement
 {
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
     private bool _isFreshImport;
 
     internal Profile(ProfileConfiguration configuration, ProfileEntity profileEntity) : base(null!)
@@ -189,7 +190,7 @@ public sealed class Profile : ProfileElement
         Name = Configuration.Name;
         IsFreshImport = ProfileEntity.IsFreshImport;
 
-        lock (ChildrenList)
+        lock (ChildrenLock)
         {
             // Remove the old profile tree
             foreach (ProfileElement profileElement in Children)

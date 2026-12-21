@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Artemis.Core.Services;
 using Artemis.Storage.Repositories.Interfaces;
 
@@ -9,6 +10,7 @@ namespace Artemis.Core.DryIoc.Factories;
 internal class PluginSettingsFactory : IPluginSettingsFactory
 {
     private static readonly List<PluginSettings> PluginSettings = [];
+    private static readonly Lock PluginSettingsLock = new();
     private readonly IPluginManagementService _pluginManagementService;
     private readonly IPluginRepository _pluginRepository;
 
@@ -26,7 +28,12 @@ internal class PluginSettingsFactory : IPluginSettingsFactory
             throw new ArtemisCoreException("PluginSettings can only be injected with the PluginInfo parameter provided " +
                                            "or into a class defined in a plugin assembly");
 
-        lock (PluginSettings)
+        return CreatePluginSettings(plugin);
+    }
+
+    public PluginSettings CreatePluginSettings(Plugin plugin)
+    {
+        lock (PluginSettingsLock)
         {
             PluginSettings? existingSettings = PluginSettings.FirstOrDefault(p => p.Plugin == plugin);
             if (existingSettings != null)
@@ -42,4 +49,5 @@ internal class PluginSettingsFactory : IPluginSettingsFactory
 internal interface IPluginSettingsFactory
 {
     PluginSettings CreatePluginSettings(Type type);
+    PluginSettings CreatePluginSettings(Plugin plugin);
 }
