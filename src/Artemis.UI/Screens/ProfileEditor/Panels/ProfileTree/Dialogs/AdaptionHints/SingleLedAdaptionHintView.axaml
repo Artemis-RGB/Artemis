@@ -34,13 +34,13 @@
                                   IsEditable="True" 
                                   IsTextSearchEnabled="True"></controls:FAComboBox>
             <TextBlock VerticalAlignment="Center">Skip</TextBlock>
-            <controls:NumberBox HorizontalAlignment="Stretch"
+            <controls:FANumberBox HorizontalAlignment="Stretch"
                                 Value="{CompiledBinding SingleLedAdaptionHint.Skip}"
                                 Minimum="0" />
             <TextBlock VerticalAlignment="Center">device(s)</TextBlock>
 
             <TextBlock VerticalAlignment="Center">Take</TextBlock>
-            <controls:NumberBox IsEnabled="{CompiledBinding SingleLedAdaptionHint.LimitAmount}"
+            <controls:FANumberBox IsEnabled="{CompiledBinding SingleLedAdaptionHint.LimitAmount}"
                                 HorizontalAlignment="Stretch"
                                 Value="{CompiledBinding SingleLedAdaptionHint.Amount}"
                                 Minimum="1" />

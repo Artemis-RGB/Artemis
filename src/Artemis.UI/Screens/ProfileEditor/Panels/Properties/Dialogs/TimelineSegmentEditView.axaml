@@ -9,7 +9,7 @@
              x:Class="Artemis.UI.Screens.ProfileEditor.Properties.Dialogs.TimelineSegmentEditView"
              x:DataType="dialogs:TimelineSegmentEditViewModel">
     <StackPanel>
-        <controls:NumberBox Name="LengthNumberBox" 
+        <controls:FANumberBox Name="LengthNumberBox" 
                             Minimum="0.1" 
                             Value="{CompiledBinding SegmentLength}"
                             HorizontalAlignment="Stretch" 

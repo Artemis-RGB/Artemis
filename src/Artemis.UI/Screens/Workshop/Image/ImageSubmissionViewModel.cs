@@ -80,9 +80,9 @@ public partial class ImageSubmissionViewModel : ValidatableViewModelBase
     public ImageUploadRequest? ImageUploadRequest { get; }
     public Guid? Id { get; }
 
-    public async Task<ContentDialogResult> Edit()
+    public async Task<FAContentDialogResult> Edit()
     {
-        ContentDialogResult result = await _windowService.CreateContentDialog()
+        FAContentDialogResult result = await _windowService.CreateContentDialog()
             .WithTitle("Edit image properties")
             .WithViewModel(out ImagePropertiesDialogViewModel vm, Name ?? string.Empty, Description ?? string.Empty)
             .HavingPrimaryButton(b => b.WithText("Confirm").WithCommand(vm.Confirm))

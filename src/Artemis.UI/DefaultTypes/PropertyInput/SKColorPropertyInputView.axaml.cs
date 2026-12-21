@@ -1,6 +1,6 @@
 using System;
+using Artemis.UI.Shared;
 using ReactiveUI.Avalonia;
-using FluentAvalonia.UI.Controls;
 
 namespace Artemis.UI.DefaultTypes.PropertyInput;
 

@@ -14,10 +14,6 @@ public partial class DebugView : ReactiveAppWindow<DebugViewModel>
     public DebugView()
     {
         InitializeComponent();
-#if DEBUG
-        this.AttachDevTools();
-#endif
-
         this.WhenActivated(d =>
         {
             DebugViewModel vm = ViewModel!;

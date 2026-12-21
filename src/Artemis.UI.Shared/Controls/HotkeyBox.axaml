@@ -26,8 +26,8 @@
     </UserControl.Styles>
 
     <shared:NoInputTextBox x:Name="DisplayTextBox"
-             Watermark="{CompiledBinding $parent.Watermark}"
-             UseFloatingWatermark="{CompiledBinding $parent.UseFloatingWatermark}"
+             PlaceholderText="{CompiledBinding $parent.Watermark}"
+             UseFloatingPlaceholder="{CompiledBinding $parent.UseFloatingWatermark}"
              Classes="clearButton"
              IsReadOnly="True"
              HorizontalAlignment="Stretch" />

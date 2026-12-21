@@ -16,7 +16,7 @@
         <Setter Property="Template">
             <ControlTemplate>
                 <StackPanel>
-                    <TextBox Watermark="Enter tags" Name="PART_TagInputBox" MaxLines="1" MaxLength="{TemplateBinding MaxLength}">
+                    <TextBox PlaceholderText="Enter tags" Name="PART_TagInputBox" MaxLines="1" MaxLength="{TemplateBinding MaxLength}">
                         <TextBox.InnerLeftContent>
                             <avalonia:MaterialIcon Kind="Tags" Margin="8 0 -2 0"></avalonia:MaterialIcon>
                         </TextBox.InnerLeftContent>

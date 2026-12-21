@@ -20,7 +20,7 @@ public partial class WorkshopLibraryView : ReactiveUserControl<WorkshopLibraryVi
         TabFrame.NavigateFromObject(viewModel);
     }
 
-    private void NavigationView_OnBackRequested(object? sender, NavigationViewBackRequestedEventArgs e)
+    private void NavigationView_OnBackRequested(object? sender, FANavigationViewBackRequestedEventArgs e)
     {
         ViewModel?.GoBack();
     }

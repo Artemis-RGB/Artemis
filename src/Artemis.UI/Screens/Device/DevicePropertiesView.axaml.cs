@@ -11,9 +11,6 @@ public partial class DevicePropertiesView : ReactiveAppWindow<DevicePropertiesVi
     public DevicePropertiesView()
     {
         InitializeComponent();
-#if DEBUG
-        this.AttachDevTools();
-#endif
     }
 
 

@@ -8,7 +8,7 @@
              x:DataType="routing:RoutingDebugViewModel">
 
     <Grid RowDefinitions="Auto,Auto,*" ColumnDefinitions="*,Auto,Auto">
-        <TextBox Grid.Row="0" Grid.Column="0" Watermark="Enter a route to navigate to" Text="{CompiledBinding Route}">
+        <TextBox Grid.Row="0" Grid.Column="0" PlaceholderText="Enter a route to navigate to" Text="{CompiledBinding Route}">
             <TextBox.KeyBindings>
                 <KeyBinding Gesture="Enter" Command="{CompiledBinding Navigate}"></KeyBinding>
             </TextBox.KeyBindings>

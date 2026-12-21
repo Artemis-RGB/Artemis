@@ -8,9 +8,9 @@
              xmlns:ui="clr-namespace:Artemis.UI"
              x:DataType="vm:RootViewModel"
              x:Class="Artemis.UI.Screens.Root.RootView">
-    <controls:Frame Name="RootFrame" IsNavigationStackEnabled="False" CacheSize="0">
-        <controls:Frame.NavigationPageFactory>
+    <controls:FAFrame Name="RootFrame" IsNavigationStackEnabled="False" CacheSize="0">
+        <controls:FAFrame.NavigationPageFactory>
             <ui:PageFactory/>
-        </controls:Frame.NavigationPageFactory>
-    </controls:Frame>
+        </controls:FAFrame.NavigationPageFactory>
+    </controls:FAFrame>
 </UserControl>

@@ -34,6 +34,6 @@ public partial class ProfileElementRenameViewModel : ContentDialogViewModelBase
             return;
 
         _profileEditorService.ExecuteCommand(new RenameProfileElement(_profileElement, ProfileElementName));
-        ContentDialog?.Hide(ContentDialogResult.Primary);
+        ContentDialog?.Hide(FAContentDialogResult.Primary);
     }
 }

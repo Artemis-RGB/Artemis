@@ -7,6 +7,7 @@ using Artemis.Core.DryIoc;
 using Artemis.UI.DryIoc;
 using Artemis.UI.Exceptions;
 using Artemis.UI.Screens.Root;
+using Artemis.UI.Shared;
 using Artemis.UI.Shared.DataModelPicker;
 using Artemis.UI.Shared.DryIoc;
 using Artemis.UI.Shared.Services;
@@ -19,6 +20,9 @@ using Avalonia.Logging;
 using Avalonia.Styling;
 using DryIoc;
 using ReactiveUI;
+using ReactiveUI.Avalonia;
+using ReactiveUI.Builder;
+using Splat;
 using Splat.DryIoc;
 using Container = DryIoc.Container;
 
@@ -52,6 +56,13 @@ public static class ArtemisBootstrapper
 
         _container.UseDryIocDependencyResolver();
 
+        // ReactiveUI registers its services into the locator once, when it is built. It is built here and not in
+        // Program.cs so that its services end up in DryIoc's locator rather than in Splat's default one, which DryIoc
+        // just replaced.
+        if (Splat.Builder.AppBuilder.HasBeenBuilt)
+            throw new ArtemisUIException("ReactiveUI was built before the container took over the service locator, don't call UseReactiveUI in Program.cs");
+        AppLocator.CurrentMutable.CreateReactiveUIBuilder().WithAvalonia().WithExceptionHandler(RxExceptionHandler.Instance).BuildApp();
+
         Logger.Sink = _container.Resolve<SerilogAvaloniaSink>();
         return _container;
     }
@@ -72,7 +83,7 @@ public static class ArtemisBootstrapper
         // Apply the root view model to the data context of the application so that tray icon commands work
         _application.DataContext = rootViewModel;
 
-        RxApp.DefaultExceptionHandler = Observer.Create<Exception>(DisplayUnhandledException);
+        RxExceptionHandler.Instance.Target = Observer.Create<Exception>(DisplayUnhandledException);
         DataModelPicker.DataModelUIService = _container.Resolve<IDataModelUIService>();
     }
 

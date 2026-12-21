@@ -76,7 +76,7 @@ public partial class PluginPrerequisitesUninstallDialogViewModel : ContentDialog
 
     private async Task ExecuteUninstall()
     {
-        Deferral? deferral = null;
+        FADeferral? deferral = null;
         if (ContentDialog != null)
             ContentDialog.Closing += (_, args) => deferral = args.GetDeferral();
 
@@ -126,7 +126,7 @@ public partial class PluginPrerequisitesUninstallDialogViewModel : ContentDialog
             if (deferral != null)
                 deferral.Complete();
             else
-                ContentDialog?.Hide(ContentDialogResult.Primary);
+                ContentDialog?.Hide(FAContentDialogResult.Primary);
 
             // This shouldn't be happening and the experience isn't very nice for the user (too lazy to make a nice UI for such an edge case)
             // but at least give some feedback

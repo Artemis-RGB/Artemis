@@ -276,10 +276,8 @@ public partial class NodeScriptViewModel : ActivatableViewModelBase
     private async Task ExecuteCopySelected()
     {
         List<INode> nodes = NodeViewModels.Where(vm => vm.IsSelected).Select(vm => vm.Node).Where(n => !n.IsDefaultNode && !n.IsExitNode).ToList();
-        DataObject dataObject = new();
         string copy = CoreJson.Serialize(new NodesClipboardModel(NodeScript, nodes));
-        dataObject.Set(CLIPBOARD_DATA_FORMAT, copy);
-        await Shared.UI.Clipboard.SetDataObjectAsync(dataObject);   
+        await Shared.UI.Clipboard.SetJsonAsync(CLIPBOARD_DATA_FORMAT, copy);
     }
 
     private async Task ExecutePasteSelected()

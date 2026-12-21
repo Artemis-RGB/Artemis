@@ -64,6 +64,6 @@ public partial class DeviceLogicalLayoutDialogViewModel : ContentDialogViewModel
 
         Device.LogicalLayout = SelectedRegion.TwoLetterISORegionName;
         Applied = true;
-        ContentDialog?.Hide(ContentDialogResult.Primary);
+        ContentDialog?.Hide(FAContentDialogResult.Primary);
     }
 }

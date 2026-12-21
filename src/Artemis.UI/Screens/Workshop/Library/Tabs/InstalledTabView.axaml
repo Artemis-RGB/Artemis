@@ -21,7 +21,7 @@
                 <ColumnDefinition MinWidth="165" MaxWidth="400" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <TextBox Classes="search-box" Text="{CompiledBinding SearchEntryInput}" Watermark="Search library" Margin="0 0 10 0" />
+            <TextBox Classes="search-box" Text="{CompiledBinding SearchEntryInput}" PlaceholderText="Search library" Margin="0 0 10 0" />
         </Grid>
         
         <StackPanel Grid.Row="1" Grid.Column="0" IsVisible="{CompiledBinding Empty}" Margin="0 50 0 0" Classes="empty-state">

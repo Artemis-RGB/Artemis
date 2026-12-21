@@ -34,6 +34,6 @@ public partial class LayerEffectRenameViewModel : ContentDialogViewModelBase
             return;
 
         _profileEditorService.ExecuteCommand(new RenameLayerEffect(_layerEffect, LayerEffectName));
-        ContentDialog?.Hide(ContentDialogResult.Primary);
+        ContentDialog?.Hide(FAContentDialogResult.Primary);
     }
 }

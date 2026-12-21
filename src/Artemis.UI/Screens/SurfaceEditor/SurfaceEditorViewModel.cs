@@ -207,7 +207,7 @@ public partial class SurfaceEditorViewModel : RoutableScreen, IMainScreenViewMod
 
     private async Task ExecuteAutoArrange()
     {
-        ContentDialogResult contentDialogResult = await _windowService.CreateContentDialog()
+        FAContentDialogResult contentDialogResult = await _windowService.CreateContentDialog()
             .WithTitle("Auto-arrange layout")
             .WithContent("Which preset would you like to apply? Your current settings will be overwritten.")
             .HavingPrimaryButton(b => b.WithText("Left-handed preset"))
@@ -215,9 +215,9 @@ public partial class SurfaceEditorViewModel : RoutableScreen, IMainScreenViewMod
             .WithCloseButtonText("Cancel")
             .ShowAsync();
        
-        if (contentDialogResult == ContentDialogResult.Primary)
+        if (contentDialogResult == FAContentDialogResult.Primary)
             _deviceService.AutoArrangeDevices(true);
-        else if (contentDialogResult == ContentDialogResult.Secondary)
+        else if (contentDialogResult == FAContentDialogResult.Secondary)
             _deviceService.AutoArrangeDevices(false);
     }
 

@@ -8,9 +8,6 @@ public partial class LayerHintsDialogView : ReactiveAppWindow<LayerHintsDialogVi
     public LayerHintsDialogView()
     {
         InitializeComponent();
-#if DEBUG
-        this.AttachDevTools();
-#endif
     }
 
 }

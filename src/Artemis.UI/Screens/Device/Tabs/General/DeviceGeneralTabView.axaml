@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:controls="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia"
              xmlns:converters="clr-namespace:Artemis.UI.Shared.Converters;assembly=Artemis.UI.Shared"
+             xmlns:shared="clr-namespace:Artemis.UI.Shared;assembly=Artemis.UI.Shared"
              xmlns:general="clr-namespace:Artemis.UI.Screens.Device.General"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="650"
              x:Class="Artemis.UI.Screens.Device.General.DeviceGeneralTabView"
@@ -188,10 +189,9 @@
                                     HorizontalAlignment="Center"/>
                                 <CheckBox Grid.Column="1"  IsChecked="{CompiledBinding DisplayOnDevices}" Content="Preview specific color" VerticalAlignment="Center" HorizontalAlignment="Right" />
                                 
-                                <controls:ColorPickerButton Grid.Column="2"
+                                <shared:ColorPickerButton Grid.Column="2"
                                     VerticalAlignment="Center"
-                                    Color="{CompiledBinding CurrentColor, Converter={StaticResource SKColorToColorConverter}}"
-                                    ShowAcceptDismissButtons="False" />
+                                    Color="{CompiledBinding CurrentColor, Converter={StaticResource SKColorToColorConverter}}" />
                             </Grid>
                         </StackPanel>
                     </Border>

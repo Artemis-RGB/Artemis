@@ -18,11 +18,11 @@
             <ControlTemplate>
                 <StackPanel Orientation="Horizontal" Spacing="2">
                     <Button Name="PART_PreviousButton" Theme="{StaticResource TransparentButton}" Width="32" Height="30">
-                        <ui:SymbolIcon Symbol="ChevronLeft" />
+                        <ui:FASymbolIcon Symbol="ChevronLeft" />
                     </Button>
                     <StackPanel Name="PART_PagesView" Orientation="Horizontal" Spacing="2"></StackPanel>
                     <Button Name="PART_NextButton" Theme="{StaticResource TransparentButton}" Width="32" Height="30">
-                        <ui:SymbolIcon Symbol="ChevronRight" />
+                        <ui:FASymbolIcon Symbol="ChevronRight" />
                     </Button>
                 </StackPanel>
             </ControlTemplate>

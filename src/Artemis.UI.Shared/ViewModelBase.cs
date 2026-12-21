@@ -18,7 +18,7 @@ public abstract class ContentDialogViewModelBase : ValidatableViewModelBase, IDi
     /// <summary>
     ///     Gets the content dialog that hosts the view model
     /// </summary>
-    public ContentDialog? ContentDialog { get; internal set; }
+    public FAContentDialog? ContentDialog { get; internal set; }
 
     /// <summary>
     ///     Releases the unmanaged resources used by the object and optionally releases the managed resources.

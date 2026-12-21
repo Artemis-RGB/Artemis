@@ -61,12 +61,12 @@ public partial class CurrentUserViewModel : ActivatableViewModelBase
 
     private async Task ExecuteLogin(CancellationToken cancellationToken)
     {
-        ContentDialogResult result = await _windowService.CreateContentDialog()
+        FAContentDialogResult result = await _windowService.CreateContentDialog()
             .WithViewModel(out WorkshopLoginViewModel _)
             .WithTitle("Workshop login")
             .ShowAsync();
 
-        if (result == ContentDialogResult.Primary)
+        if (result == FAContentDialogResult.Primary)
             LoadCurrentUser();
     }
 

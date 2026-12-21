@@ -17,14 +17,14 @@
             <Style Selector="#Container:focus-within Rectangle#DragCollider">
                 <Setter Property="IsHitTestVisible" Value="False" />
             </Style>
-            <Style Selector="#Container:not(:focus-within) controls|NumberBox#NumberBox">
+            <Style Selector="#Container:not(:focus-within) controls|FANumberBox#NumberBox">
                 <Setter Property="IsHitTestVisible" Value="False" />
             </Style>
         </Styles>
     </UserControl.Styles>
 
     <Panel Name="Container" Focusable="True">
-        <controls:NumberBox Name="InnerNumberBox"
+        <controls:FANumberBox Name="InnerNumberBox"
                             AcceptsExpression="True"
                             Focusable="True"
                             LargeChange="{CompiledBinding $parent[sharedControls:DraggableNumberBox].LargeChange}"

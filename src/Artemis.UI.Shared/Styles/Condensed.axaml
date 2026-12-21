@@ -12,12 +12,12 @@
                 <TextBox Classes="condensed" />
                 <TextBox Text="Hello Down there" />
                 <TextBox Classes="condensed" Text="Hello Down there" />
-                <TextBox Watermark="Watermark" />
-                <TextBox Classes="condensed" Watermark="Watermark" />
+                <TextBox PlaceholderText="Placeholder" />
+                <TextBox Classes="condensed" PlaceholderText="Placeholder" />
 
-                <controls:NumberBox Value="1337"></controls:NumberBox>
+                <controls:FANumberBox Value="1337"></controls:FANumberBox>
                 <controls2:DraggableNumberBox Value="1337" HorizontalAlignment="Left"></controls2:DraggableNumberBox>
-                <controls:NumberBox Classes="condensed" Value="1337" ></controls:NumberBox>
+                <controls:FANumberBox Classes="condensed" Value="1337" ></controls:FANumberBox>
                 <controls2:DraggableNumberBox Classes="condensed" Value="1337" HorizontalAlignment="Left"></controls2:DraggableNumberBox>
 
 				<ComboBox SelectedIndex="1">
@@ -31,8 +31,8 @@
                     <ComboBoxItem>Bluhgfdgdsheheh</ComboBoxItem>
                 </ComboBox>
 
-				<controls:ColorPickerButton Color="Firebrick"></controls:ColorPickerButton>
-				<controls:ColorPickerButton Color="Firebrick" Classes="condensed"></controls:ColorPickerButton>
+				<controls1:ColorPickerButton Color="Firebrick"></controls1:ColorPickerButton>
+				<controls1:ColorPickerButton Color="Firebrick" Classes="condensed"></controls1:ColorPickerButton>
 
                 <gradientPicker:GradientPickerButton></gradientPicker:GradientPickerButton>
                 <gradientPicker:GradientPickerButton Classes="condensed"></gradientPicker:GradientPickerButton>
@@ -53,13 +53,13 @@
         <Setter Property="MinHeight" Value="24" />
     </Style>
 
-    <Style Selector="controls|NumberBox.condensed /template/ TextBox#InputBox">
+    <Style Selector="controls|FANumberBox.condensed /template/ TextBox#InputBox">
         <Setter Property="Padding" Value="6 2" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="MinHeight" Value="24" />
     </Style>
     
-    <Style Selector="controls2|DraggableNumberBox.condensed controls|NumberBox /template/ TextBox#InputBox">
+    <Style Selector="controls2|DraggableNumberBox.condensed controls|FANumberBox /template/ TextBox#InputBox">
         <Setter Property="Padding" Value="6 2" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="MinHeight" Value="24" />
@@ -83,7 +83,7 @@
         <Setter Property="Height" Value="24" />
     </Style>
 
-    <Style Selector="controls|ColorPickerButton.condensed">
+    <Style Selector="controls1|ColorPickerButton.condensed">
         <Setter Property="RenderTransform">
             <Setter.Value>
                 <ScaleTransform ScaleX="0.72" ScaleY="0.72"></ScaleTransform>

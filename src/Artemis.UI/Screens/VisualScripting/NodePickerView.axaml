@@ -12,7 +12,7 @@
              Height="400">
     <Border Classes="picker-container">
         <Grid RowDefinitions="Auto,*">
-            <TextBox Name="SearchBox" Classes="search-box" Text="{CompiledBinding SearchText}" Margin="0 0 0 15" Watermark="Search nodes"></TextBox>
+            <TextBox Name="SearchBox" Classes="search-box" Text="{CompiledBinding SearchText}" Margin="0 0 0 15" PlaceholderText="Search nodes"></TextBox>
             <TreeView Name="NodeTree"
                       Grid.Row="1"
                       ItemsSource="{CompiledBinding Categories}"

@@ -4,7 +4,7 @@ using FluentAvalonia.UI.Controls;
 
 namespace Artemis.UI;
 
-public class PageFactory : INavigationPageFactory
+public class PageFactory : IFANavigationPageFactory
 {
     private readonly ViewLocator _viewLocator;
 

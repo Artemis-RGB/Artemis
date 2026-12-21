@@ -35,11 +35,11 @@
         </Grid>
 
         <Border Classes="card" Grid.Row="1" Grid.Column="0">
-            <controls:Frame Name="Frame" IsNavigationStackEnabled="False" CacheSize="0">
-                <controls:Frame.NavigationPageFactory>
+            <controls:FAFrame Name="Frame" IsNavigationStackEnabled="False" CacheSize="0">
+                <controls:FAFrame.NavigationPageFactory>
                     <ui:PageFactory />
-                </controls:Frame.NavigationPageFactory>
-            </controls:Frame>
+                </controls:FAFrame.NavigationPageFactory>
+            </controls:FAFrame>
         </Border>
 
         <Button Grid.Row="2"

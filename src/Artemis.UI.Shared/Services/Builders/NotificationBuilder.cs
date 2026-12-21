@@ -15,7 +15,7 @@ namespace Artemis.UI.Shared.Services.Builders;
 /// </summary>
 public class NotificationBuilder
 {
-    private readonly InfoBar _infoBar;
+    private readonly FAInfoBar _infoBar;
     private readonly Window _parent;
     private TimeSpan _timeout = TimeSpan.FromSeconds(5);
 
@@ -26,7 +26,7 @@ public class NotificationBuilder
     public NotificationBuilder(Window parent)
     {
         _parent = parent;
-        _infoBar = new InfoBar();
+        _infoBar = new FAInfoBar();
         _infoBar.Classes.Add("notification-info-bar");
     }
 
@@ -92,7 +92,7 @@ public class NotificationBuilder
     /// <returns>The notification builder that can be used to further build the notification.</returns>
     public NotificationBuilder WithSeverity(NotificationSeverity severity)
     {
-        _infoBar.Severity = (InfoBarSeverity) severity;
+        _infoBar.Severity = (FAInfoBarSeverity) severity;
         return this;
     }
 
@@ -136,7 +136,7 @@ public class NotificationBuilder
 
             return;
 
-            void InfoBarOnClosed(InfoBar sender, InfoBarClosedEventArgs args)
+            void InfoBarOnClosed(FAInfoBar sender, FAInfoBarClosedEventArgs args)
             {
                 overlayLayer.Children.Remove(container);
                 _infoBar.Closed -= InfoBarOnClosed;

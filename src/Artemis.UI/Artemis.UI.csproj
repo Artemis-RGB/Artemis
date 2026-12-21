@@ -17,11 +17,10 @@
     <ItemGroup>
         <PackageReference Include="AsyncImageLoader.Avalonia" />
         <PackageReference Include="Avalonia.AvaloniaEdit" />
-        <PackageReference Include="Avalonia.Controls.PanAndZoom" />
+        <PackageReference Include="PanAndZoom" />
         <PackageReference Include="Avalonia.Desktop" />
-        <PackageReference Include="Avalonia.Skia.Lottie" />
+        <PackageReference Include="Lottie" />
         <PackageReference Include="AvaloniaEdit.TextMate" />
-        <PackageReference Include="FluentAvalonia.ProgressRing" />
         <PackageReference Include="Markdown.Avalonia.Tight" />
         <PackageReference Include="Octopus.Octodiff" />
         <PackageReference Include="PropertyChanged.SourceGenerator">

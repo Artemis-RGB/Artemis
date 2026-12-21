@@ -11,10 +11,6 @@ public partial class StartupWizardView : ReactiveAppWindow<StartupWizardViewMode
     public StartupWizardView()
     {
         InitializeComponent();
-#if DEBUG
-        this.AttachDevTools();
-#endif
-
         this.WhenActivated(d => ViewModel.WhenAnyValue(vm => vm.Screen).WhereNotNull().Subscribe(Navigate).DisposeWith(d));
     }
 

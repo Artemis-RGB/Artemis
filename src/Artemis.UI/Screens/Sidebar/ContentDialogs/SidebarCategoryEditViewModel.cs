@@ -43,6 +43,6 @@ public partial class SidebarCategoryEditViewModel : ContentDialogViewModelBase
             _profileService.CreateProfileCategory(CategoryName!.Trim());
         }
 
-        ContentDialog?.Hide(ContentDialogResult.Primary);
+        ContentDialog?.Hide(FAContentDialogResult.Primary);
     }
 }

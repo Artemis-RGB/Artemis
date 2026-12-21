@@ -8,9 +8,9 @@
              mc:Ignorable="d" d:DesignWidth="800"
              x:Class="Artemis.UI.Screens.Workshop.WorkshopView"
              x:DataType="workshop:WorkshopViewModel">
-    <controls:Frame Name="WorkshopFrame" IsNavigationStackEnabled="False" CacheSize="0">
-        <controls:Frame.NavigationPageFactory>
+    <controls:FAFrame Name="WorkshopFrame" IsNavigationStackEnabled="False" CacheSize="0">
+        <controls:FAFrame.NavigationPageFactory>
             <ui:PageFactory/>
-        </controls:Frame.NavigationPageFactory>
-    </controls:Frame>
+        </controls:FAFrame.NavigationPageFactory>
+    </controls:FAFrame>
 </UserControl>

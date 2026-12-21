@@ -12,9 +12,6 @@ public partial class EffectConfigurationWindowView : ReactiveAppWindow<EffectCon
     public EffectConfigurationWindowView()
     {
         InitializeComponent();
-#if DEBUG
-        this.AttachDevTools();
-#endif
     }
 
     private void InitializeComponent()

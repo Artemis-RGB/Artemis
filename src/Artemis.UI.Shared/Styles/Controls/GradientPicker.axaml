@@ -90,7 +90,7 @@
                         <Border Background="{TemplateBinding LinearGradientBrush}">
                             <ItemsControl Name="GradientStops" ItemsSource="{TemplateBinding EditingColorGradient}" ClipToBounds="False">
                                 <ItemsControl.Styles>
-                                    <Style Selector="ItemsControl#GradientStops > ContentPresenter">
+                                    <Style Selector="ItemsControl#GradientStops > ContentPresenter" x:DataType="core:ColorGradientStop">
                                         <Setter Property="Canvas.Left">
                                             <Setter.Value>
                                                 <MultiBinding Converter="{StaticResource WidthNormalizedConverter}">
@@ -138,7 +138,7 @@
                                   ClipToBounds="False"
                                   Margin="5 0">
                         <ItemsControl.Styles>
-                            <Style Selector="ContentPresenter">
+                            <Style Selector="ContentPresenter" x:DataType="core:ColorGradientStop">
                                 <Setter Property="Canvas.Left">
                                     <Setter.Value>
                                         <MultiBinding Converter="{StaticResource WidthNormalizedConverter}">
@@ -168,14 +168,12 @@
                             BorderBrush="{DynamicResource ButtonBorderBrush}"
                             BorderThickness="0 0 1 0"
                             Padding="0 0 10 0">
-                        <fluent:FAColorPicker Name="ColorPicker"
-                                              ColorTextType="HexAlpha"
-                                              UseColorWheel="True"
-                                              UseColorTriangle="True"
-                                              IsMoreButtonVisible="True"
-                                              IsVisible="{TemplateBinding SelectedColorStop, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                              IsCompact="{CompiledBinding IsCompact, RelativeSource={RelativeSource TemplatedParent}}"
-                                              Color="{CompiledBinding SelectedColorStop.Color, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource SKColorToColorConverter}}" />
+                        <ColorView Name="ColorPicker"
+                                   ColorSpectrumShape="Ring"
+                                   IsAlphaEnabled="True"
+                                   IsColorPaletteVisible="{TemplateBinding IsCompact, Converter={x:Static BoolConverters.Not}}"
+                                   IsVisible="{TemplateBinding SelectedColorStop, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                   Color="{CompiledBinding SelectedColorStop.Color, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource SKColorToColorConverter}, Mode=TwoWay}" />
                     </Border>
 
                     <Grid Grid.Row="2" Grid.Column="1" RowDefinitions="*,Auto">
@@ -252,7 +250,7 @@
         </Setter>
     </Style>
 
-    <Style Selector="gradientPicker|GradientPickerColorStop.gradient-handle">
+    <Style Selector="gradientPicker|GradientPickerColorStop.gradient-handle" x:DataType="core:ColorGradientStop">
         <Style.Resources>
             <converters:SKColorToBrushConverter x:Key="SKColorToBrushConverter" />
         </Style.Resources>

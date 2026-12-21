@@ -1,10 +1,11 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:dnd="clr-namespace:Avalonia.Xaml.Interactions.DragAndDrop;assembly=Xaml.Behaviors.Interactions.DragAndDrop"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              xmlns:local="clr-namespace:Artemis.UI.Screens.Sidebar"
-             xmlns:i="clr-namespace:Avalonia.Xaml.Interactivity;assembly=Avalonia.Xaml.Interactivity"
+             xmlns:i="clr-namespace:Avalonia.Xaml.Interactivity;assembly=Xaml.Behaviors.Interactivity"
              xmlns:sb="clr-namespace:Artemis.UI.Screens.Sidebar.Behaviors"
              xmlns:converters="clr-namespace:Artemis.UI.Converters"
              xmlns:b="clr-namespace:Artemis.UI.Behaviors"
@@ -102,7 +103,7 @@
             <Setter Property="(i:Interaction.Behaviors)">
                 <i:BehaviorCollectionTemplate>
                     <i:BehaviorCollection>
-                        <b:SimpleContextDragBehavior />
+                        <dnd:ContextDragBehavior />
                     </i:BehaviorCollection>
                 </i:BehaviorCollectionTemplate>
             </Setter>

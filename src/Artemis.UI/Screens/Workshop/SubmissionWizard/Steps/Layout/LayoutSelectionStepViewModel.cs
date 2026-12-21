@@ -137,13 +137,13 @@ public partial class LayoutSelectionStepViewModel : SubmissionViewModel
 
         using (RenderTargetBitmap image = Layout.RenderLayout(false, 4))
         {
-            await Task.Run(() => image.Save(deviceWithoutLeds));
+            await Task.Run(() => image.Save(deviceWithoutLeds, PngBitmapEncoderOptions.Default));
             deviceWithoutLeds.Seek(0, SeekOrigin.Begin);
         }
 
         using (RenderTargetBitmap image = Layout.RenderLayout(true, 4))
         {
-            await Task.Run(() => image.Save(deviceWithLeds));
+            await Task.Run(() => image.Save(deviceWithLeds, PngBitmapEncoderOptions.Default));
             deviceWithLeds.Seek(0, SeekOrigin.Begin);
         }
 
@@ -174,7 +174,7 @@ public partial class LayoutSelectionStepViewModel : SubmissionViewModel
         SKSizeI scaledDimensions = new((int) Math.Floor(sourceWidth * scale), (int) Math.Floor(sourceHeight * scale));
         SKPointI offset = new((size - scaledDimensions.Width) / 2, (size - scaledDimensions.Height) / 2);
 
-        using SKBitmap? scaleBitmap = sourceBitmap.Resize(scaledDimensions, SKFilterQuality.High);
+        using SKBitmap? scaleBitmap = sourceBitmap.Resize(scaledDimensions, new SKSamplingOptions(SKCubicResampler.Mitchell));
         using SKBitmap targetBitmap = new(size, size);
         using SKCanvas canvas = new(targetBitmap);
         canvas.Clear(SKColors.Transparent);

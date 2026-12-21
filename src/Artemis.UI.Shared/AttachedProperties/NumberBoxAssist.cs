@@ -13,13 +13,13 @@ public class NumberBoxAssist : AvaloniaObject
     ///     Identifies the <seealso cref="SuffixTextProperty" /> Avalonia attached property.
     /// </summary>
     /// <value>Provide an <see cref="ICommand" /> derived object or binding.</value>
-    public static readonly AttachedProperty<string> SuffixTextProperty = AvaloniaProperty.RegisterAttached<NumberBoxAssist, string>("SuffixText", typeof(NumberBox));
+    public static readonly AttachedProperty<string> SuffixTextProperty = AvaloniaProperty.RegisterAttached<NumberBoxAssist, string>("SuffixText", typeof(FANumberBox));
 
     /// <summary>
     ///     Identifies the <seealso cref="PrefixTextProperty" /> Avalonia attached property.
     /// </summary>
     /// <value>Provide an <see cref="ICommand" /> derived object or binding.</value>
-    public static readonly AttachedProperty<string> PrefixTextProperty = AvaloniaProperty.RegisterAttached<NumberBoxAssist, string>("PrefixText", typeof(NumberBox));
+    public static readonly AttachedProperty<string> PrefixTextProperty = AvaloniaProperty.RegisterAttached<NumberBoxAssist, string>("PrefixText", typeof(FANumberBox));
 
     /// <summary>
     ///     Accessor for Attached property <see cref="SuffixTextProperty" />.

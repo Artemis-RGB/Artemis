@@ -12,10 +12,6 @@ public partial class ReleaseWizardView : ReactiveAppWindow<ReleaseWizardViewMode
     public ReleaseWizardView()
     {
         InitializeComponent();
-#if DEBUG
-        this.AttachDevTools();
-#endif
-
         this.WhenActivated(d => ViewModel.WhenAnyValue(vm => vm.Screen).WhereNotNull().Subscribe(Navigate).DisposeWith(d));
         this.WhenActivated(d => ViewModel.WhenAnyValue(vm => vm.ShouldClose).Where(c => c).Subscribe(_ => Close()).DisposeWith(d));
     }

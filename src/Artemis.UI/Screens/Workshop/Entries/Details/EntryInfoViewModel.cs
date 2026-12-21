@@ -1,3 +1,4 @@
+using Avalonia.Input.Platform;
 using System;
 using System.Linq;
 using System.Reactive.Disposables.Fluent;

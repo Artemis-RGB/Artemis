@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:paz="clr-namespace:Avalonia.Controls.PanAndZoom;assembly=Avalonia.Controls.PanAndZoom"
+             xmlns:paz="clr-namespace:Avalonia.Controls.PanAndZoom;assembly=PanAndZoom"
              xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              xmlns:shared="clr-namespace:Artemis.UI.Shared;assembly=Artemis.UI.Shared"
              xmlns:surfaceEditor="clr-namespace:Artemis.UI.Screens.SurfaceEditor"
@@ -21,41 +21,41 @@
             </VisualBrush.Visual>
         </VisualBrush>
         <MenuFlyout x:Key="DeviceMenuFlyout">
-            <MenuItem Header="Identify" Command="{Binding $parent[surfaceEditor:SurfaceEditorView].DataContext.IdentifyDevice}" CommandParameter="{Binding Device}">
+            <MenuItem Header="Identify" Command="{ReflectionBinding $parent[surfaceEditor:SurfaceEditorView].DataContext.IdentifyDevice}" CommandParameter="{ReflectionBinding Device}">
                 <MenuItem.Icon>
                     <avalonia:MaterialIcon Kind="AlarmLight" />
                 </MenuItem.Icon>
             </MenuItem>
             <MenuItem Header="-" />
-            <MenuItem Header="Bring to Front" Command="{Binding $parent[surfaceEditor:SurfaceEditorView].DataContext.BringToFront}" CommandParameter="{Binding Device}">
+            <MenuItem Header="Bring to Front" Command="{ReflectionBinding $parent[surfaceEditor:SurfaceEditorView].DataContext.BringToFront}" CommandParameter="{ReflectionBinding Device}">
                 <MenuItem.Icon>
                     <avalonia:MaterialIcon Kind="ArrangeBringToFront" />
                 </MenuItem.Icon>
             </MenuItem>
-            <MenuItem Header="Bring Forward" Command="{Binding $parent[surfaceEditor:SurfaceEditorView].DataContext.BringForward}" CommandParameter="{Binding Device}">
+            <MenuItem Header="Bring Forward" Command="{ReflectionBinding $parent[surfaceEditor:SurfaceEditorView].DataContext.BringForward}" CommandParameter="{ReflectionBinding Device}">
                 <MenuItem.Icon>
                     <avalonia:MaterialIcon Kind="ArrangeBringForward" />
                 </MenuItem.Icon>
             </MenuItem>
-            <MenuItem Header="Send to Back" Command="{Binding $parent[surfaceEditor:SurfaceEditorView].DataContext.SendToBack}" CommandParameter="{Binding Device}">
+            <MenuItem Header="Send to Back" Command="{ReflectionBinding $parent[surfaceEditor:SurfaceEditorView].DataContext.SendToBack}" CommandParameter="{ReflectionBinding Device}">
                 <MenuItem.Icon>
                     <avalonia:MaterialIcon Kind="ArrangeSendToBack" />
                 </MenuItem.Icon>
             </MenuItem>
-            <MenuItem Header="Send Backward" Command="{Binding $parent[surfaceEditor:SurfaceEditorView].DataContext.SendBackward}" CommandParameter="{Binding Device}">
+            <MenuItem Header="Send Backward" Command="{ReflectionBinding $parent[surfaceEditor:SurfaceEditorView].DataContext.SendBackward}" CommandParameter="{ReflectionBinding Device}">
                 <MenuItem.Icon>
                     <avalonia:MaterialIcon Kind="ArrangeSendBackward" />
                 </MenuItem.Icon>
             </MenuItem>
             <MenuItem Header="-" />
             <MenuItem Header="Identify input"
-                      Command="{Binding DetectInput}"
+                      Command="{ReflectionBinding DetectInput}"
                       ToolTip.Tip="Teach Artemis which keypresses and/or button presses belong to this device">
                 <MenuItem.Icon>
                     <avalonia:MaterialIcon Kind="GestureDoubleTap" />
                 </MenuItem.Icon>
             </MenuItem>
-            <MenuItem Header="View properties" Command="{Binding $parent[surfaceEditor:SurfaceEditorView].DataContext.ViewProperties}" CommandParameter="{Binding Device}">
+            <MenuItem Header="View properties" Command="{ReflectionBinding $parent[surfaceEditor:SurfaceEditorView].DataContext.ViewProperties}" CommandParameter="{ReflectionBinding Device}">
                 <MenuItem.Icon>
                     <avalonia:MaterialIcon Kind="Gear" />
                 </MenuItem.Icon>

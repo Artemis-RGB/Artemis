@@ -228,7 +228,7 @@ public partial class SubmissionDetailsViewModel : RoutableScreen
         if (EntrySpecificationsViewModel.IconChanged && EntrySpecificationsViewModel.IconBitmap != null)
         {
             using MemoryStream stream = new();
-            EntrySpecificationsViewModel.IconBitmap.Save(stream);
+            EntrySpecificationsViewModel.IconBitmap.Save(stream, PngBitmapEncoderOptions.Default);
             ApiResult imageResult = await _workshopService.SetEntryIcon(Entry.Id, stream, cancellationToken);
             if (!imageResult.IsSuccess)
                 throw new ArtemisWorkshopException("Failed to upload image. " + imageResult.Message);
@@ -280,7 +280,7 @@ public partial class SubmissionDetailsViewModel : RoutableScreen
             ImageSubmissionViewModel viewModel = _getImageSubmissionViewModel(request);
 
             // Show the dialog to give the image a name and description
-            if (await viewModel.Edit() != ContentDialogResult.Primary)
+            if (await viewModel.Edit() != FAContentDialogResult.Primary)
             {
                 await stream.DisposeAsync();
                 continue;

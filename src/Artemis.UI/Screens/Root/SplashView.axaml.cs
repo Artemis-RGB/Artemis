@@ -13,9 +13,6 @@ public partial class SplashView : ReactiveWindow<SplashViewModel>
     public SplashView()
     {
         InitializeComponent();
-#if DEBUG
-        this.AttachDevTools();
-#endif
         this.WhenActivated(disposables =>
         {
             SplashViewModel vm = ViewModel!;

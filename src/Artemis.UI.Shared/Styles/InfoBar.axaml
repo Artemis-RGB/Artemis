@@ -4,16 +4,16 @@
     <Design.PreviewWith>
         <Border Padding="20">
 			<StackPanel >
-                <controls:InfoBar Classes="notification-info-bar" Title="Test title" Message="Test message" IsOpen="True" Severity="Informational"/>
-                <controls:InfoBar Classes="notification-info-bar" Title="Test title" Message="Test message" IsOpen="True" Severity="Success"/>
-                <controls:InfoBar Classes="notification-info-bar" Title="Test title" Message="Test message" IsOpen="True" Severity="Warning"/>
-                <controls:InfoBar Classes="notification-info-bar" Title="Test title" Message="Test message" IsOpen="True" Severity="Error"/>
+                <controls:FAInfoBar Classes="notification-info-bar" Title="Test title" Message="Test message" IsOpen="True" Severity="Informational"/>
+                <controls:FAInfoBar Classes="notification-info-bar" Title="Test title" Message="Test message" IsOpen="True" Severity="Success"/>
+                <controls:FAInfoBar Classes="notification-info-bar" Title="Test title" Message="Test message" IsOpen="True" Severity="Warning"/>
+                <controls:FAInfoBar Classes="notification-info-bar" Title="Test title" Message="Test message" IsOpen="True" Severity="Error"/>
             </StackPanel>
         </Border>
     </Design.PreviewWith>
 
     <!-- Add Styles Here -->
-    <Style Selector="controls|InfoBar.notification-info-bar">
+    <Style Selector="controls|FAInfoBar.notification-info-bar">
         <Setter Property="Opacity" Value="0" />
         <Setter Property="MaxWidth" Value="600" />
         <Setter Property="Margin" Value="15"/>
@@ -25,10 +25,10 @@
             </Transitions>
         </Setter>
     </Style>
-    <Style Selector="controls|InfoBar.notification-info-bar[IsOpen=True]">
+    <Style Selector="controls|FAInfoBar.notification-info-bar[IsOpen=True]">
         <Setter Property="Opacity" Value="1" />
     </Style>
-    <Style Selector="controls|InfoBar.notification-info-bar:informational /template/ Border#ContentRoot">
+    <Style Selector="controls|FAInfoBar.notification-info-bar:informational /template/ Border#ContentRoot">
         <Setter Property="Background" Value="#ff3c3c3c" />
     </Style>
 </Styles>

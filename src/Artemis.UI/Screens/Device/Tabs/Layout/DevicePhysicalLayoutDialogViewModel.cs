@@ -36,6 +36,6 @@ public class DevicePhysicalLayoutDialogViewModel : ContentDialogViewModelBase
     {
         Device.PhysicalLayout = Enum.Parse<KeyboardLayoutType>(physicalLayout);
         Applied = true;
-        ContentDialog?.Hide(ContentDialogResult.Primary);
+        ContentDialog?.Hide(FAContentDialogResult.Primary);
     }
 }

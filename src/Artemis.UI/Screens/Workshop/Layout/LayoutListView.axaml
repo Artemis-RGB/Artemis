@@ -8,9 +8,9 @@
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Artemis.UI.Screens.Workshop.Layout.LayoutListView"
              x:DataType="layout:LayoutListViewModel">
-    <controls:Frame Name="RouterFrame" IsNavigationStackEnabled="False" CacheSize="0">
-        <controls:Frame.NavigationPageFactory>
+    <controls:FAFrame Name="RouterFrame" IsNavigationStackEnabled="False" CacheSize="0">
+        <controls:FAFrame.NavigationPageFactory>
             <ui:PageFactory />
-        </controls:Frame.NavigationPageFactory>
-    </controls:Frame>
+        </controls:FAFrame.NavigationPageFactory>
+    </controls:FAFrame>
 </UserControl>

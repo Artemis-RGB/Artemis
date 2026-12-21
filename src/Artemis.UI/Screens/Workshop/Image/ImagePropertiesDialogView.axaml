@@ -8,8 +8,8 @@
              x:DataType="image:ImagePropertiesDialogViewModel">
     <StackPanel Width="400">
         <Label>Name</Label>
-        <TextBox Text="{CompiledBinding Name}" Watermark="Name" MaxLength="50"/>
+        <TextBox Text="{CompiledBinding Name}" PlaceholderText="Name" MaxLength="50"/>
         <Label>Description</Label>
-        <TextBox AcceptsReturn="True" Height="150" Text="{CompiledBinding Description}" Watermark="Description" MaxLength="150" MaxLines="7"/>
+        <TextBox AcceptsReturn="True" Height="150" Text="{CompiledBinding Description}" PlaceholderText="Description" MaxLength="150" MaxLines="7"/>
     </StackPanel>
 </UserControl>

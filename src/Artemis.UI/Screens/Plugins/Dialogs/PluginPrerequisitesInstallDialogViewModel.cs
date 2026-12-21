@@ -112,7 +112,7 @@ public partial class PluginPrerequisitesInstallDialogViewModel : ContentDialogVi
             }
 
             _finished = true;
-            ContentDialog?.Hide(ContentDialogResult.Primary);
+            ContentDialog?.Hide(FAContentDialogResult.Primary);
         }
         catch (TaskCanceledException e)
         {
@@ -120,10 +120,10 @@ public partial class PluginPrerequisitesInstallDialogViewModel : ContentDialogVi
         }
     }
 
-    private void ContentDialogOnClosing(ContentDialog sender, ContentDialogClosingEventArgs args)
+    private void ContentDialogOnClosing(FAContentDialog sender, FAContentDialogClosingEventArgs args)
     {
         // Cancel button is allowed to close
-        if (args.Result == ContentDialogResult.None)
+        if (args.Result == FAContentDialogResult.None)
         {
             _tokenSource?.Cancel();
             _tokenSource?.Dispose();

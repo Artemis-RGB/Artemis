@@ -48,12 +48,12 @@ public partial class EntryImagesDialogViewModel : ContentDialogViewModelBase
         else if (e.Key == KeyboardKey.ArrowLeft)
             Previous.Execute().Subscribe();
         else if (e.Key == KeyboardKey.Escape)
-            ContentDialog?.Hide(ContentDialogResult.None);
+            ContentDialog?.Hide(FAContentDialogResult.None);
     }
 
-    private void ContentDialogOnClosing(ContentDialog sender, ContentDialogClosingEventArgs args)
+    private void ContentDialogOnClosing(FAContentDialog sender, FAContentDialogClosingEventArgs args)
     {
-        args.Cancel = args.Result != ContentDialogResult.None;
+        args.Cancel = args.Result != FAContentDialogResult.None;
     }
 
     public ObservableCollection<EntryImageViewModel> Images { get; }

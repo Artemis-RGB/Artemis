@@ -91,7 +91,7 @@ internal class WindowService : IWindowService
 
     public async Task<bool> ShowConfirmContentDialog(string title, string message, string confirm = "Confirm", string? cancel = "Cancel")
     {
-        ContentDialogResult contentDialogResult = await CreateContentDialog()
+        FAContentDialogResult contentDialogResult = await CreateContentDialog()
             .WithTitle(title)
             .WithContent(message)
             .HavingPrimaryButton(b => b.WithText(confirm))
@@ -99,7 +99,7 @@ internal class WindowService : IWindowService
             .WithCloseButtonText(cancel)
             .ShowAsync();
 
-        return contentDialogResult == ContentDialogResult.Primary;
+        return contentDialogResult == FAContentDialogResult.Primary;
     }
 
     public async Task<TResult> ShowDialogAsync<TResult>(DialogViewModelBase<TResult> viewModel)

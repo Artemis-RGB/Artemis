@@ -8,7 +8,7 @@
         </Border>
     </Design.PreviewWith>
 
-    <Style Selector="shared|NotificationHost controls|InfoBar">
+    <Style Selector="shared|NotificationHost controls|FAInfoBar">
         <Setter Property="MaxHeight" Value="0" />
         <Style.Animations>
             <Animation Duration="0:0:0.2" Easing="CubicEaseOut" FillMode="Forward">

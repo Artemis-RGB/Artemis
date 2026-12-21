@@ -8,25 +8,25 @@
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Artemis.UI.Screens.Workshop.Library.WorkshopLibraryView"
              x:DataType="library:WorkshopLibraryViewModel">
-    <controls:NavigationView PaneDisplayMode="Top" 
+    <controls:FANavigationView PaneDisplayMode="Top" 
                              MenuItemsSource="{CompiledBinding Tabs}" 
                              SelectedItem="{CompiledBinding SelectedTab}" 
                              IsBackEnabled="True"
                              IsSettingsVisible="False"
                              IsBackButtonVisible="True"
                              BackRequested="NavigationView_OnBackRequested">
-        <controls:NavigationView.Styles>
+        <controls:FANavigationView.Styles>
             <Styles>
-                <Style Selector="controls|NavigationView:topnavminimal /template/ SplitView Border#ContentGridBorder">
+                <Style Selector="controls|FANavigationView:topnavminimal /template/ SplitView Border#ContentGridBorder">
                     <Setter Property="CornerRadius" Value="8 0 0 0" />
                 </Style>
             </Styles>
-        </controls:NavigationView.Styles>
+        </controls:FANavigationView.Styles>
         
-        <controls:Frame Name="TabFrame" IsNavigationStackEnabled="False" CacheSize="0" Padding="20">
-            <controls:Frame.NavigationPageFactory>
+        <controls:FAFrame Name="TabFrame" IsNavigationStackEnabled="False" CacheSize="0" Padding="20">
+            <controls:FAFrame.NavigationPageFactory>
                 <ui:PageFactory/>
-            </controls:Frame.NavigationPageFactory>
-        </controls:Frame>
-    </controls:NavigationView>
+            </controls:FAFrame.NavigationPageFactory>
+        </controls:FAFrame>
+    </controls:FANavigationView>
 </UserControl>

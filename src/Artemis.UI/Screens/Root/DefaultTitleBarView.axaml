@@ -14,8 +14,8 @@
                         Margin="0 0 29 0"
                         VerticalAlignment="Center"
                         Content="{CompiledBinding CurrentUserViewModel}"
-                        windowing:AppWindow.AllowInteractionInTitleBar="True" />
-        <Button Classes="title-bar-button" Command="{CompiledBinding ShowDebugger}"  windowing:AppWindow.AllowInteractionInTitleBar="True" VerticalAlignment="Top">
+                        WindowDecorationProperties.ElementRole="User" />
+        <Button Classes="title-bar-button" Command="{CompiledBinding ShowDebugger}"  WindowDecorationProperties.ElementRole="User" VerticalAlignment="Top">
             <avalonia:MaterialIcon Kind="Bug"></avalonia:MaterialIcon>
         </Button>
     </StackPanel>

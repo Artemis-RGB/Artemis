@@ -10,11 +10,11 @@
                         <system:Exception/>
                     </DataValidationErrors.Error>
                 </TextBox>
-                <controls:NumberBox Classes="tooltip-validation-left" Text="Sample" VerticalAlignment="Top">
+                <controls:FANumberBox Classes="tooltip-validation-left" Text="Sample" VerticalAlignment="Top">
                     <DataValidationErrors.Error>
                         <system:Exception/>
                     </DataValidationErrors.Error>
-                </controls:NumberBox>
+                </controls:FANumberBox>
 			</StackPanel>
         </Border>
     </Design.PreviewWith>
@@ -45,7 +45,7 @@
         <Setter Property="ErrorTemplate" Value="{DynamicResource TooltipDataValidationErrorTemplate}" />
     </Style>
 
-    <Style Selector="controls|NumberBox.tooltip-validation-left /template/ TextBox DataValidationErrors">
+    <Style Selector="controls|FANumberBox.tooltip-validation-left /template/ TextBox DataValidationErrors">
         <Setter Property="Template" Value="{DynamicResource TooltipDataValidationLeftContentTemplate}" />
         <Setter Property="ErrorTemplate" Value="{DynamicResource TooltipDataValidationErrorTemplate}" />
     </Style>

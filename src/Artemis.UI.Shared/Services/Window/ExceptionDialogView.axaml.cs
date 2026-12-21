@@ -8,9 +8,6 @@ internal partial class ExceptionDialogView : ReactiveWindow<ExceptionDialogViewM
     public ExceptionDialogView()
     {
         InitializeComponent();
-#if DEBUG
-        this.AttachDevTools();
-#endif
     }
 
 }

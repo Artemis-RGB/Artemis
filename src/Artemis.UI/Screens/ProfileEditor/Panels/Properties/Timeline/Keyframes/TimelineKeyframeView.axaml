@@ -12,8 +12,8 @@
              Width="10"
              Height="10"
              Margin="-5,0,0,0"
-             ToolTip.Tip="{Binding Timestamp}"
-             Classes.selected="{Binding IsSelected}"
+             ToolTip.Tip="{ReflectionBinding Timestamp}"
+             Classes.selected="{ReflectionBinding IsSelected}"
              PointerPressed="InputElement_OnPointerPressed"
              PointerReleased="InputElement_OnPointerReleased"
              PointerMoved="InputElement_OnPointerMoved"
@@ -33,7 +33,7 @@
         </Ellipse.Transitions>
         <Ellipse.ContextFlyout>
             <MenuFlyout Opening="FlyoutBase_OnOpening">
-                <MenuItem Header="Easing" ItemsSource="{Binding EasingViewModels}">
+                <MenuItem Header="Easing" ItemsSource="{ReflectionBinding EasingViewModels}">
                     <MenuItem.Styles>
                         <Style Selector="MenuItem > MenuItem" x:DataType="keyframes:TimelineEasingViewModel">
                             <Setter Property="Command" Value="{CompiledBinding SelectEasingFunction}" />
@@ -45,23 +45,23 @@
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="-" />
-                <MenuItem Header="Duplicate" Command="{Binding Duplicate}" InputGesture="Ctrl+D">
+                <MenuItem Header="Duplicate" Command="{ReflectionBinding Duplicate}" InputGesture="Ctrl+D">
                     <MenuItem.Icon>
                         <avalonia:MaterialIcon Kind="ContentDuplicate" />
                     </MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="Copy" Command="{Binding Copy}" InputGesture="Ctrl+C">
+                <MenuItem Header="Copy" Command="{ReflectionBinding Copy}" InputGesture="Ctrl+C">
                     <MenuItem.Icon>
                         <avalonia:MaterialIcon Kind="ContentCopy" />
                     </MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="Paste" Command="{Binding Paste}" InputGesture="Ctrl+V">
+                <MenuItem Header="Paste" Command="{ReflectionBinding Paste}" InputGesture="Ctrl+V">
                     <MenuItem.Icon>
                         <avalonia:MaterialIcon Kind="ContentPaste" />
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="-" />
-                <MenuItem Header="Delete" Command="{Binding Delete}" InputGesture="Delete">
+                <MenuItem Header="Delete" Command="{ReflectionBinding Delete}" InputGesture="Delete">
                     <MenuItem.Icon>
                         <avalonia:MaterialIcon Kind="Delete" />
                     </MenuItem.Icon>

@@ -12,18 +12,20 @@
         Width="400"
         CanResize="False"
         WindowStartupLocation="CenterScreen"
-        ExtendClientAreaToDecorationsHint="True"
-        ExtendClientAreaTitleBarHeightHint="450">
-    <Grid RowDefinitions="250,50,Auto,*" IsHitTestVisible="False">
-        <Image Grid.Column="0" Stretch="Uniform" Width="200" Height="150" Source="/Assets/Images/Logo/bow.png" VerticalAlignment="Bottom" RenderOptions.BitmapInterpolationMode="HighQuality"/>
-        <TextBlock Grid.Row="1"
-                   Classes="h5"
-                   HorizontalAlignment="Center" 
-                   VerticalAlignment="Bottom"
-                   TextWrapping="Wrap">
-            Artemis is initializing...
-        </TextBlock>
-        <TextBlock Grid.Row="2" Classes="subtitle" HorizontalAlignment="Center" Text="{CompiledBinding Status}" />
-        <ProgressBar Grid.Row="3" IsIndeterminate="True" Margin="16 0" />
-    </Grid>
+        ExtendClientAreaToDecorationsHint="True">
+    <!-- The whole window acts as title bar so that the splash screen can be dragged anywhere -->
+    <Panel Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar">
+        <Grid RowDefinitions="250,50,Auto,*" IsHitTestVisible="False">
+            <Image Grid.Column="0" Stretch="Uniform" Width="200" Height="150" Source="/Assets/Images/Logo/bow.png" VerticalAlignment="Bottom" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+            <TextBlock Grid.Row="1"
+                       Classes="h5"
+                       HorizontalAlignment="Center" 
+                       VerticalAlignment="Bottom"
+                       TextWrapping="Wrap">
+                Artemis is initializing...
+            </TextBlock>
+            <TextBlock Grid.Row="2" Classes="subtitle" HorizontalAlignment="Center" Text="{CompiledBinding Status}" />
+            <ProgressBar Grid.Row="3" IsIndeterminate="True" Margin="16 0" />
+        </Grid>
+    </Panel>
 </Window>

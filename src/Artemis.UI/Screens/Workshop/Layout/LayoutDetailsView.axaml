@@ -19,11 +19,11 @@
         </StackPanel>
 
         <ScrollViewer Grid.Row="1" Grid.Column="1">
-            <controls:Frame Name="RouterFrame" IsNavigationStackEnabled="False" CacheSize="0" Margin="10 0">
-                <controls:Frame.NavigationPageFactory>
+            <controls:FAFrame Name="RouterFrame" IsNavigationStackEnabled="False" CacheSize="0" Margin="10 0">
+                <controls:FAFrame.NavigationPageFactory>
                     <ui:PageFactory />
-                </controls:Frame.NavigationPageFactory>
-            </controls:Frame>
+                </controls:FAFrame.NavigationPageFactory>
+            </controls:FAFrame>
         </ScrollViewer>
 
         <ContentControl Grid.Row="1" Grid.Column="2" IsVisible="{CompiledBinding Entry.Images.Count}" Content="{CompiledBinding EntryImagesViewModel}" />

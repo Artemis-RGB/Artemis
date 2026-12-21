@@ -8,7 +8,7 @@
              x:Class="Artemis.UI.Screens.Sidebar.SidebarView"
              x:DataType="sidebar:SidebarViewModel">
     <UserControl.Styles>
-        <StyleInclude Source="avares://Avalonia.Xaml.Interactions.Draggable/Styles.axaml" />
+        <StyleInclude Source="avares://Xaml.Behaviors.Interactions.Draggable/Styles.axaml" />
     </UserControl.Styles>
     <Grid RowDefinitions="60,Auto,Auto,*,Auto,Auto">
         <Grid Grid.Row="0" IsHitTestVisible="False" ColumnDefinitions="Auto,*">

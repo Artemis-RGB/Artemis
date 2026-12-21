@@ -53,7 +53,7 @@ public class DeviceDetectInputViewModel : ContentDialogViewModelBase
     {
         Dispatcher.UIThread.Post(() =>
         {
-            ContentDialog?.Hide(ContentDialogResult.Primary);
+            ContentDialog?.Hide(FAContentDialogResult.Primary);
             _notificationService.CreateNotification()
                 .WithMessage($"{Device.RgbDevice.DeviceInfo.DeviceName} identified 😁")
                 .WithSeverity(NotificationSeverity.Success)

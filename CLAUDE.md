@@ -120,5 +120,6 @@ PowerShell when you run the command from the repo root.
   from before a command with the one after undoing it to check that undo restored everything.
 - No Avalonia app or dispatcher is needed: under a test runner ReactiveUI runs commands right away on the calling
   thread. One thing to know: a command that throws inside `ExecuteCommand` is also passed to ReactiveUI's
-  `RxApp.DefaultExceptionHandler`, which ends the test run unless the test replaces it before editing starts (see
+  default exception handler, which ends the test run unless the test redirects it before editing starts. ReactiveUI
+  only takes that handler once, so Artemis gives it `RxExceptionHandler` and tests swap its `Target` (see
   `ProfileEditorHistoryTests.ExecuteCommand_ThatFails_DoesNotEndUpInTheHistory`).

@@ -38,13 +38,13 @@ public class WorkshopLoginViewModel : ContentDialogViewModelBase
         {
             await _authenticationService.Login(_cts.Token);
             _notificationService.CreateNotification().WithTitle("Login succeeded").WithSeverity(NotificationSeverity.Success).Show();
-            ContentDialog?.Hide(ContentDialogResult.Primary);
+            ContentDialog?.Hide(FAContentDialogResult.Primary);
         }
         catch (Exception e)
         {
             if (e is not TaskCanceledException)
                 _notificationService.CreateNotification().WithTitle("Login failed").WithMessage(e.Message).WithSeverity(NotificationSeverity.Error).Show();
-            ContentDialog?.Hide(ContentDialogResult.Secondary);
+            ContentDialog?.Hide(FAContentDialogResult.Secondary);
         }
     }
 }

@@ -76,7 +76,7 @@ public class ImagesStepViewModel : SubmissionViewModel
             AddImage(request);
 
             // Show the dialog to give the image a name and description
-            if (await Images.Last().Edit() != ContentDialogResult.Primary)
+            if (await Images.Last().Edit() != FAContentDialogResult.Primary)
                 RemoveImage(request); // user did not click confirm, remove again
         }
     }

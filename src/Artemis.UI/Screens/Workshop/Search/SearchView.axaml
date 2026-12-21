@@ -14,13 +14,13 @@
         <AutoCompleteBox Name="SearchBox"
                          Margin="0 5"
                          MaxWidth="500"
-                         Watermark="Search"
+                         PlaceholderText="Search"
                          MinimumPopulateDelay="0:0:0.8"
                          ValueMemberBinding="{CompiledBinding Entry.Name, DataType=search:SearchResultViewModel}"
                          AsyncPopulator="{CompiledBinding SearchAsync}"
                          SelectedItem="{CompiledBinding SelectedEntry}"
                          FilterMode="None"
-                         windowing:AppWindow.AllowInteractionInTitleBar="True">
+                         WindowDecorationProperties.ElementRole="User">
             <AutoCompleteBox.ItemTemplate>
                 <DataTemplate>
                     <ContentControl Content="{Binding}" Margin="-5 0 0 0"></ContentControl>
@@ -29,7 +29,7 @@
         </AutoCompleteBox>
         <ContentControl HorizontalAlignment="Right"
                         Content="{CompiledBinding DefaultTitleBarViewModel}"
-                        windowing:AppWindow.AllowInteractionInTitleBar="True" />
+                        WindowDecorationProperties.ElementRole="User" />
 
         <Border VerticalAlignment="Top" CornerRadius="4 4 0 0" ClipToBounds="True" MaxWidth="500" Margin="0 5">
             <ProgressBar IsIndeterminate="True" VerticalAlignment="Top" IsVisible="{CompiledBinding IsLoading}"></ProgressBar>

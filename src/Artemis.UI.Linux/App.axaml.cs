@@ -25,8 +25,11 @@ public class App : Application
         Program.CreateLogger(_container);
         LegacyMigrationService.MigrateToSqlite(_container);
         
-        RxApp.MainThreadScheduler = AvaloniaScheduler.Instance;
+        RxSchedulers.MainThreadScheduler = AvaloniaScheduler.Instance;
         AvaloniaXamlLoader.Load(this);
+#if DEBUG
+        this.AttachDeveloperTools();
+#endif
     }
 
     public override void OnFrameworkInitializationCompleted()

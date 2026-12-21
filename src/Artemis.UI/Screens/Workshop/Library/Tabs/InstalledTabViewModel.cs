@@ -30,7 +30,7 @@ public partial class InstalledTabViewModel : RoutableScreen
         _router = router;
         IObservable<Func<InstalledEntry, bool>> searchFilter = this.WhenAnyValue(vm => vm.SearchEntryInput)
             .Throttle(TimeSpan.FromMilliseconds(100))
-            .ObserveOn(RxApp.MainThreadScheduler)
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
             .Select(CreatePredicate);
 
         _entries.Connect()

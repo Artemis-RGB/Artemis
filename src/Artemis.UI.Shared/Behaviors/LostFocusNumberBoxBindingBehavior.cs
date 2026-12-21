@@ -10,7 +10,7 @@ namespace Artemis.UI.Shared.Behaviors;
 /// <summary>
 ///     Represents a behavior that can be used to make a text box only update it's binding on focus loss.
 /// </summary>
-public class LostFocusNumberBoxBindingBehavior : Behavior<NumberBox>
+public class LostFocusNumberBoxBindingBehavior : Behavior<FANumberBox>
 {
     /// <summary>
     ///     Gets or sets the value of the binding.

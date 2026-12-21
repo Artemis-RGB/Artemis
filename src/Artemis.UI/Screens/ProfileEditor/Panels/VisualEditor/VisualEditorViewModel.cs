@@ -48,7 +48,7 @@ public partial class VisualEditorViewModel : ActivatableViewModelBase
                     Observable.FromEventPattern<DeviceEventArgs>(x => deviceService.DeviceRemoved += x, x => deviceService.DeviceRemoved -= x),
                     Observable.FromEventPattern<DeviceEventArgs>(x => deviceService.DeviceEnabled += x, x => deviceService.DeviceEnabled -= x),
                     Observable.FromEventPattern<DeviceEventArgs>(x => deviceService.DeviceDisabled += x, x => deviceService.DeviceDisabled -= x))
-                .ObserveOn(RxApp.MainThreadScheduler)
+                .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(_ => UpdateDevices())
                 .DisposeWith(d);
             // Devices may have changed while the editor wasn't shown, the surface editor may have changed their order

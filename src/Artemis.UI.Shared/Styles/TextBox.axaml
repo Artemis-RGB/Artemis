@@ -26,7 +26,7 @@ as</TextBox>
                          attached:TextBoxAssist.PrefixText="%"
                          attached:TextBoxAssist.SuffixText="%">
                 </TextBox>
-                <controls:NumberBox Value="99999999"
+                <controls:FANumberBox Value="99999999"
                                     attached:NumberBoxAssist.PrefixText="%"
                                     attached:NumberBoxAssist.SuffixText="%" />
 
@@ -34,7 +34,7 @@ as</TextBox>
                          Text="9999999"
                          attached:TextBoxAssist.PrefixText="%"
                          attached:TextBoxAssist.SuffixText="%" />
-                <controls:NumberBox Classes="condensed"
+                <controls:FANumberBox Classes="condensed"
                                     Value="9999999"
                                     attached:NumberBoxAssist.PrefixText="%"
                                     attached:NumberBoxAssist.SuffixText="%" />
@@ -73,7 +73,7 @@ as</TextBox>
                                                Foreground="{DynamicResource SystemAccentColor}"
                                                FontSize="{TemplateBinding FontSize}"
                                                IsVisible="False"
-                                               Text="{TemplateBinding Watermark}" />
+                                               Text="{TemplateBinding PlaceholderText}" />
 
                                     <TextBlock Grid.Row="1"
                                                Grid.Column="0"
@@ -92,7 +92,7 @@ as</TextBox>
                                         <Panel>
                                             <TextBlock Name="PART_Watermark"
                                                        Foreground="{DynamicResource TextControlPlaceholderForeground}"
-                                                       Text="{TemplateBinding Watermark}"
+                                                       Text="{TemplateBinding PlaceholderText}"
                                                        TextAlignment="{TemplateBinding TextAlignment}"
                                                        TextWrapping="{TemplateBinding TextWrapping}"
                                                        IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNullOrEmpty}}"

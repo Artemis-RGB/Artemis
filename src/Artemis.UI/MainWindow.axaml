@@ -1,4 +1,4 @@
-<windowing:AppWindow xmlns="https://github.com/avaloniaui"
+<windowing:FAAppWindow xmlns="https://github.com/avaloniaui"
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -12,19 +12,19 @@
                      MinWidth="600"
                      MinHeight="400"
                      PointerReleased="InputElement_OnPointerReleased">
-    <windowing:AppWindow.Resources>
+    <windowing:FAAppWindow.Resources>
 
-    </windowing:AppWindow.Resources>
-    <windowing:AppWindow.Styles>
+    </windowing:FAAppWindow.Resources>
+    <windowing:FAAppWindow.Styles>
       <Styles>
           <Style Selector="Border#TitleBarContainer">
               <Setter Property="MinHeight" Value="40"></Setter>
           </Style>
-          <Style Selector="windowing|AppWindow:windows Border#TitleBarContainer">
+          <Style Selector="windowing|FAAppWindow:windows Border#TitleBarContainer">
               <Setter Property="Margin" Value="0 0 138 0"></Setter>
           </Style>
       </Styles>
-    </windowing:AppWindow.Styles>
+    </windowing:FAAppWindow.Styles>
     <Panel Name="RootPanel">
         <DockPanel>
             <ContentControl Name="SidebarContentControl" Content="{CompiledBinding SidebarViewModel}" DockPanel.Dock="Left" Width="240">
@@ -40,4 +40,4 @@
             <ContentControl Content="{CompiledBinding}" />
         </DockPanel>
     </Panel>
-</windowing:AppWindow>
+</windowing:FAAppWindow>

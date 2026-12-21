@@ -39,11 +39,11 @@
                     <ListBox ItemsSource="{CompiledBinding ReleaseViewModels}" SelectedItem="{CompiledBinding SelectedReleaseViewModel}"/>
                 </Border>
 
-                <controls:Frame Grid.Column="1" Name="ReleaseFrame" CacheSize="0" IsNavigationStackEnabled="False">
-                    <controls:Frame.NavigationPageFactory>
+                <controls:FAFrame Grid.Column="1" Name="ReleaseFrame" CacheSize="0" IsNavigationStackEnabled="False">
+                    <controls:FAFrame.NavigationPageFactory>
                         <ui:PageFactory />
-                    </controls:Frame.NavigationPageFactory>
-                </controls:Frame>
+                    </controls:FAFrame.NavigationPageFactory>
+                </controls:FAFrame>
             </Grid>
         </Panel>
     </Panel>

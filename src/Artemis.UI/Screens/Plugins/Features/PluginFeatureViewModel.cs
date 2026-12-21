@@ -92,7 +92,7 @@ public partial class PluginFeatureViewModel : ActivatableViewModelBase
                 }
 
                 changes.Merge()
-                    .ObserveOn(RxApp.MainThreadScheduler)
+                    .ObserveOn(RxSchedulers.MainThreadScheduler)
                     .Subscribe(_ => UpdateState(feature))
                     .DisposeWith(d);
                 UpdateState(feature);

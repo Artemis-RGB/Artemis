@@ -12,10 +12,6 @@ public partial class PluginSettingsWindowView : ReactiveAppWindow<PluginSettings
     public PluginSettingsWindowView()
     {
         InitializeComponent();
-#if DEBUG
-        this.AttachDevTools();
-#endif
-
         this.WhenActivated(disposables =>
             {
                 PluginSettingsWindowViewModel vm = ViewModel!;

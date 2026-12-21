@@ -13,7 +13,7 @@
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
-        <TextBox Grid.Column="0" Name="SearchBox" Classes="search-box" Watermark="{CompiledBinding SearchWatermark}" Text="{CompiledBinding Search}"/>
+        <TextBox Grid.Column="0" Name="SearchBox" Classes="search-box" PlaceholderText="{CompiledBinding SearchWatermark}" Text="{CompiledBinding Search}"/>
 
         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="5" Margin="5 0">
             <TextBlock VerticalAlignment="Center">Sort by</TextBlock>

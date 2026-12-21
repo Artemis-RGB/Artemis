@@ -75,11 +75,11 @@
                 </HyperlinkButton>
             </StackPanel>
 
-            <controls:Frame Grid.Column="1" Grid.Row="0" Name="RouterFrame" IsNavigationStackEnabled="False" CacheSize="0">
-                <controls:Frame.NavigationPageFactory>
+            <controls:FAFrame Grid.Column="1" Grid.Row="0" Name="RouterFrame" IsNavigationStackEnabled="False" CacheSize="0">
+                <controls:FAFrame.NavigationPageFactory>
                     <ui:PageFactory />
-                </controls:Frame.NavigationPageFactory>
-            </controls:Frame>
+                </controls:FAFrame.NavigationPageFactory>
+            </controls:FAFrame>
         </Grid>
     </Panel>
 </UserControl>

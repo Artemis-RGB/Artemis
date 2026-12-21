@@ -45,11 +45,11 @@
             </HyperlinkButton>
         </Grid>
         <!-- Main Content -->
-        <controls:Frame Grid.Row="1" Name="Frame" IsNavigationStackEnabled="False" CacheSize="0">
-            <controls:Frame.NavigationPageFactory>
+        <controls:FAFrame Grid.Row="1" Name="Frame" IsNavigationStackEnabled="False" CacheSize="0">
+            <controls:FAFrame.NavigationPageFactory>
                 <ui:PageFactory/>
-            </controls:Frame.NavigationPageFactory>
-        </controls:Frame>
+            </controls:FAFrame.NavigationPageFactory>
+        </controls:FAFrame>
         <!-- Buttons Panel -->
         <DockPanel Grid.Row="2" LastChildFill="False" IsVisible="{CompiledBinding !Screen.HideAllButtons}" HorizontalSpacing="10">
             <Button Command="{CompiledBinding SkipOrFinishWizard}" IsVisible="{CompiledBinding !Screen.ShowFinish}" DockPanel.Dock="Left">Skip &amp; close</Button>

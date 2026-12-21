@@ -265,7 +265,7 @@ public partial class DraggableNumberBox : UserControl
             SetNumberBoxValue(Value);
     }
 
-    private void InnerNumberBoxOnValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    private void InnerNumberBoxOnValueChanged(FANumberBox sender, FANumberBoxValueChangedEventArgs args)
     {
         if (_updating)
             return;

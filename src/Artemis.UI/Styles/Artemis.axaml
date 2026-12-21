@@ -14,7 +14,6 @@
     <StyleInclude Source="avares://Artemis.UI.Shared/Styles/Artemis.axaml" />
     <StyleInclude Source="avares://AsyncImageLoader.Avalonia/AdvancedImage.axaml" />
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
-    <StyleInclude Source="avares://FluentAvalonia.ProgressRing/Styling/Controls/ProgressRing.axaml" />
     
     <!-- Adjust the ScrollViewer padding in AvaloniaEdit so scrollbar doesn't overlap text -->
     <Style Selector="aedit|TextEditor /template/ ScrollViewer ScrollContentPresenter">
@@ -27,22 +26,22 @@
         <Setter Property="SelectionForeground" Value="{DynamicResource TextOnAccentFillColorSelectedTextBrush}" />
     </Style>
     
-    <Style Selector="controls|ContentDialog.fullscreen Border#BackgroundElement">
+    <Style Selector="controls|FAContentDialog.fullscreen Border#BackgroundElement">
         <Setter Property="MaxWidth" Value="99999"></Setter>
         <Setter Property="MaxHeight" Value="99999"></Setter>
         <Setter Property="Margin" Value="100"></Setter>
     </Style>
     
-    <Style Selector="controls|ContentDialog.fullscreen ScrollViewer#ContentScrollViewer">
+    <Style Selector="controls|FAContentDialog.fullscreen ScrollViewer#ContentScrollViewer">
         <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"></Setter>
         <Setter Property="VerticalScrollBarVisibility" Value="Disabled"></Setter>
     </Style>
     
     <!-- Workaround for https://github.com/amwx/FluentAvalonia/issues/648 -->
-    <Style Selector="controls|FontIcon">
+    <Style Selector="controls|FAFontIcon">
         <Setter Property="Width" Value="24" />
     </Style>
-    <Style Selector="controls|SymbolIcon">
+    <Style Selector="controls|FASymbolIcon">
         <Setter Property="Width" Value="24" />
     </Style>
     

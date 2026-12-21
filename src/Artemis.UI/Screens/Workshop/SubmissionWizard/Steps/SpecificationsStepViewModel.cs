@@ -8,6 +8,7 @@ using Artemis.UI.Screens.Workshop.SubmissionWizard.Steps.Layout;
 using Artemis.UI.Screens.Workshop.SubmissionWizard.Steps.Plugin;
 using Artemis.UI.Screens.Workshop.SubmissionWizard.Steps.Profile;
 using Artemis.WebClient.Workshop;
+using Avalonia.Media.Imaging;
 using DynamicData;
 using PropertyChanged.SourceGenerator;
 using ReactiveUI;
@@ -109,7 +110,7 @@ public partial class SpecificationsStepViewModel : SubmissionViewModel
         if (EntrySpecificationsViewModel.IconBitmap != null)
         {
             State.Icon = new MemoryStream();
-            EntrySpecificationsViewModel.IconBitmap.Save(State.Icon);
+            EntrySpecificationsViewModel.IconBitmap.Save(State.Icon, PngBitmapEncoderOptions.Default);
         }
         else
         {

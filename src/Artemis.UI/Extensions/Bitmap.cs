@@ -42,7 +42,7 @@ public class BitmapExtensions
             source.ExtractSubset(croppedBitmap, rect);
 
             // Resize to the desired size after cropping.
-            using SKBitmap resizedBitmap = croppedBitmap.Resize(new SKImageInfo(size, size), SKFilterQuality.High);
+            using SKBitmap resizedBitmap = croppedBitmap.Resize(new SKImageInfo(size, size), new SKSamplingOptions(SKCubicResampler.Mitchell));
 
             // Encode via SKImage for compatibility
             using SKImage image = SKImage.FromBitmap(resizedBitmap);
@@ -58,7 +58,7 @@ public class BitmapExtensions
             int targetH = Math.Max(1, (int)Math.Floor(source.Height * scale));
 
             // Resize maintaining aspect ratio.
-            using SKBitmap resizedAspect = source.Resize(new SKImageInfo(targetW, targetH), SKFilterQuality.High);
+            using SKBitmap resizedAspect = source.Resize(new SKImageInfo(targetW, targetH), new SKSamplingOptions(SKCubicResampler.Mitchell));
 
             // Create final square canvas and draw the fitted image centered.
             using SKBitmap finalBitmap = new(size, size);

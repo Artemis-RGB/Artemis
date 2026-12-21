@@ -13,7 +13,7 @@ namespace Artemis.UI.Shared.Services.Builders;
 /// </summary>
 public class ContentDialogBuilder
 {
-    private readonly ContentDialog _contentDialog;
+    private readonly FAContentDialog _contentDialog;
     private readonly IContainer _container;
     private readonly Window _parent;
     private ContentDialogViewModelBase? _viewModel;
@@ -22,7 +22,7 @@ public class ContentDialogBuilder
     {
         _container = container;
         _parent = parent;
-        _contentDialog = new ContentDialog
+        _contentDialog = new FAContentDialog
         {
             CloseButtonText = "Close"
         };
@@ -57,7 +57,7 @@ public class ContentDialogBuilder
     /// <returns>The builder that can be used to further build the dialog.</returns>
     public ContentDialogBuilder WithDefaultButton(ContentDialogButton defaultButton)
     {
-        _contentDialog.DefaultButton = (FluentAvalonia.UI.Controls.ContentDialogButton) defaultButton;
+        _contentDialog.DefaultButton = (FluentAvalonia.UI.Controls.FAContentDialogButton) defaultButton;
         return this;
     }
 
@@ -164,7 +164,7 @@ public class ContentDialogBuilder
     /// </summary>
     /// <returns>A task containing the result of the content dialog.</returns>
     /// <exception cref="ArtemisSharedUIException">Thrown when the parent window does not contain a panel at its root.</exception>
-    public async Task<ContentDialogResult> ShowAsync()
+    public async Task<FAContentDialogResult> ShowAsync()
     {
         if (_parent.Content is not Panel panel)
             throw new ArtemisSharedUIException($"The parent window {_parent.GetType().FullName} should contain a panel at its root");
@@ -172,7 +172,7 @@ public class ContentDialogBuilder
         try
         {
             panel.Children.Add(_contentDialog);
-            ContentDialogResult result = await _contentDialog.ShowAsync();
+            FAContentDialogResult result = await _contentDialog.ShowAsync();
 
             // Take the dialog away from the VM in case it's going to try to hide it again or whatever...
             if (_viewModel != null)

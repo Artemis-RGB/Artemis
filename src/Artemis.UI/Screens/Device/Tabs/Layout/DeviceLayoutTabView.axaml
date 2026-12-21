@@ -10,7 +10,7 @@
              x:Class="Artemis.UI.Screens.Device.Layout.DeviceLayoutTabView"
              x:DataType="layout:DeviceLayoutTabViewModel">
     <Grid RowDefinitions="Auto,*">
-        <controls:InfoBar Grid.Row="0"
+        <controls:FAInfoBar Grid.Row="0"
                           Title="Failed to apply layout"
                           IsOpen="{CompiledBinding Device.LayoutSelection.ErrorState, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                           Message="{CompiledBinding Device.LayoutSelection.ErrorState}"

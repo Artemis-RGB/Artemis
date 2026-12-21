@@ -19,7 +19,7 @@
                          ItemsSource="{CompiledBinding Regions}"
                          SelectedItem="{CompiledBinding SelectedRegion}"
                          ValueMemberBinding="{CompiledBinding EnglishName, DataType=globalization:RegionInfo}"
-                         Watermark="Enter keyboard country name"
+                         PlaceholderText="Enter keyboard country name"
                          FilterMode="Custom"
                          MaxDropDownHeight="200"
                          MinimumPrefixLength="0"

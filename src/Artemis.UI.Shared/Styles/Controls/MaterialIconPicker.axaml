@@ -11,7 +11,7 @@
         <Setter Property="Template">
             <ControlTemplate>
                 <Grid RowDefinitions="Auto,*" Width="525" Height="485" Margin="10">
-                    <TextBox Grid.Row="0" Watermark="Search" Name="SearchBox" />
+                    <TextBox Grid.Row="0" PlaceholderText="Search" Name="SearchBox" />
 
                     <Border Grid.Row="1" Classes="card card-condensed" Margin="0 10 0 0">
                         <ScrollViewer Name="IconsViewer"

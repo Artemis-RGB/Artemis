@@ -16,7 +16,7 @@ namespace Artemis.UI.Shared;
 ///     and vice versa.
 /// </summary>
 /// <typeparam name="TViewModel">ViewModel type.</typeparam>
-public class ReactiveAppWindow<TViewModel> : AppWindow, IViewFor<TViewModel> where TViewModel : class
+public class ReactiveAppWindow<TViewModel> : FAAppWindow, IViewFor<TViewModel> where TViewModel : class
 {
     /// <summary>
     ///     The ViewModel.

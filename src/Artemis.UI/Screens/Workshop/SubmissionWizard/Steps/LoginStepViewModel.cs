@@ -26,8 +26,8 @@ public class LoginStepViewModel : SubmissionViewModel
 
     private async Task ExecuteLogin(CancellationToken ct)
     {
-        ContentDialogResult result = await _windowService.CreateContentDialog().WithViewModel(out WorkshopLoginViewModel _).WithTitle("Workshop login").ShowAsync();
-        if (result != ContentDialogResult.Primary)
+        FAContentDialogResult result = await _windowService.CreateContentDialog().WithViewModel(out WorkshopLoginViewModel _).WithTitle("Workshop login").ShowAsync();
+        if (result != FAContentDialogResult.Primary)
             return;
 
         if (_authenticationService.GetIsEmailVerified())

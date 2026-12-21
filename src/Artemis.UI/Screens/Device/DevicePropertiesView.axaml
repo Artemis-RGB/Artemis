@@ -1,4 +1,4 @@
-<windowing:AppWindow xmlns="https://github.com/avaloniaui"
+<windowing:FAAppWindow xmlns="https://github.com/avaloniaui"
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -14,9 +14,9 @@
                      WindowStartupLocation="CenterOwner"
                      Width="1400"
                      Height="800">
-    <windowing:AppWindow.KeyBindings>
+    <windowing:FAAppWindow.KeyBindings>
         <KeyBinding Gesture="Escape" Command="{CompiledBinding ClearSelectedLeds}" />
-    </windowing:AppWindow.KeyBindings>
+    </windowing:FAAppWindow.KeyBindings>
     <Grid ColumnDefinitions="*,0,1.5*">
         <Border Grid.Column="0" Classes="card" Margin="5">
             <Border.Background>
@@ -62,7 +62,7 @@
 
         <Border Grid.Column="2" Classes="card-condensed" Margin="5">
             <Grid RowDefinitions="Auto,Auto,*">
-                <controls:InfoBar Grid.Row="0"
+                <controls:FAInfoBar Grid.Row="0"
                                   Title="{CompiledBinding StateDescription.Label}"
                                   Message="{CompiledBinding StateDescription.Description}"
                                   IsOpen="{CompiledBinding StateDescription, Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -89,4 +89,4 @@
             </Grid>
         </Border>
     </Grid>
-</windowing:AppWindow>
+</windowing:FAAppWindow>

@@ -40,7 +40,7 @@ public partial class RecentlyUpdatedViewModel : RoutableScreen
     {
         IObservable<Func<IGetRecentUpdates_Entries, bool>> searchFilter = this.WhenAnyValue(vm => vm.SearchEntryInput)
             .Throttle(TimeSpan.FromMilliseconds(100))
-            .ObserveOn(RxApp.MainThreadScheduler)
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
             .Select(CreatePredicate);
 
         _workshopService = workshopService;

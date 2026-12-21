@@ -30,9 +30,6 @@ public partial class MainWindow : ReactiveAppWindow<RootViewModel>
         Shared.UI.Clipboard = GetTopLevel(this)!.Clipboard!;
         RootPanel.LayoutUpdated += OnLayoutUpdated;
 
-#if DEBUG
-        this.AttachDevTools();
-#endif
     }
 
     private void ApplyWindowSize()

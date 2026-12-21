@@ -12,7 +12,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using FluentAvalonia.UI.Controls;
-using FluentAvalonia.UI.Media;
 using ReactiveUI;
 using Button = Avalonia.Controls.Button;
 
@@ -66,7 +65,6 @@ public class GradientPicker : TemplatedControl
         AvaloniaProperty.RegisterDirect<GradientPicker, ColorGradient>(nameof(EditingColorGradient), g => g.EditingColorGradient);
 
     private readonly ICommand _deleteStop;
-    private FAColorPicker? _colorPicker;
     private Button? _flipStops;
     private Border? _gradient;
     private Button? _randomize;
@@ -113,12 +111,7 @@ public class GradientPicker : TemplatedControl
     public ColorGradientStop? SelectedColorStop
     {
         get => GetValue(SelectedColorStopProperty);
-        set
-        {
-            if (_colorPicker != null && SelectedColorStop != null)
-                _colorPicker.PreviousColor = new Color2(SelectedColorStop.Color.Red, SelectedColorStop.Color.Green, SelectedColorStop.Color.Blue, SelectedColorStop.Color.Alpha);
-            SetValue(SelectedColorStopProperty, value);
-        }
+        set => SetValue(SelectedColorStopProperty, value);
     }
 
     /// <summary>
@@ -178,7 +171,6 @@ public class GradientPicker : TemplatedControl
         if (_randomize != null)
             _randomize.Click -= RandomizeOnClick;
 
-        _colorPicker = e.NameScope.Find<FAColorPicker>("ColorPicker");
         _gradient = e.NameScope.Find<Border>("Gradient");
         _spreadStops = e.NameScope.Find<Button>("SpreadStops");
         _toggleSeamless = e.NameScope.Find<Button>("ToggleSeamless");

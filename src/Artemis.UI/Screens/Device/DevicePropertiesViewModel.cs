@@ -39,15 +39,15 @@ public partial class DevicePropertiesViewModel : DialogViewModelBase<object>
         {
             // Device events are raised on the device service's worker
             Observable.FromEventPattern<DeviceEventArgs>(x => deviceService.DeviceAdded += x, x => deviceService.DeviceAdded -= x)
-                .ObserveOn(RxApp.MainThreadScheduler)
+                .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(e => DeviceServiceOnDeviceAdded(e.EventArgs.Device))
                 .DisposeWith(d);
             Observable.FromEventPattern<DeviceEventArgs>(x => deviceService.DeviceRemoved += x, x => deviceService.DeviceRemoved -= x)
-                .ObserveOn(RxApp.MainThreadScheduler)
+                .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(e => DeviceServiceOnDeviceRemoved(e.EventArgs.Device))
                 .DisposeWith(d);
             Observable.FromEventPattern<DeviceStateEventArgs>(x => deviceService.DeviceStateChanged += x, x => deviceService.DeviceStateChanged -= x)
-                .ObserveOn(RxApp.MainThreadScheduler)
+                .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Where(e => e.EventArgs.Device == Device)
                 .Subscribe(_ => UpdateState())
                 .DisposeWith(d);
@@ -55,7 +55,7 @@ public partial class DevicePropertiesViewModel : DialogViewModelBase<object>
             this.WhenAnyValue(vm => vm.Device)
                 .Select(current => Observable.FromEventPattern(x => current.RgbDeviceChanged += x, x => current.RgbDeviceChanged -= x))
                 .Switch()
-                .ObserveOn(RxApp.MainThreadScheduler)
+                .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(_ => RecreateTabs())
                 .DisposeWith(d);
 

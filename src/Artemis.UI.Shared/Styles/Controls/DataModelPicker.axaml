@@ -11,7 +11,7 @@
         <Setter Property="Template">
             <ControlTemplate>
                 <Grid RowDefinitions="Auto,Auto,*" MinWidth="600" MaxHeight="1200" Height="400" Margin="10">
-                    <TextBox Grid.Row="0" Watermark="Search" Name="SearchBox" Classes="search-box" />
+                    <TextBox Grid.Row="0" PlaceholderText="Search" Name="SearchBox" Classes="search-box" />
 
                     <Border Grid.Row="1" Classes="card card-condensed" Margin="0 10">
                         <Panel>

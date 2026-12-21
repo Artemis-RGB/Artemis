@@ -47,15 +47,15 @@ public partial class DevicesTabViewModel : RoutableScreen
 
             // Device events are raised on the thread that added or removed the device
             Observable.FromEventPattern<DeviceEventArgs>(x => _deviceService.DeviceAdded += x, x => _deviceService.DeviceAdded -= x)
-                .ObserveOn(RxApp.MainThreadScheduler)
+                .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(d => AddDevice(d.EventArgs.Device))
                 .DisposeWith(disposables);
             Observable.FromEventPattern<DeviceEventArgs>(x => _deviceService.DeviceRemoved += x, x => _deviceService.DeviceRemoved -= x)
-                .ObserveOn(RxApp.MainThreadScheduler)
+                .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(d => RemoveDevice(d.EventArgs.Device))
                 .DisposeWith(disposables);
             Observable.FromEventPattern<DeviceStateEventArgs>(x => _deviceService.DeviceStateChanged += x, x => _deviceService.DeviceStateChanged -= x)
-                .ObserveOn(RxApp.MainThreadScheduler)
+                .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(d => Devices.FirstOrDefault(vm => vm.Device == d.EventArgs.Device)?.UpdateState())
                 .DisposeWith(disposables);
 
@@ -64,7 +64,7 @@ public partial class DevicesTabViewModel : RoutableScreen
                     Observable.FromEventPattern<DeviceEventArgs>(x => _deviceService.DeviceAdded += x, x => _deviceService.DeviceAdded -= x).Select(_ => Unit.Default),
                     Observable.FromEventPattern<DeviceEventArgs>(x => _deviceService.DeviceRemoved += x, x => _deviceService.DeviceRemoved -= x).Select(_ => Unit.Default))
                 .Throttle(TimeSpan.FromMilliseconds(250))
-                .ObserveOn(RxApp.MainThreadScheduler)
+                .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(_ => LoadOfflineDevices())
                 .DisposeWith(disposables);
         });

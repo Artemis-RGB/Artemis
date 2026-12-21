@@ -135,9 +135,7 @@ public partial class TimelineKeyframeViewModel<T> : ActivatableViewModelBase, IT
             keyframes.AddRange(_profileEditorService.SelectedKeyframes.Select(k => new KeyframeClipboardModel(k)));
 
         string copy = CoreJson.Serialize(keyframes);
-        DataObject dataObject = new();
-        dataObject.Set(KeyframeClipboardModel.ClipboardDataFormat, copy);
-        await Shared.UI.Clipboard.SetDataObjectAsync(dataObject);
+        await Shared.UI.Clipboard.SetJsonAsync(KeyframeClipboardModel.ClipboardDataFormat, copy);
     }
 
     private async Task ExecutePaste()
@@ -173,11 +171,7 @@ public partial class TimelineKeyframeViewModel<T> : ActivatableViewModelBase, IT
 
     private async void UpdateCanPaste(bool isFlyoutOpen)
     {
-        string[]? formats = await Shared.UI.Clipboard.GetFormatsAsync();
-        
-        // Can be null on some platforms
-        // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
-        CanPaste = formats != null && formats.Contains("Artemis.Keyframes");
+        CanPaste = await Shared.UI.Clipboard.ContainsFormatAsync("Artemis.Keyframes");
     }
 
     #endregion

@@ -1,4 +1,4 @@
-<windowing:AppWindow xmlns="https://github.com/avaloniaui"
+<windowing:FAAppWindow xmlns="https://github.com/avaloniaui"
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -72,17 +72,17 @@
                     </MenuItem.Icon>
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="_Duplicate" Command="{Binding Duplicate}" InputGesture="Ctrl+D">
+                <MenuItem Header="_Duplicate" Command="{ReflectionBinding Duplicate}" InputGesture="Ctrl+D">
                     <MenuItem.Icon>
                         <avalonia:MaterialIcon Kind="ContentDuplicate" />
                     </MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Copy" Command="{Binding Copy}" InputGesture="Ctrl+C">
+                <MenuItem Header="_Copy" Command="{ReflectionBinding Copy}" InputGesture="Ctrl+C">
                     <MenuItem.Icon>
                         <avalonia:MaterialIcon Kind="ContentCopy" />
                     </MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Paste" Command="{Binding Paste}" InputGesture="Ctrl+V">
+                <MenuItem Header="_Paste" Command="{ReflectionBinding Paste}" InputGesture="Ctrl+V">
                     <MenuItem.Icon>
                         <avalonia:MaterialIconExt Kind="ContentPaste" />
                     </MenuItem.Icon>
@@ -180,4 +180,4 @@
 
     </Grid>
 
-</windowing:AppWindow>
+</windowing:FAAppWindow>

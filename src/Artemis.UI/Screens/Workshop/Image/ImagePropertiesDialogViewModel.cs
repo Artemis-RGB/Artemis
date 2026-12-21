@@ -30,6 +30,6 @@ public partial class ImagePropertiesDialogViewModel : ContentDialogViewModelBase
         if (!ValidationContext.IsValid)
             return;
 
-        ContentDialog?.Hide(ContentDialogResult.Primary);
+        ContentDialog?.Hide(FAContentDialogResult.Primary);
     }
 }

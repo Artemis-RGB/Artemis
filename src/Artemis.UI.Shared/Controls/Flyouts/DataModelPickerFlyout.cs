@@ -10,7 +10,7 @@ namespace Artemis.UI.Shared.Flyouts;
 /// <summary>
 ///     Defines a flyout that hosts a data model picker.
 /// </summary>
-public sealed class DataModelPickerFlyout : PickerFlyoutBase
+public sealed class DataModelPickerFlyout : FAPickerFlyoutBase
 {
     private DataModelPicker.DataModelPicker? _picker;
 
@@ -33,7 +33,7 @@ public sealed class DataModelPickerFlyout : PickerFlyoutBase
     protected override Control CreatePresenter()
     {
         _picker ??= new DataModelPicker.DataModelPicker();
-        PickerFlyoutPresenter presenter = new() {Content = DataModelPicker};
+        FAPickerFlyoutPresenter presenter = new() {Content = DataModelPicker};
         presenter.Confirmed += OnFlyoutConfirmed;
         presenter.Dismissed += OnFlyoutDismissed;
 
@@ -51,16 +51,16 @@ public sealed class DataModelPickerFlyout : PickerFlyoutBase
     protected override void OnOpening(CancelEventArgs args)
     {
         base.OnOpening(args);
-        (Popup.Child as PickerFlyoutPresenter)?.Classes.Set(":acceptdismiss", true);
+        (Popup.Child as FAPickerFlyoutPresenter)?.Classes.Set(":acceptdismiss", true);
     }
 
-    private void OnFlyoutDismissed(PickerFlyoutPresenter sender, object args)
+    private void OnFlyoutDismissed(FAPickerFlyoutPresenter sender, object args)
     {
         Dismissed?.Invoke(this, EventArgs.Empty);
         Hide();
     }
 
-    private void OnFlyoutConfirmed(PickerFlyoutPresenter sender, object args)
+    private void OnFlyoutConfirmed(FAPickerFlyoutPresenter sender, object args)
     {
         OnConfirmed();
     }

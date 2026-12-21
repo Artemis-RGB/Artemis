@@ -8,7 +8,7 @@
              x:Class="Artemis.UI.Screens.ProfileEditor.ProfileEditorTitleBarView"
              x:DataType="profileEditor:ProfileEditorTitleBarViewModel">
     <Grid ColumnDefinitions="*,Auto">
-        <ContentControl Grid.Row="0" Grid.Column="0" Content="{CompiledBinding MenuBarViewModel}" windowing:AppWindow.AllowInteractionInTitleBar="True" HorizontalAlignment="Left" />
+        <ContentControl Grid.Row="0" Grid.Column="0" Content="{CompiledBinding MenuBarViewModel}" WindowDecorationProperties.ElementRole="User" HorizontalAlignment="Left" />
         <ContentControl Grid.Row="0" Grid.Column="1" Content="{CompiledBinding DefaultTitleBarViewModel}" HorizontalAlignment="Right" />
     </Grid>
 </UserControl>

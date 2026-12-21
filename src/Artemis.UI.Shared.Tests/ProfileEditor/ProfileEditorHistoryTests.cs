@@ -1,3 +1,4 @@
+using Artemis.UI.Shared;
 using Artemis.UI.Shared.Services.ProfileEditor;
 using Artemis.UI.Shared.Services.ProfileEditor.Commands;
 using System.Reactive;
@@ -137,8 +138,9 @@ public class ProfileEditorHistoryTests : ProfileEditorTestBase
         // the main thread and would end the test run (and the app). Catch it here instead, the history picks up the
         // handler when it is created, which happens when editing starts
         List<Exception> unhandled = [];
-        IObserver<Exception> defaultHandler = RxApp.DefaultExceptionHandler;
-        RxApp.DefaultExceptionHandler = Observer.Create<Exception>(unhandled.Add);
+        RxExceptionHandler.EnsureInstalled();
+        IObserver<Exception>? defaultHandler = RxExceptionHandler.Instance.Target;
+        RxExceptionHandler.Instance.Target = Observer.Create<Exception>(unhandled.Add);
         try
         {
             await StartEditing();
@@ -146,7 +148,7 @@ public class ProfileEditorHistoryTests : ProfileEditorTestBase
         }
         finally
         {
-            RxApp.DefaultExceptionHandler = defaultHandler;
+            RxExceptionHandler.Instance.Target = defaultHandler;
         }
 
         WindowService.ExceptionDialogs.ShouldHaveSingleItem().Title.ShouldBe("Editor command failed");

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:dnd="clr-namespace:Avalonia.Xaml.Interactions.DragAndDrop;assembly=Xaml.Behaviors.Interactions.DragAndDrop"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
@@ -23,7 +24,7 @@
         <converters:ColorOpacityConverter x:Key="ColorOpacityConverter" />
     </UserControl.Resources>
     <UserControl.Styles>
-        <StyleInclude Source="avares://Avalonia.Xaml.Interactions.Draggable/Styles.axaml" />
+        <StyleInclude Source="avares://Xaml.Behaviors.Interactions.Draggable/Styles.axaml" />
         <Style Selector="TreeView#Profile">
             <Style.Resources>
                 <profileBehaviors:ProfileTreeViewDropHandler x:Key="ProfileTreeViewDropHandler" />
@@ -42,7 +43,7 @@
             <Setter Property="(Interaction.Behaviors)">
                 <BehaviorCollectionTemplate>
                     <BehaviorCollection>
-                        <behaviors:SimpleContextDragBehavior />
+                        <dnd:ContextDragBehavior />
                     </BehaviorCollection>
                 </BehaviorCollectionTemplate>
             </Setter>

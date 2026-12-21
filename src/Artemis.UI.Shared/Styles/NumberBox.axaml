@@ -7,27 +7,27 @@
         <Border Padding="20">
             <StackPanel Spacing="20">
                 <!-- Add Controls for Previewer Here -->
-                <controls:NumberBox Value="99999999"
+                <controls:FANumberBox Value="99999999"
                                     attachedProperties:NumberBoxAssist.PrefixText="%"
                                     attachedProperties:NumberBoxAssist.SuffixText="%" />
-                <controls:NumberBox Classes="condensed"
+                <controls:FANumberBox Classes="condensed"
                                     Value="9999999"
                                     attachedProperties:NumberBoxAssist.PrefixText="%"
                                     attachedProperties:NumberBoxAssist.SuffixText="%">
                     <DataValidationErrors.Error>
                         <system:Exception />
                     </DataValidationErrors.Error>
-                </controls:NumberBox>
+                </controls:FANumberBox>
             </StackPanel>
 
         </Border>
     </Design.PreviewWith>
 
-    <Style Selector="controls|NumberBox">
+    <Style Selector="controls|FANumberBox">
         <Setter Property="Maximum" Value="{x:Static system:Double.MaxValue}"></Setter>
         <Setter Property="Minimum" Value="{x:Static system:Double.MinValue}"></Setter>
     </Style>
-    <Style Selector="controls|NumberBox /template/ TextBox#InputBox">
+    <Style Selector="controls|FANumberBox /template/ TextBox#InputBox">
         <Setter Property="attachedProperties:TextBoxAssist.PrefixText" Value="{TemplateBinding attachedProperties:NumberBoxAssist.PrefixText}"></Setter>
         <Setter Property="attachedProperties:TextBoxAssist.SuffixText" Value="{TemplateBinding attachedProperties:NumberBoxAssist.SuffixText}"></Setter>
     </Style>

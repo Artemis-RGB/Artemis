@@ -8,9 +8,6 @@ public partial class NodeScriptWindowView : ReactiveAppWindow<NodeScriptWindowVi
     public NodeScriptWindowView()
     {
         InitializeComponent();
-#if DEBUG
-        this.AttachDevTools();
-#endif
     }
 
 }

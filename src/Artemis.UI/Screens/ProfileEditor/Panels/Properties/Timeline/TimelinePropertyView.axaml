@@ -5,7 +5,7 @@
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Artemis.UI.Screens.ProfileEditor.Properties.Timeline.TimelinePropertyView">
     <Border Height="29" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ButtonBorderBrush}">
-        <ItemsControl ItemsSource="{Binding KeyframeViewModels}">
+        <ItemsControl ItemsSource="{ReflectionBinding KeyframeViewModels}">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                     <Canvas />
@@ -13,7 +13,7 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.Styles>
                 <Style Selector="ItemsControl > ContentPresenter">
-                    <Setter Property="Canvas.Left" Value="{Binding X, TargetNullValue=0}" />
+                    <Setter Property="Canvas.Left" Value="{ReflectionBinding X, TargetNullValue=0}" />
                     <Setter Property="Canvas.Top" Value="9" />
                 </Style>
             </ItemsControl.Styles>

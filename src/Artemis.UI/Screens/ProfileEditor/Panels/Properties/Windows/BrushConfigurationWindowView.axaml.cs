@@ -12,9 +12,6 @@ public partial class BrushConfigurationWindowView : ReactiveAppWindow<BrushConfi
     public BrushConfigurationWindowView()
     {
         InitializeComponent();
-#if DEBUG
-        this.AttachDevTools();
-#endif
     }
 
     private void InitializeComponent()

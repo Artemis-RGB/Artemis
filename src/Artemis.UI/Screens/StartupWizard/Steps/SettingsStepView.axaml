@@ -67,11 +67,11 @@
                                     </TextBlock>
                                 </StackPanel>
                                 <StackPanel Grid.Row="0" Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
-                                    <controls:NumberBox IsEnabled="{CompiledBinding UIAutoRun.Value}" Width="120">
+                                    <controls:FANumberBox IsEnabled="{CompiledBinding UIAutoRun.Value}" Width="120">
                                         <Interaction.Behaviors>
                                             <behaviors:LostFocusNumberBoxBindingBehavior Value="{CompiledBinding UIAutoRunDelay.Value}" />
                                         </Interaction.Behaviors>
-                                    </controls:NumberBox>
+                                    </controls:FANumberBox>
                                     <TextBlock VerticalAlignment="Center" TextAlignment="Right" Width="30">sec</TextBlock>
                                 </StackPanel>
                             </Grid>

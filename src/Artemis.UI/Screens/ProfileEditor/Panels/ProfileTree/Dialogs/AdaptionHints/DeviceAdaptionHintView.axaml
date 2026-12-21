@@ -29,13 +29,13 @@
             <shared:EnumComboBox Value="{CompiledBinding DeviceAdaptionHint.DeviceType}" Width="200" Margin="0 0 10 0" />
 
             <TextBlock VerticalAlignment="Center">Skip</TextBlock>
-            <controls:NumberBox HorizontalAlignment="Stretch"
+            <controls:FANumberBox HorizontalAlignment="Stretch"
                                 Value="{CompiledBinding DeviceAdaptionHint.Skip}"
                                 Minimum="0" />
             <TextBlock VerticalAlignment="Center">device(s)</TextBlock>
 
             <TextBlock VerticalAlignment="Center">Take</TextBlock>
-            <controls:NumberBox IsEnabled="{CompiledBinding DeviceAdaptionHint.LimitAmount}"
+            <controls:FANumberBox IsEnabled="{CompiledBinding DeviceAdaptionHint.LimitAmount}"
                                 HorizontalAlignment="Stretch"
                                 Value="{CompiledBinding DeviceAdaptionHint.Amount}"
                                 Minimum="1" />
