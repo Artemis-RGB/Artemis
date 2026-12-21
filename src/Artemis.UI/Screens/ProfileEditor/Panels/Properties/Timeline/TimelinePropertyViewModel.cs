@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -56,6 +57,7 @@ public class TimelinePropertyViewModel<T> : ActivatableViewModelBase, ITimelineP
     public LayerProperty<T> LayerProperty { get; }
     public PropertyViewModel PropertyViewModel { get; }
     public ReadOnlyObservableCollection<TimelineKeyframeViewModel<T>> KeyframeViewModels { get; }
+    IEnumerable ITimelinePropertyViewModel.KeyframeViewModels => KeyframeViewModels;
     public bool KeyframesEnabled => _keyframesEnabled?.Value ?? false;
 
     private void UpdateKeyframes()

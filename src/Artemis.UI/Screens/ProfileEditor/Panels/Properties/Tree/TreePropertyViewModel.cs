@@ -42,7 +42,10 @@ internal class TreePropertyViewModel<T> : ActivatableViewModelBase, ITreePropert
     public LayerProperty<T> LayerProperty { get; }
     public PropertyViewModel PropertyViewModel { get; }
     public PropertyInputViewModel<T>? PropertyInputViewModel { get; }
+    PropertyInputViewModel? ITreePropertyViewModel.PropertyInputViewModel => PropertyInputViewModel;
     public ReactiveCommand<Unit, Unit> ResetToDefault { get; }
+
+    public bool KeyframesSupported => LayerProperty.KeyframesSupported;
 
     public bool KeyframesEnabled
     {

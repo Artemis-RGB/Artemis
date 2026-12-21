@@ -14,7 +14,7 @@ using SkiaSharp;
 
 namespace Artemis.UI.Screens.SurfaceEditor;
 
-public partial class ListDeviceViewModel : ViewModelBase
+public partial class ListDeviceViewModel : ViewModelBase, ISurfaceEditorDeviceViewModel
 {
     private static readonly Random Random = new();
     private readonly IWindowService _windowService;

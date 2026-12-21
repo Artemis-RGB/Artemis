@@ -21,7 +21,7 @@ using Point = Avalonia.Point;
 
 namespace Artemis.UI.Screens.SurfaceEditor;
 
-public partial class SurfaceDeviceViewModel : ActivatableViewModelBase
+public partial class SurfaceDeviceViewModel : ActivatableViewModelBase, ISurfaceEditorDeviceViewModel
 {
     private readonly IDeviceService _deviceService;
     private readonly ISettingsService _settingsService;

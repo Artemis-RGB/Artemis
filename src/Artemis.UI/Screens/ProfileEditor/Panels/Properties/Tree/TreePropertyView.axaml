@@ -21,8 +21,8 @@
                           ToolTip.Tip="Toggle key-framing"
                           Width="24"
                           Height="24"
-                          IsChecked="{ReflectionBinding KeyframesEnabled}"
-                          IsEnabled="{ReflectionBinding LayerProperty.KeyframesSupported}"
+                          IsChecked="{CompiledBinding KeyframesEnabled}"
+                          IsEnabled="{CompiledBinding KeyframesSupported}"
                           VerticalAlignment="Center" Padding="-25">
                 <avalonia:MaterialIcon Kind="Stopwatch" />
             </ToggleButton>
@@ -32,17 +32,17 @@
                        Padding="0,0,5,0"
                        VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis"
-                       Text="{ReflectionBinding LayerProperty.PropertyDescription.Name}"
-                       ToolTip.Tip="{ReflectionBinding LayerProperty.PropertyDescription.Description}"
+                       Text="{CompiledBinding BaseLayerProperty.PropertyDescription.Name}"
+                       ToolTip.Tip="{CompiledBinding BaseLayerProperty.PropertyDescription.Description}"
                        HorizontalAlignment="Left" />
 
             <ContentControl Grid.Column="2"
                             Margin="5 0"
-                            Content="{ReflectionBinding PropertyInputViewModel}" />
+                            Content="{CompiledBinding PropertyInputViewModel}" />
 
             <Button Grid.Column="3"
                     Margin="0 0 2 0"
-                    Command="{ReflectionBinding ResetToDefault}"
+                    Command="{CompiledBinding ResetToDefault}"
                     Classes="icon-button"
                     ToolTip.Tip="Reset the property to its default value."
                     Width="24"
@@ -58,7 +58,7 @@
                           Width="24"
                           Height="24"
                           VerticalAlignment="Center"
-                          IsEnabled="{ReflectionBinding LayerProperty.DataBindingsSupported}"
+                          IsEnabled="{CompiledBinding BaseLayerProperty.DataBindingsSupported}"
                           IsChecked="{CompiledBinding DataBindingEnabled, Mode=OneWay}"
                           Click="DataBindingToggleButton_OnClick">
                 <avalonia:MaterialIcon Kind="VectorLink" />
