@@ -86,14 +86,10 @@ public class TestDeviceProvider : DeviceProvider
     public Func<IRGBDevice, string?>? LogicalLayouts { get; set; }
 
     /// <summary>
-    ///     Gets or sets whether the provider detects the physical layout of keyboards, like a plugin whose SDK reports it. The
-    ///     physical layout is the one RGB.NET reports, see <see cref="CreateKeyboard" />
+    ///     The physical layout <see cref="GetPhysicalLayout" /> returns, like a plugin that knows it better than RGB.NET. For
+    ///     devices it returns <see cref="KeyboardLayoutType.Unknown" /> for, the one RGB.NET reports is used
     /// </summary>
-    public bool DetectsPhysicalLayout
-    {
-        get => CanDetectPhysicalLayout;
-        set => CanDetectPhysicalLayout = value;
-    }
+    public Func<IRGBDevice, KeyboardLayoutType>? PhysicalLayouts { get; set; }
 
     /// <summary>
     ///     Gets or sets whether Artemis turns off the LEDs before the provider stops until the setting is changed, see
@@ -120,6 +116,13 @@ public class TestDeviceProvider : DeviceProvider
     public override string? GetLogicalLayout(IRGBDevice keyboard)
     {
         return LogicalLayouts?.Invoke(keyboard) ?? base.GetLogicalLayout(keyboard);
+    }
+
+    /// <inheritdoc />
+    public override KeyboardLayoutType GetPhysicalLayout(IRGBDevice keyboard)
+    {
+        KeyboardLayoutType physicalLayout = PhysicalLayouts?.Invoke(keyboard) ?? KeyboardLayoutType.Unknown;
+        return physicalLayout != KeyboardLayoutType.Unknown ? physicalLayout : base.GetPhysicalLayout(keyboard);
     }
 
     /// <inheritdoc />

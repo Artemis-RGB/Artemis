@@ -81,12 +81,6 @@ public abstract class DeviceProvider : PluginFeature
     public event EventHandler? StartProblemsChanged;
 
     /// <summary>
-    ///     A boolean indicating whether this device provider detects the physical layout of connected keyboards. If so, the
-    ///     physical layout comes from <see cref="IKeyboardDeviceInfo.Layout" />, otherwise the user selects it.
-    /// </summary>
-    public bool CanDetectPhysicalLayout { get; protected set; }
-
-    /// <summary>
     ///     Gets or sets a boolean indicating whether adding missing LEDs defined in a layout but missing on the device is
     ///     supported
     ///     <para>Note: Defaults to <see langword="true" />.</para>
@@ -171,6 +165,24 @@ public abstract class DeviceProvider : PluginFeature
     public virtual string? GetLogicalLayout(IRGBDevice keyboard)
     {
         return (keyboard.DeviceInfo as IKeyboardDeviceInfo)?.LogicalLayout;
+    }
+
+    /// <summary>
+    ///     Called when a keyboard is set up, to detect its physical layout: the shape of its keys, like ANSI or ISO.
+    ///     <para>
+    ///         By default this is the physical layout RGB.NET reports in <see cref="IKeyboardDeviceInfo.Layout" />. Override
+    ///         it if the plugin knows the physical layout of devices RGB.NET can't tell, and return
+    ///         <c>base.GetPhysicalLayout(keyboard)</c> for the others.
+    ///     </para>
+    /// </summary>
+    /// <param name="keyboard">The device to detect the layout for, always a device of the type <see cref="RGBDeviceType.Keyboard" /></param>
+    /// <returns>
+    ///     The physical layout, or <see cref="KeyboardLayoutType.Unknown" /> if it can't be told for this device. The device then
+    ///     keeps the physical layout it had and the user selects it, see <see cref="ArtemisDevice.IsPhysicalLayoutDetected" />.
+    /// </returns>
+    public virtual KeyboardLayoutType GetPhysicalLayout(IRGBDevice keyboard)
+    {
+        return keyboard.DeviceInfo is IKeyboardDeviceInfo keyboardInfo ? (KeyboardLayoutType) keyboardInfo.Layout : KeyboardLayoutType.Unknown;
     }
 
     /// <summary>

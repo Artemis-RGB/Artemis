@@ -6,73 +6,83 @@ using RgbKeyboardLayoutType = RGB.NET.Core.KeyboardLayoutType;
 namespace Artemis.Core.Tests.Models;
 
 /// <summary>
-///     The physical layout of keyboards, detected by RGB.NET for device providers that detect it or selected by the user.
+///     The physical layout of keyboards, detected by the device provider plugin or by RGB.NET, or selected by the user.
 /// </summary>
 public class ArtemisDevicePhysicalLayoutTests : IDisposable
 {
     private readonly RenderHarness _harness = new();
-    private readonly ArtemisDevice _keyboard;
-    private readonly TestDeviceProvider _deviceProvider;
 
-    public ArtemisDevicePhysicalLayoutTests()
+    [Fact]
+    public void ThePhysicalLayoutRgbNetReports_ReplacesTheStoredOne()
     {
-        // An ISO keyboard that reports its physical layout, while the user selected ANSI before
-        _keyboard = _harness.AddKeyboard(TestLayouts.KeyboardAnsi, RgbKeyboardLayoutType.ISO, null);
-        _deviceProvider = (TestDeviceProvider) _keyboard.DeviceProvider;
-        _keyboard.PhysicalLayout = KeyboardLayoutType.ANSI;
+        ArtemisDevice keyboard = _harness.AddKeyboard(TestLayouts.KeyboardAnsi, RgbKeyboardLayoutType.ISO, null);
+        keyboard.PhysicalLayout = KeyboardLayoutType.ANSI;
+
+        keyboard.Rebind(keyboard.RgbDevice);
+
+        keyboard.PhysicalLayout.ShouldBe(KeyboardLayoutType.ISO);
+        keyboard.IsPhysicalLayoutDetected.ShouldBeTrue();
     }
 
     [Fact]
-    public void TheReportedPhysicalLayout_ReplacesTheStoredOne()
+    public void ThePhysicalLayoutOfThePlugin_WinsOverTheOneRgbNetReports()
     {
-        _deviceProvider.DetectsPhysicalLayout = true;
+        ArtemisDevice keyboard = _harness.AddKeyboard(TestLayouts.KeyboardAnsi, RgbKeyboardLayoutType.ISO, null);
+        ((TestDeviceProvider) keyboard.DeviceProvider).PhysicalLayouts = _ => KeyboardLayoutType.ANSI;
 
-        _keyboard.Rebind(_keyboard.RgbDevice);
+        keyboard.Rebind(keyboard.RgbDevice);
 
-        _keyboard.PhysicalLayout.ShouldBe(KeyboardLayoutType.ISO);
+        keyboard.PhysicalLayout.ShouldBe(KeyboardLayoutType.ANSI);
     }
 
     [Fact]
-    public void AProviderThatDoesNotDetectThePhysicalLayout_KeepsTheStoredOne()
+    public void AKeyboardThatReportsAnUnknownPhysicalLayout_KeepsTheStoredOne()
     {
-        _keyboard.Rebind(_keyboard.RgbDevice);
+        // Like a Corsair or Wooting keyboard whose SDK reports a layout RGB.NET doesn't know, while it knows the logical layout
+        ArtemisDevice keyboard = _harness.AddKeyboard(TestLayouts.KeyboardAnsi, RgbKeyboardLayoutType.Unknown, "DE");
+        keyboard.PhysicalLayout = KeyboardLayoutType.ISO;
 
-        _keyboard.PhysicalLayout.ShouldBe(KeyboardLayoutType.ANSI);
+        keyboard.Rebind(keyboard.RgbDevice);
+
+        keyboard.PhysicalLayout.ShouldBe(KeyboardLayoutType.ISO);
+        keyboard.IsPhysicalLayoutDetected.ShouldBeFalse();
+        keyboard.IsLogicalLayoutDetected.ShouldBeTrue();
     }
 
     [Fact]
     public void TheVariantOfTheLayout_FollowsTheReportedPhysicalLayout()
     {
-        _deviceProvider.DetectsPhysicalLayout = true;
-        _keyboard.Rebind(_keyboard.RgbDevice);
+        ArtemisDevice keyboard = _harness.AddKeyboard(TestLayouts.KeyboardAnsi, RgbKeyboardLayoutType.ISO, null);
 
         ArtemisLayout layout = new(TestLayouts.KeyboardAnsi);
-        _keyboard.ApplyLayout(layout, false, false);
+        keyboard.ApplyLayout(layout, false, false);
 
         layout.Variant.ShouldBe(KeyboardLayoutType.ISO);
     }
 
     [Fact]
-    public void TheVariantOfTheLayout_FollowsTheStoredPhysicalLayoutOfAProviderThatDoesNotDetectIt()
+    public void TheVariantOfTheLayout_FollowsTheStoredPhysicalLayoutOfAKeyboardThatReportsAnUnknownOne()
     {
-        _keyboard.Rebind(_keyboard.RgbDevice);
+        ArtemisDevice keyboard = _harness.AddKeyboard(TestLayouts.KeyboardIso, RgbKeyboardLayoutType.Unknown, null);
+        keyboard.PhysicalLayout = KeyboardLayoutType.ISO;
+        keyboard.Rebind(keyboard.RgbDevice);
 
         ArtemisLayout layout = new(TestLayouts.KeyboardAnsi);
-        _keyboard.ApplyLayout(layout, false, false);
+        keyboard.ApplyLayout(layout, false, false);
 
-        // ANSI is the layout itself, ISO its variant
-        layout.Variant.ShouldBeNull();
+        layout.Variant.ShouldBe(KeyboardLayoutType.ISO);
     }
 
     [Fact]
-    public void DevicesThatArentKeyboards_KeepTheirPhysicalLayout()
+    public void DevicesThatArentKeyboards_NeverHaveADetectedPhysicalLayout()
     {
         ArtemisDevice headset = _harness.AddDevice(TestLayouts.Headset(4));
-        ((TestDeviceProvider) headset.DeviceProvider).DetectsPhysicalLayout = true;
+        ((TestDeviceProvider) headset.DeviceProvider).PhysicalLayouts = _ => KeyboardLayoutType.ISO;
 
         headset.Rebind(headset.RgbDevice);
 
         headset.PhysicalLayout.ShouldBe(KeyboardLayoutType.Unknown);
+        headset.IsPhysicalLayoutDetected.ShouldBeFalse();
     }
 
     public void Dispose()
