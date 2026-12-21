@@ -1,5 +1,7 @@
 <Project>
     <ItemGroup Condition="'$(IsTestProject)' != 'true'">
         <PackageReference Include="HotAvalonia" PrivateAssets="All" />
+        <!-- HotAvalonia only asks for loader 11.0.0, which can't compile XAML against Avalonia 12 -->
+        <PackageReference Include="Avalonia.Markup.Xaml.Loader" PrivateAssets="All" />
     </ItemGroup>
 </Project>
