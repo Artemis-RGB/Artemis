@@ -72,17 +72,17 @@
                     </MenuItem.Icon>
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="_Duplicate" Command="{ReflectionBinding Duplicate}" InputGesture="Ctrl+D">
+                <MenuItem Header="_Duplicate" Command="{CompiledBinding NodeScriptViewModel.DuplicateSelected}" InputGesture="Ctrl+D">
                     <MenuItem.Icon>
                         <avalonia:MaterialIcon Kind="ContentDuplicate" />
                     </MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Copy" Command="{ReflectionBinding Copy}" InputGesture="Ctrl+C">
+                <MenuItem Header="_Copy" Command="{CompiledBinding NodeScriptViewModel.CopySelected}" InputGesture="Ctrl+C">
                     <MenuItem.Icon>
                         <avalonia:MaterialIcon Kind="ContentCopy" />
                     </MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Paste" Command="{ReflectionBinding Paste}" InputGesture="Ctrl+V">
+                <MenuItem Header="_Paste" Command="{CompiledBinding NodeScriptViewModel.PasteSelected}" InputGesture="Ctrl+V">
                     <MenuItem.Icon>
                         <avalonia:MaterialIconExt Kind="ContentPaste" />
                     </MenuItem.Icon>

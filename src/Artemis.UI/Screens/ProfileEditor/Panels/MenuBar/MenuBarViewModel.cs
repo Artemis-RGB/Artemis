@@ -12,6 +12,7 @@ using Artemis.UI.Screens.Sidebar;
 using Artemis.UI.Shared;
 using Artemis.UI.Shared.Routing;
 using Artemis.UI.Shared.Services;
+using Artemis.UI.Screens.ProfileEditor.ProfileTree;
 using Artemis.UI.Shared.Services.ProfileEditor;
 using PropertyChanged.SourceGenerator;
 using ReactiveUI;
@@ -34,6 +35,7 @@ public partial class MenuBarViewModel : ActivatableViewModelBase
     private ObservableAsPropertyHelper<RenderProfileElement?>? _profileElement;
     private ObservableAsPropertyHelper<bool>? _suspendedEditing;
     [Notify] private ProfileEditorHistory? _history;
+    [Notify] private ProfileTreeViewModel? _profileTree;
 
     public MenuBarViewModel(IRouter router, IProfileEditorService profileEditorService, IProfileService profileService, ISettingsService settingsService, IWindowService windowService)
     {

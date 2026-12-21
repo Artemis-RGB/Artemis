@@ -94,6 +94,7 @@ public partial class ProfileEditorViewModel : RoutableScreen<ProfileViewModelPar
         });
 
         TitleBarViewModel = profileEditorTitleBarViewModel;
+        profileEditorTitleBarViewModel.MenuBarViewModel.ProfileTree = profileTreeViewModel;
         ToggleSuspend = ReactiveCommand.Create(ExecuteToggleSuspend);
         ToggleAutoSuspend = ReactiveCommand.Create(ExecuteToggleAutoSuspend);
     }
