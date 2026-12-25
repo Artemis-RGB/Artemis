@@ -61,6 +61,18 @@ public sealed class ProcessMonitorTests : IDisposable
     }
 
     [Fact]
+    public void GetLinuxProcessName_SkipsExitedProcesses()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+
+        using Process process = Process.Start("true")!;
+        process.WaitForExit();
+
+        ProcessMonitor.GetLinuxProcessName(process.Id).ShouldBeNull();
+    }
+
+    [Fact]
     public void Processes_FollowsProcessesStartingAndStopping()
     {
         using Process process = Process.Start(OperatingSystem.IsWindows()
@@ -69,7 +81,7 @@ public sealed class ProcessMonitorTests : IDisposable
         try
         {
             WaitForScan();
-            ProcessMonitor.Processes.ShouldContain(p => p.ProcessId == process.Id);
+            ProcessMonitor.Processes.ShouldContain(p => p.ProcessId == process.Id && p.ProcessName == process.ProcessName);
         }
         finally
         {
