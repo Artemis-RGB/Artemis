@@ -111,7 +111,12 @@ public class ArtemisDevice : CorePropertyChanged
     public SKPath? Path
     {
         get => _path;
-        private set => SetAndNotify(ref _path, value);
+        private set
+        {
+            SKPath? previousPath = _path;
+            if (SetAndNotify(ref _path, value))
+                previousPath?.Dispose();
+        }
     }
 
     /// <summary>

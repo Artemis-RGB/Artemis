@@ -10,6 +10,7 @@ public class VulkanContext : IManagedGraphicsContext
 {
     private readonly GRVkBackendContext _vulkanBackendContext;
     private readonly Win32VkContext _vulkanContext;
+    private bool _disposed;
 
     public VulkanContext()
     {
@@ -57,6 +58,18 @@ public class VulkanContext : IManagedGraphicsContext
     /// <inheritdoc />
     public void Dispose()
     {
+        if (_disposed)
+            return;
+
+        _disposed = true;
+        try
+        {
+            GraphicsContext.Dispose();
+        }
+        finally
+        {
+            _vulkanContext.Dispose();
+        }
     }
 
     public GRContext GraphicsContext { get; }

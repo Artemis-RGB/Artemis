@@ -61,6 +61,9 @@ public abstract class RenderProfileElement : ProfileElement
     /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
+        _path?.Dispose();
+        _path = null;
+
         LayerEffectStore.LayerEffectAdded -= LayerEffectStoreOnLayerEffectAdded;
         LayerEffectStore.LayerEffectRemoved -= LayerEffectStoreOnLayerEffectRemoved;
 
@@ -167,7 +170,11 @@ public abstract class RenderProfileElement : ProfileElement
         get => _path;
         protected set
         {
-            SetAndNotify(ref _path, value);
+            SKPath? previousPath = _path;
+            if (!SetAndNotify(ref _path, value))
+                return;
+
+            previousPath?.Dispose();
             // I can't really be sure about the performance impact of calling Bounds often but
             // SkiaSharp calls SkiaApi.sk_path_get_bounds (Handle, &rect); which sounds expensive
             Bounds = SKRectI.Round(value?.Bounds ?? SKRect.Empty);
