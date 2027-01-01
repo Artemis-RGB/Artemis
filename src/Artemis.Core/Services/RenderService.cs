@@ -217,6 +217,8 @@ internal class RenderService : IRenderService, IRenderer, IDisposable
     {
         IsPaused = true;
         _surfaceManager.Dispose();
+        GraphicsContext?.Dispose();
+        GraphicsContext = null;
     }
     
     /// <inheritdoc />
